@@ -8,13 +8,16 @@
 //         based on" (SFR score), multiple code regulations; the opt-in callouts of the cases
 //         without a max build;
 //   tiles: Existing / Addition & Remodel / Teardown & Rebuild, each with Get Comps;
-//   the lot map; the Build Guidelines card (summary, then one row per rule, View Details).
+//   the lot map; the Build Guidelines card (summary, then one row per rule; View Details
+//         opens the rule in place, as Pedro's v2 accordion (Figma 8281:67642, his feedback
+//         28 Nov: the modal with the city code / ZIMAS links is for later); then Special
+//         Conditions (only where there is one), Design Insights and What You Cannot Do,
+//         always open (his 27 Nov additions)).
 // Every Get Comps starts the detail panel's Get comps. A scenario switcher (prototype
 // tool) steps through every case; /home?report=ub&scenario=<id> opens one.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Listing } from "@/lib/fake";
-import { LAMC_URL, ZIMAS_URL } from "@/lib/zoning/la";
 import { PropertyPanel } from "../upside/PropertyPanel";
 import { ScenarioBar } from "../upside/ScenarioBar";
 import { useAiWrite } from "../aiWrite";
@@ -47,14 +50,13 @@ export function BuildGuidelines({ l, onComps, write, onToast }: {
   const b = useMemo(() => analyse(l, def), [l, def]);
   const [modal, setModal] = useState(!!def.modal);
   const [notified, setNotified] = useState(false);
-  const [detail, setDetail] = useState<Rule | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   useAiWrite(scroller, scroller, !!write, true);
   const choose = (id: string) => {
     const d = bgScenario(id);
     setScenId(d.id);
     try { sessionStorage.setItem(SCEN_KEY, d.id); } catch {}
-    setModal(!!d.modal); setNotified(false); setDetail(null);
+    setModal(!!d.modal); setNotified(false);
     scroller.current?.scrollTo({ top: 0 });
   };
   const shown = b.kase === "nolot" ? { ...l, lotAc: 0 } : l;
@@ -86,7 +88,7 @@ export function BuildGuidelines({ l, onComps, write, onToast }: {
               <LotPlan l={l} lotFt={b.lot} lotW={b.site.lotW} lotD={b.site.lotD} buildable={b.hasMax ? b.Smax : b.site.Smax}
                 house={b.kase !== "vacant"} slope={b.kase === "slope"} satellite={b.kase === "satellite" || b.kase === "vacant"} setbacks={b.zone.yards} />
             </div>
-            {!sonar && <Guidelines b={b} onDetail={setDetail} />}
+            {!sonar && <Guidelines key={scenId} b={b} />}
             {/* Please note, as on the other tabs, with the map credit (Pedro's feedback, 26 Nov) */}
             <section className="rp-card rp-notice rc-notice">
               <h2>Please note</h2>
@@ -103,7 +105,6 @@ export function BuildGuidelines({ l, onComps, write, onToast }: {
         <ScenarioBar id={scenId} onChange={choose} list={BG_SCENARIOS} title="Build guidelines scenarios" matrix="7872-5910" />
       </div>
       {modal && b.other && <MultiModal b={b} onClose={() => setModal(false)} />}
-      {detail && <RuleModal r={detail} zone={b.zone.code} onClose={() => setDetail(null)} />}
     </div>
   );
 }
@@ -243,7 +244,55 @@ function Sonar({ onChat }: { onChat: () => void }) {
 
 /* ---------------- the Build Guidelines card ---------------- */
 
-type Rule = { key: string; icon: string; name: string; rows: { v?: React.ReactNode; h?: string; t: string }[]; cite?: string; more: string };
+type Rule = {
+  key: string; icon: string; name: string;
+  rows: { v?: React.ReactNode; h?: string; lead?: string; t: string }[];
+  cite?: string;
+  /** What View Details opens under the rule. */
+  more?: string;
+  /** Items that always show under the rule, with no View Details (What You Cannot Do). */
+  items?: { lead: string; t: string }[];
+};
+
+/** Pedro's v2 notes for the cases with a special condition (his guidelines/cases.ts). */
+const SLOPE_NOTE = "The lot is sloped: terrain sets the max home size here, and hillside grading and geotechnical review can add requirements even when the zoning basics are met.";
+const OVERLAY_NOTE = "An overlay district adds its own rules on top of the base zoning and can change the size, height or design allowed. Check it with the city before you plan.";
+
+/** Special Conditions, Design Insights and What You Cannot Do (Pedro's v2, 27 Nov, after Basement). */
+function v2Rules(b: Bg): Rule[] {
+  const z = b.zone, { F, Sd, Rr } = z.yards;
+  const over = Math.max(b.Ex - b.Smax, 0);
+  const notes = [
+    ...(over > 0 ? [`Your home appears to be legally nonconforming in size: at ${f(b.Ex)} ft² it is over the ${f(b.Smax)} ft² floor-area cap, so a large rebuild would have to come down to the allowed max.`] : []),
+    ...(b.kase === "slope" ? [SLOPE_NOTE] : []),
+    ...(b.kase === "overlay" ? [OVERLAY_NOTE] : []),
+  ];
+  const special: Rule[] = notes.length ? [{
+    key: "special", icon: "special", name: "Special Conditions",
+    rows: notes.map(t => ({ t })),
+    more: over > 0 ? "A nonconforming home can usually stay as it is and be remodeled within its walls. Adding floor area, or rebuilding most of it, brings the whole home under today’s limits." : undefined,
+  }] : [];
+  if (!b.hasMax) return special;
+  const park = (z.parking.match(/^\d+/) || ["2"])[0];
+  return [
+    ...special,
+    { key: "design", icon: "design", name: "Design Insights",
+      rows: [{ t: over > 0
+        ? `Your lot’s max home size is about ${f(b.Smax)} ft², and the existing ${f(b.Ex)} ft² home already exceeds it.`
+        : b.Ex > 0 ? `Your lot allows about ${f(b.Smax)} ft² of home, ${f(b.Smax - b.Ex)} ft² more than what stands today.`
+        : `Your lot allows about ${f(b.Smax)} ft² of home.` }],
+      more: over > 0
+        ? `A teardown would have to shrink by about ${f(over)} ft², while a remodel can often keep more of the existing area. The biggest levers are a floor-area-exempt basement and a separate ADU that doesn’t draw from the main home’s floor area.`
+        : "An addition can use part of that room and keep the existing home; a teardown and rebuild can use all of it. A floor-area-exempt basement, a qualifying garage and a separate ADU can add space on top of the max." },
+    { key: "cannot", icon: "cannot", name: "What You Cannot Do",
+      rows: [{ lead: "1. Build above your max home size", t: ` — new floor area above grade counts against the ${f(b.Smax)} ft² cap and can force a smaller design.` }],
+      items: [
+        ...(z.height ? [{ lead: `Exceed ${z.height} ft in building height`, t: ` — no part of the main roof may go higher than ${z.height} ft.` }] : []),
+        { lead: "Build within the required yards", t: ` — enclosed additions can’t sit closer than ${F} ft to the front line, ${Sd} ft to the sides or ${Rr} ft to the rear.` },
+        { lead: "Remove the required covered parking", t: ` — ${park} covered space${park === "1" ? "" : "s"} ha${park === "1" ? "s" : "ve"} to stay on the lot, even when the garage is converted or rebuilt.` },
+      ].map((x, i) => ({ ...x, lead: `${i + 2}. ${x.lead}` })) },
+  ];
+}
 
 function rulesOf(b: Bg): Rule[] {
   const z = b.zone, { F, Sd, Rr } = z.yards;
@@ -298,8 +347,10 @@ function summaryOf(b: Bg): string[] {
   ];
 }
 
-function Guidelines({ b, onDetail }: { b: Bg; onDetail: (r: Rule) => void }) {
-  const rules = rulesOf(b);
+function Guidelines({ b }: { b: Bg }) {
+  const rules = [...rulesOf(b), ...v2Rules(b)];
+  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+  const toggle = (k: string) => setOpen(s => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   const tip = b.kase === "nozone";
   return (
     <section className="bg-card">
@@ -310,17 +361,28 @@ function Guidelines({ b, onDetail }: { b: Bg; onDetail: (r: Rule) => void }) {
       </div>
       <div className="rules">
         {rules.map(r => (
-          <div key={r.key} className="rule">
+          <div key={r.key} className={`rule${r.items || open.has(r.key) ? " open" : ""}`}>
             <p className="name"><img src={`/ub2/${r.icon}.svg`} alt="" width={22} height={22} />{r.name}</p>
             <div className="rows">
               {r.rows.map((x, i) => (
                 <div key={i} className="row">
                   <span className="v">{x.v ?? ""}</span>
-                  <span className="t">{x.h && <b>{x.h}</b>}{x.t}</span>
+                  <span className="t">{x.h && <b>{x.h}</b>}{x.lead ? <span><strong>{x.lead}</strong>{x.t}</span> : x.t}</span>
                 </div>
               ))}
             </div>
-            <button type="button" className="vd" onClick={() => onDetail(r)}>View Details</button>
+            {r.more && !r.items
+              ? <button type="button" className="vd" onClick={() => toggle(r.key)} aria-expanded={open.has(r.key)} aria-controls={`bg-d-${r.key}`}>
+                  {open.has(r.key) ? "Hide Details" : "View Details"}
+                </button>
+              : <span />}
+            {(r.items || open.has(r.key)) && (
+              <div className="details" id={`bg-d-${r.key}`}>
+                {r.items?.map((x, i) => <p key={i}><strong>{x.lead}</strong>{x.t}</p>)}
+                {r.more && !r.items && <p>{r.more}</p>}
+                {r.cite && <p className="src">Source: {r.cite.startsWith("§") ? `LA Municipal Code ${r.cite}` : r.cite}. A plain-English summary, not a quotation.</p>}
+              </div>
+            )}
           </div>
         ))}
       </div>
@@ -358,27 +420,6 @@ function MultiModal({ b, onClose }: { b: Bg; onClose: () => void }) {
           <span className="d">Max home size under {b.other!.basis === "far" ? "the floor area ratio" : b.other!.basis === "coverage" ? "lot coverage and stories" : "setbacks and stories"}.</span>
         </div>
         <button type="button" className="ok" onClick={onClose} autoFocus>Got it</button>
-      </div>
-    </div>, document.body);
-}
-
-function RuleModal({ r, zone, onClose }: { r: Rule; zone: string; onClose: () => void }) {
-  useEscape(onClose);
-  return createPortal(
-    <div className="bz-up bg-modal-bg" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="bg-modal rule" role="dialog" aria-modal="true" aria-labelledby="bg-rule-t">
-        <p className="eyebrow"><img src={`/ub2/${r.icon}.svg`} alt="" width={22} height={22} />{zone}</p>
-        <h2 id="bg-rule-t">{r.name}</h2>
-        <p className="lede">{r.more}</p>
-        {r.rows.map((x, i) => (
-          <p key={i} className="line">{x.v != null && x.v !== "" && <b className="v">{x.v}</b>}{x.h && <b>{x.h} · </b>}{x.t}</p>
-        ))}
-        <p className="src">{r.cite && <>Source: {r.cite.startsWith("§") ? `LA Municipal Code ${r.cite}` : r.cite}. </>}A plain-English summary, not a quotation. Overlays (hillside, HPOZ, specific plans, Q / D conditions) can change it.</p>
-        <div className="acts">
-          <a href={LAMC_URL} target="_blank" rel="noreferrer">LA Municipal Code ↗</a>
-          <a href={ZIMAS_URL} target="_blank" rel="noreferrer">Check the parcel on ZIMAS ↗</a>
-          <button type="button" className="ok" onClick={onClose} autoFocus>Got it</button>
-        </div>
       </div>
     </div>, document.body);
 }
