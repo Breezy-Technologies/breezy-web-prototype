@@ -31,7 +31,7 @@ import { compsFor } from "@/lib/comps";
 import { SavedSheet, searchCriteria, seedFilters, useAlerts, useSearchSheet } from "@/components/home/Saved";
 import { SavedSearch, propKey, useSaved } from "@/components/SavedState";
 import { ShareModal, useShare } from "@/components/home/Share";
-import { AreaReport, ReportsSheet, useReports } from "@/components/home/Reports";
+import { AreaReport, Report, ReportsPage, useReports } from "@/components/home/Reports";
 import { Listing, OppType, listingForAddress, lotListing } from "@/lib/fake";
 import { LOTS } from "@/lib/silverlake";
 import { Filters, SortKey, fDef, fDims, homeOk, sortListings } from "@/lib/filters";
@@ -337,7 +337,17 @@ export default function HomeWeb() {
   const shareOne = (l: Listing) => { setShareL(l); sh.shareProp(l.id); };
   const shareItems = sh.only != null ? (shareL ? [shareL] : []) : picked.map(p => p.l);
   // A comps report that has already been run reopens on its result (sprint item).
-  const openFlow = (l: Listing, kind: FlowKind) => { setCompsCached(rp.has(l)); setFlow({ l, kind }); if (kind === "ub") getStarted.complete("underbuilt"); };
+  const openFlow = (l: Listing, kind: FlowKind) => { setFromReports(false); if (kind === "ub" || kind === "roi") rp.saveRun(l, kind); setCompsCached(rp.has(l)); setFlow({ l, kind }); if (kind === "ub") getStarted.complete("underbuilt"); };
+  // Reports page (30 Nov): a saved report reopens whole, already paid for (no allowance spent);
+  // "Back to reports" then returns to the page.
+  const [fromReports, setFromReports] = useState(false);
+  const backToReports = () => { if (fromReports) { setFromReports(false); rp.show(); } };
+  const openSavedReport = (r: Report) => {
+    rp.close(); setFromReports(true);
+    if (r.kind === "area" && r.comps) return setAreaComps({ title: r.title || "", comps: r.comps, center: r.center || [r.l.lng, r.l.lat] });
+    setFlow({ l: r.l, kind: r.kind === "comps" ? "comps" : r.kind as FlowKind });
+    if (r.kind === "comps") setCompsCached(true);
+  };
   // Paywall, "Locked tile" lock style (Dev menu): a locked Max build / Profit potential tile
   // opens the upsell (or a credit confirmation) over the map instead of a veiled report.
   const ent = useEntitlements();
@@ -571,17 +581,18 @@ export default function HomeWeb() {
   const soldResults = useMemo(() => results.filter(l => l.status === "Sold"), [results]);
   const [areaComps, setAreaComps] = useState<AreaReport | null>(null);
   const createComps = () => {
+    setFromReports(false);
     if (!soldResults.length) return;
     setAreaComps({ title: active ? active.name : multi ? areaMeta : place.label.split(",")[0], comps: soldResults, center: place.center });
   };
   // Sheets stacked over the results column (`depth`): the save-search sheet or "All
   // filters" on top, the saved-properties sheet under it. Each one steps the column back.
   const svOn = savedOpen && picked.length > 0 && !savedOut;
-  const topOn = (view === "results" && ((!!fs.fd && !fs.panelOut) || ss.on)) || (rp.open && !rp.out);
+  const topOn = (view === "results" && ((!!fs.fd && !fs.panelOut) || ss.on)) || false;
   const depth = (svOn ? 1 : 0) + (topOn ? 1 : 0);
   const layerOn = depth > 0;
   const pillOn = areaPill && !compsOn && !detailOpen && !searching && !flow && !areaComps && !layerOn && !savedOpen;
-  const layerBack = () => { if (fs.fd) fs.closePanel(); if (ss.open) ss.requestClose(); if (savedOpen) closeSaved(); if (rp.open) rp.close(); };
+  const layerBack = () => { if (fs.fd) fs.closePanel(); if (ss.open) ss.requestClose(); if (savedOpen) closeSaved(); };
   // ---- Make Breezy yours (18 Nov): the mobile activation wizard, on web ----
   // Four tasks worth 10 contact credits each (lib/getStarted.ts). Each is earned whenever
   // it's done; the guided version dims the screen round the next thing to press (Coach).
@@ -682,6 +693,8 @@ export default function HomeWeb() {
     { group: "Saved data", label: "Saved: failed to load", icon: "ph-cloud-x", run: () => { closeDetail(); setSearching(false); setView("home"); setSavedPreview("error"); } },
     { group: "Saved data", label: "Saved: back to normal", icon: "ph-arrow-counter-clockwise", run: () => setSavedPreview(null) },
     { group: "Saved data", label: "Save search: Sold within 3 months", icon: "ph-info", run: () => { closeDetail(); fs.setF({ ...fs.f, st: { "Recently sold": true }, tg: { "Recently sold": "3 months" } }); setView("results"); ss.openNew(); } },
+    { group: "Reports", label: "Reports: with history", icon: "ph-files", run: () => { rp.setDemo(true); rp.show(); } },
+    { group: "Reports", label: "Reports: nothing saved", icon: "ph-tray", run: () => { rp.setDemo(false); rp.clearMine(); rp.show(); } },
     { group: "Property", label: "Property with no estimate", icon: "ph-lightning-slash", run: () => {
       setSearching(false);
       const l = listings.find(x => x.noQe);
@@ -690,35 +703,39 @@ export default function HomeWeb() {
       if (listings[0]) { alerts.close(); setParcel(null); setSelId(null); setSoloL({ ...listings[0], noQe: true }); }
     } },
   ];
+  const navPick = (k: string) => {
+    setFromReports(false);
+    // Make Breezy yours: a Create item not yet earned runs its guided version.
+    const gt = taskOf(k);
+    if (gt) { if (!gs.isDone(gt) && !(gt === "comps" && !ent.planOn)) getStarted.go(gt, gt === "buyer" ? "wizard" : "search"); else getStarted.end(); }
+    if (k === "Map") { closeDetail(); setView("home"); setSearching(false); if (rp.open) rp.close(); }
+    // New buyer search: the buyer first in a modal, then the guide on the map (pickBuyer).
+    if (k === "Buyer search") { if (rp.open) rp.close(); sv.setActive(null); closeDetail(); setSearching(false); setBuyerFor(null); getStarted.go("buyer", "wizard", true); setBuyerWiz(true); }
+    // Reports (30 Nov): a place in the nav; its page covers the map, which stays as it was underneath.
+    if (k === "Reports") { fs.closePanel(); fs.setDd(null); setSearching(false); rp.show(); }
+    // Nimbus: Settings opens Plan & usage; Inman News is included with the plan; the AI
+    // places and Run comps need an active trial / plan.
+    if (k === "Settings") paywall.open({ kind: "plan" });
+    if (k === "Inman News") paywall.open({ kind: "news" });
+    if (k === "AI Notes" || k === "Assistant") {
+      if (!ent.planOn) paywall.open({ kind: "offer", feature: "assistant" });
+      else showToast(`${k} isn't in the prototype yet`, "neutral");
+    }
+    // Run comps: pick a property, then comps open on it. Find underbuilt: pick an area,
+    // then results with the Underbuilt heat. Both start in the search step, like buyer search.
+    if (k === "Comps") {
+      if (!ent.planOn) paywall.open({ kind: "offer", feature: "comps" });
+      else { if (rp.open) rp.close(); sv.setActive(null); closeDetail(); setIntent("comps"); setSearching(true); }
+    }
+    if (k === "Underbuilt") { if (rp.open) rp.close(); sv.setActive(null); closeDetail(); setIntent("underbuilt"); setSearching(true); }
+  };
   return (
     <>
       <SideNav expanded={navX} onToggle={() => setNavX(v => !v)} userName={user.name.split(" ")[0]}
         dev={devActions}
-        onPick={k => {
-        // Make Breezy yours: a Create item not yet earned runs its guided version.
-        const gt = taskOf(k);
-        if (gt) { if (!gs.isDone(gt) && !(gt === "comps" && !ent.planOn)) getStarted.go(gt, gt === "buyer" ? "wizard" : "search"); else getStarted.end(); }
-        if (k === "Map") { closeDetail(); setView("home"); setSearching(false); if (rp.open) rp.close(); }
-        // New buyer search: the buyer first in a modal, then the guide on the map (pickBuyer).
-        if (k === "Buyer search") { if (rp.open) rp.close(); sv.setActive(null); closeDetail(); setSearching(false); setBuyerFor(null); getStarted.go("buyer", "wizard", true); setBuyerWiz(true); }
-        // Reports (side-nav footer) opens the saved reports sheet over the left column.
-        if (k === "Reports") { if (rp.open) rp.close(); else { fs.closePanel(); rp.show(); } }
-        // Nimbus: Settings opens Plan & usage; Inman News is included with the plan; the AI
-        // places and Run comps need an active trial / plan.
-        if (k === "Settings") paywall.open({ kind: "plan" });
-        if (k === "Inman News") paywall.open({ kind: "news" });
-        if (k === "AI Notes" || k === "Assistant") {
-          if (!ent.planOn) paywall.open({ kind: "offer", feature: "assistant" });
-          else showToast(`${k} isn't in the prototype yet`, "neutral");
-        }
-        // Run comps: pick a property, then comps open on it. Find underbuilt: pick an area,
-        // then results with the Underbuilt heat. Both start in the search step, like buyer search.
-        if (k === "Comps") {
-          if (!ent.planOn) paywall.open({ kind: "offer", feature: "comps" });
-          else { if (rp.open) rp.close(); sv.setActive(null); closeDetail(); setIntent("comps"); setSearching(true); }
-        }
-        if (k === "Underbuilt") { if (rp.open) rp.close(); sv.setActive(null); closeDetail(); setIntent("underbuilt"); setSearching(true); }
-      }} />
+        active={(rp.open && !rp.out) || (fromReports && (!!flow || !!areaComps)) ? "Reports" : "Map"} onPick={navPick} />
+      {rp.open && <ReportsPage rp={rp} left={navW} onOpen={openSavedReport} onClose={rp.close}
+        onShowOnMap={l => { rp.close(); openSavedProp(l); }} onShare={l => shareOne(l)} onNew={k => navPick(k)} />}
       <BillingHost onToast={showToast} />
       {buyerWiz && <BuyerWizard contactOnly onClose={closeBuyerWiz} onBuyer={pickBuyer} onDone={finishBuyer} />}
       <div data-maparea="" style={{ position: "fixed", top: 0, right: 0, bottom: 0, left: navW, pointerEvents: "none", zIndex: 30, transition: "left .45s cubic-bezier(.2,.8,.2,1),transform .7s cubic-bezier(.2,.8,.2,1)" }}>
@@ -765,7 +782,6 @@ export default function HomeWeb() {
               onRemove={p => sv.toggleProp(p.l)} onClear={() => { sv.clearPicked(); setSavedOpen(false); }} onShare={() => sh.sharePicked()} />
           )}
           {view === "results" && ss.layers}
-          <ReportsSheet rp={rp} onOpen={r => { rp.close(); if (r.kind === "area" && r.comps) setAreaComps({ title: r.title || "", comps: r.comps, center: r.center || [r.l.lng, r.l.lat] }); else openComps(r.l); }} />
           {layerOn && <div onClick={layerBack} title="Back to results" style={{ position: "absolute", left: 0, right: 0, top: 64, bottom: 0, zIndex: 3, pointerEvents: "auto", cursor: "pointer" }} />}
         </div>
         {detailOpen && (
@@ -842,12 +858,12 @@ export default function HomeWeb() {
         // Centre the clicked parcel in the visible map, between the left column and the detail panel.
         frameSel(p.listing, p.ring, [p.cx, p.cy]);
       }} />
-      {flow && <ReportFlow key={flow.l.id + flow.l.addr} l={flow.l} kind={flow.kind} navW={navW} cached={compsCached}
+      {flow && <ReportFlow key={flow.l.id + flow.l.addr} l={flow.l} kind={flow.kind} navW={navW} cached={compsCached} back={fromReports ? "Back to reports" : undefined}
         dock={rptDock ? { left: RPT_LEFT, top: GAP, min: rptMin, onMin: setRptMin, leaving: rptLeaving, onKind: k => setFlow(f => f && f.kind !== k ? { ...f, kind: k } : f) } : undefined}
-        onClose={() => { const was = rptShift; setFlow(null); setRptMin(false); if (was) { if (!compsOn) setSubjMin(false); if (sel) setTimeout(() => frameSel(sel), 60); } }}
+        onClose={() => { const was = rptShift; setFlow(null); backToReports(); setRptMin(false); if (was) { if (!compsOn) setSubjMin(false); if (sel) setTimeout(() => frameSel(sel), 60); } }}
         onDone={k => { if (k !== "comps") return; if (!rp.has(flow.l)) showToast("Report saved to Reports"); rp.save(flow.l); getStarted.complete("comps"); }} onShare={() => shareOne(flow.l)} onToast={showToast}
         onComps={sel && sel.id === flow.l.id ? openCompsMode : undefined} />}
-      {areaComps && <AreaCompsPreview key={areaComps.title + areaComps.comps.length} {...areaComps} saved={rp.hasArea(areaComps)} onClose={() => setAreaComps(null)}
+      {areaComps && <AreaCompsPreview key={areaComps.title + areaComps.comps.length} {...areaComps} saved={rp.hasArea(areaComps)} back={fromReports ? "Back to reports" : undefined} onClose={() => { setAreaComps(null); backToReports(); }}
         onSave={() => { rp.saveArea(areaComps); showToast("Report saved to Reports"); }} />}
       {ss.modals}
       {sh.open && <ShareModal sh={sh} items={shareItems} toast={showToast} />}

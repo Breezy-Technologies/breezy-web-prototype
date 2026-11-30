@@ -7,14 +7,16 @@ import { CreateButton, CreateStyle } from "./CreateMenu";
 import { Ring } from "./GetStarted";
 import { getStarted, useGetStarted } from "@/lib/getStarted";
 
-const MAIN: [string, string][] = [["Map", "/nav/map-iso.png"], ["Comps", "/nav/comps-iso.png"], ["Underbuilt", "/nav/radar.png"], ["AI Notes", "/nav/ai-notes-new.svg"], ["Assistant", "/nav/assistant.png"], ["Inman News", "ph-newspaper"]];
+// Reports (30 Nov): a place, not a footer link, with the iPhone tab bar's icon; Inman News
+// takes the tab bar's newspaper (Figma "Breezify 📱Mobile", Tab bar - icons 5159:1052).
+const MAIN: [string, string][] = [["Map", "/nav/map-iso.png"], ["Reports", "/nav/reports.png"], ["Comps", "/nav/comps-iso.png"], ["Underbuilt", "/nav/radar.png"], ["AI Notes", "/nav/ai-notes-new.svg"], ["Assistant", "/nav/assistant.png"], ["Inman News", "/nav/news.png"]];
 // Plan-gated places (Nimbus pricing): a small lock shows on them while no trial / plan is active.
 const GATED = new Set(["AI Notes", "Assistant", "Inman News", "Comps"]);
 // "Upgrade to team" is gone (Nimbus: one single-seat plan); the trial / plan card takes its place.
-const FOOT: [string, string, boolean?][] = [["Reports", "ph-file-text"], ["Settings", "ph-gear"]];
+const FOOT: [string, string, boolean?][] = [["Settings", "ph-gear"]];
 
 // Optical size per icon (relative to the 28px box).
-const ICON_SCALE: Record<string, number> = { "Buyer search": 0.82, Map: 1.18, Comps: 1.1, Underbuilt: 0.86, "AI Notes": 0.86, Assistant: 0.9 };
+const ICON_SCALE: Record<string, number> = { "Buyer search": 0.82, Map: 1.18, Comps: 1.1, Underbuilt: 0.86, "AI Notes": 0.86, Assistant: 0.9, Reports: 1.04, "Inman News": 1.04 };
 
 export const NAV_W = { collapsed: 56, expanded: 239 };
 
@@ -208,7 +210,7 @@ function DevMenu({ actions, expanded }: { actions: DevAction[]; expanded: boolea
   };
   const groups: string[] = [];
   actions.forEach(a => { const g = a.group || "Other"; if (!groups.includes(g)) groups.push(g); });
-  const ICON: Record<string, string> = { "Onboarding & activation": "ph-rocket-launch", "Plan & billing": "ph-credit-card", "Search states": "ph-magnifying-glass", Snackbars: "ph-chat-centered-text", Property: "ph-house-line", "Saved data": "ph-bookmark-simple", "Side nav": "ph-sidebar-simple", Other: "ph-dots-three" };
+  const ICON: Record<string, string> = { "Onboarding & activation": "ph-rocket-launch", "Plan & billing": "ph-credit-card", "Search states": "ph-magnifying-glass", Snackbars: "ph-chat-centered-text", Property: "ph-house-line", "Saved data": "ph-bookmark-simple", Reports: "ph-files", "Side nav": "ph-sidebar-simple", Other: "ph-dots-three" };
   const panel: React.CSSProperties = { position: "fixed", zIndex: 200, display: "flex", flexDirection: "column", padding: 6, borderRadius: 14, background: "var(--paper)", boxShadow: "inset 0 0 0 1px rgba(13,12,12,.12),0 12px 32px rgba(24,14,10,.16)" };
   const row: React.CSSProperties = { display: "flex", alignItems: "center", gap: 10, height: 34, padding: "0 10px", border: "none", borderRadius: 8, font: "400 13px/16px var(--font-sans)", color: "var(--ink)", cursor: "pointer", textAlign: "left", whiteSpace: "nowrap" };
   const items = cat ? actions.filter(a => (a.group || "Other") === cat.g) : [];

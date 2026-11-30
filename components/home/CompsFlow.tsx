@@ -101,8 +101,8 @@ const miles = (a: [number, number], b: [number, number]) => {
 const median = (a: number[]) => { const s = a.slice().sort((x, y) => x - y); return s.length ? (s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2) : 0; };
 const ago = (d: number) => d < 31 ? `${d} days ago` : `${Math.round(d / 30)} ${Math.round(d / 30) === 1 ? "month" : "months"} ago`;
 
-export function AreaCompsPreview({ title, comps, center, saved, onClose, onSave }: {
-  title: string; comps: Listing[]; center: [number, number]; saved: boolean; onClose: () => void; onSave: () => void;
+export function AreaCompsPreview({ title, comps, center, saved, back = "Back to map", onClose, onSave }: {
+  title: string; comps: Listing[]; center: [number, number]; saved: boolean; back?: string; onClose: () => void; onSave: () => void;
 }) {
   const rows = comps.map(c => ({ c, ppsf: c.price / c.sqft, mi: miles(center, [c.lng, c.lat]) })).sort((a, b) => a.mi - b.mi);
   const ppsf = rows.map(r => r.ppsf), med = median(ppsf), lo = Math.min(...ppsf), hi = Math.max(...ppsf);
@@ -115,7 +115,7 @@ export function AreaCompsPreview({ title, comps, center, saved, onClose, onSave 
   return (
     <div style={{ position: "fixed", inset: 0, zIndex: 200, background: "#fff", display: "flex", flexDirection: "column", animation: "fadeIn .3s ease both" }}>
       <div style={{ padding: 20, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-        <button className="btn-soft" style={{ height: 40, fontSize: 14 }} onClick={onClose}><i className="ph-bold ph-arrow-left" />Back to map</button>
+        <button className="btn-soft" style={{ height: 40, fontSize: 14 }} onClick={onClose}><i className="ph-bold ph-arrow-left" />{back}</button>
         <button onClick={saved ? undefined : onSave} disabled={saved} title={saved ? "Saved to Reports" : "Save report"} className={saved ? undefined : "fb-dark"}
           style={css("flex:none;height:48px;padding:0 22px;display:flex;align-items:center;justify-content:center;gap:8px;border:none;border-radius:9999px;font:700 15px/20px var(--font-sans);transition:background .2s,color .2s;"
             + (saved ? "background:rgb(233,233,233);color:rgb(17,16,16);cursor:default" : "background:rgb(18,18,18);color:rgb(249,249,249);cursor:pointer"))}>
