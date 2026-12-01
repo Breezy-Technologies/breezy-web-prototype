@@ -3,7 +3,7 @@
 // to Home Web. Persisted in sessionStorage so a refresh keeps the demo going.
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { DEFAULT_PLACE, Place, areaSq, placeBoundary } from "@/lib/places";
-import { BBox, Ring, ringBBox } from "@/lib/geo";
+import { BBox, Ring, pointInRings, ringBBox } from "@/lib/geo";
 import { Listing, OppType, areaListings, makeListings } from "@/lib/fake";
 
 type AppState = {
@@ -73,6 +73,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     if (ps.length === 1 && ps[0].kind === "area" && ps[0].bbox) {
       // Bigger views get more homes, up to ~90 (one per zone of a wide view, lib/fake.ts).
       const [w, s, e, nn] = ps[0].bbox, sq = ((e - w) * (nn - s)) / (0.06 * 0.045);
+      // A drawn area (1 Dec) keeps only the homes inside its shape (asks for more first, so
+      // the shape isn't left sparse once the box's corners are dropped).
+      const dr = ps[0].rings;
+      if (dr && dr.length) { setListings(prev => areaListings(prev, ps[0].bbox!, Math.min(120, Math.max(16, Math.round(48 * Math.sqrt(sq))))).filter(l => pointInRings([l.lng, l.lat], dr))); return; }
       setListings(prev => areaListings(prev, ps[0].bbox!, Math.min(90, Math.max(10, Math.round(32 * Math.sqrt(sq))))));
       return;
     }

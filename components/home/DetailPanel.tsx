@@ -189,7 +189,7 @@ export function DetailPanel({ l, onClose, onGetComps, onFlow, alertN = 0, onBell
   };
 
   return (
-    <div style={{ position: "relative", width: 420, height: "100%", display: "flex", flexDirection: "column", overflow: "hidden", borderRadius: 24, background: "var(--paper)", boxShadow: "inset 0 0 0 1px rgb(245,240,238),0 14px 36px rgba(40,26,20,.14)", pointerEvents: "auto", animation: "panelDrop .26s cubic-bezier(.2,.8,.2,1) backwards" }}>
+    <div data-tour="detail-panel" style={{ position: "relative", width: 420, height: "100%", display: "flex", flexDirection: "column", overflow: "hidden", borderRadius: 24, background: "var(--paper)", boxShadow: "inset 0 0 0 1px rgb(245,240,238),0 14px 36px rgba(40,26,20,.14)", pointerEvents: "auto", animation: "panelDrop .26s cubic-bezier(.2,.8,.2,1) backwards" }}>
       {/* In comps mode the comps panel's × closes comps; the panel itself has no close (review). */}
       {/* Comps mode: collapse to the compact subject card (SubjectMini) instead. */}
       {/* Report docked beside it (25 Nov): collapse and close side by side. */}

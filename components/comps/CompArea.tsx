@@ -39,26 +39,35 @@ export function AreaToggle({ cs, compact }: { cs: CompsSession; compact?: boolea
 /** While drawing: a layer over the map that takes the pointer (the map stops panning;
  *  the wheel still zooms) and draws the stroke; release closes the shape. */
 export function AreaDraw({ cs }: { cs: CompsSession }) {
+  if (!cs.drawing) return null;
+  return <DrawLayer key={cs.key} onDone={a => cs.setArea(a)} onCancel={() => cs.setCustom(false)} />;
+}
+
+/** The freehand draw layer, shared by comps (Custom area) and the map search (Draw area,
+ *  1 Dec): press and drag round an area, release to close it. `onDone` gets the shape in
+ *  lng / lat (thinned, a point every 6 px); a click or a scribble under 24 px is ignored.
+ *  Escape calls `onCancel`. */
+export function DrawLayer({ onDone, onCancel }: { onDone: (area: [number, number][]) => void; onCancel: () => void }) {
   const { map } = useMapCtx();
   const [pts, setPts] = useState<[number, number][]>([]);
   const on = useRef(false);
+  const cancel = useRef(onCancel);
+  cancel.current = onCancel;
   useEffect(() => {
-    if (!cs.drawing) return;
-    const k = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); on.current = false; setPts([]); cs.setCustom(false); } };
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); on.current = false; setPts([]); cancel.current(); } };
     window.addEventListener("keydown", k, true);
     return () => window.removeEventListener("keydown", k, true);
-  }, [cs.key, cs.drawing]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!map || !cs.drawing) return null;
+  }, []);
+  if (!map) return null;
   const at = (e: React.PointerEvent): [number, number] => { const b = map.getContainer().getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
   const end = () => {
     if (!on.current) return; on.current = false;
-    // Thin the stroke (a point every 6 px), and ignore a click or a scribble too small to be an area.
     const thin: [number, number][] = [];
     for (const p of pts) { const q = thin[thin.length - 1]; if (!q || Math.hypot(p[0] - q[0], p[1] - q[1]) >= 6) thin.push(p); }
     const xs = thin.map(p => p[0]), ys = thin.map(p => p[1]);
     setPts([]);
     if (thin.length < 3 || Math.max(...xs) - Math.min(...xs) < 24 || Math.max(...ys) - Math.min(...ys) < 24) return;
-    cs.setArea(thin.map(p => { const ll = map.unproject(p); return [ll.lng, ll.lat] as [number, number]; }));
+    onDone(thin.map(p => { const ll = map.unproject(p); return [ll.lng, ll.lat] as [number, number]; }));
   };
   return (
     <MapOverlay>

@@ -14,7 +14,7 @@ export type Task = "buyer" | "contact" | "comps" | "underbuilt";
 export type Stage =
   | "create" | "search"          // Create → item → the search step (underbuilt / comps)
   | "wizard"                     // buyer: the buyer-first wizard (BuyerWizard) is its own guide
-  | "filters" | "save"           // buyer: criteria, then Save search
+  | "filters" | "home" | "homeview" | "save" // buyer: criteria, open a home and look at it, then Save search
   | "pick" | "maxbuild"          // underbuilt: open a lot, see its Max build; contact: open a listing
   | "run"                        // comps: Get comps → review → Run comps
   | "contact";                   // contact: Contact owner

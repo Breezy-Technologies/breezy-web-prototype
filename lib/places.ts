@@ -1,5 +1,5 @@
 import { config, isLiveMap } from "./config";
-import { BBox, LngLat, Ring, anticlockwise, clockwise, closeRing, ringBBox } from "./geo";
+import { BBox, LngLat, Ring, anticlockwise, clockwise, closeRing, hashStr, ringBBox } from "./geo";
 
 // "area": a map viewport searched with "Search this area" (no boundary, bbox only).
 export type PlaceKind = "place" | "postcode" | "region" | "district" | "neighborhood" | "locality" | "address" | "area";
@@ -135,7 +135,9 @@ export async function searchPlaces(q: string, near?: LngLat): Promise<Place[]> {
 
 // Outline for a place: Census TIGERweb via our API route, else gazetteer ring.
 export async function placeBoundary(p: Place): Promise<Ring[] | null> {
-  if (p.kind === "address" || p.kind === "area") return null;
+  if (p.kind === "address") return null;
+  // A map area: none for "Search this area"; a drawn area (1 Dec) carries its own shape.
+  if (p.kind === "area") return p.rings || null;
   try {
     const u = `/api/boundary?kind=${p.kind}&lng=${p.center[0]}&lat=${p.center[1]}&name=${encodeURIComponent(p.name)}`;
     const r = await fetch(u);
@@ -161,6 +163,16 @@ export const MAP_AREA = "Map area";
 export function viewportPlace(bb: BBox): Place {
   const r = (v: number) => v.toFixed(3);
   return { id: "map:" + bb.map(r).join(","), name: MAP_AREA, label: MAP_AREA, sub: "Map area", kind: "area", center: [(bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2], bbox: bb };
+}
+
+// A freehand area drawn on the map ("Draw area", the second half of the Search this area
+// pill, 1 Dec): searched like a map area, but only the homes inside the shape, with the
+// shape as its outline (inner-glow edge).
+export const DRAWN_AREA = "Drawn area";
+export function drawnPlace(area: LngLat[]): Place {
+  const ring = clockwise(closeRing(area));
+  const bb = ringBBox([ring]);
+  return { id: "draw:" + hashStr(ring.map(p => p[0].toFixed(4) + "," + p[1].toFixed(4)).join(";")), name: DRAWN_AREA, label: DRAWN_AREA, sub: "Drawn on the map", kind: "area", center: [(bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2], bbox: bb, rings: [ring] };
 }
 
 // Search-field area labels (canvas `_areaSq`): "A", "A, B", "A, B +1 more".

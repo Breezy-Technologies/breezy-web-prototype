@@ -19,7 +19,7 @@ import { AreaCompsPreview } from "@/components/home/CompsFlow";
 import { FlowKind, ReportFlow } from "@/components/report/ReportFlow";
 import { frameLot } from "@/lib/map/frame";
 import { useComps, compLngLat, isCompsManual, setCompsManual, setSubjectSpecs, subjectSpecs, asReviewed } from "@/components/comps/useComps";
-import { AreaDraw, AreaToggle } from "@/components/comps/CompArea";
+import { AreaDraw, AreaToggle, DrawLayer } from "@/components/comps/CompArea";
 import { CompsReview } from "@/components/home/CompsFlow";
 import { CompsChoice } from "@/components/comps/CompsChoice";
 import { MINI_W, SubjectMini } from "@/components/comps/SubjectMini";
@@ -35,7 +35,7 @@ import { AreaReport, ReportsSheet, useReports } from "@/components/home/Reports"
 import { Listing, OppType, listingForAddress, lotListing } from "@/lib/fake";
 import { LOTS } from "@/lib/silverlake";
 import { Filters, SortKey, fDef, fDims, homeOk, sortListings } from "@/lib/filters";
-import { Area, Place, areaSq, isCovered, resolveArea, searchPlaces, viewportPlace } from "@/lib/places";
+import { Area, Place, areaSq, drawnPlace, isCovered, resolveArea, searchPlaces, viewportPlace } from "@/lib/places";
 import { BBox, LngLat, hashStr, pointInRings, ringBBox } from "@/lib/geo";
 import { accessNow, paywall, reportKey, spend, useEntitlements } from "@/lib/billing";
 import { BillingHost } from "@/components/billing/Paywall";
@@ -143,7 +143,8 @@ export default function HomeWeb() {
     if (bb) map.fitBounds([[bb[0], bb[1]], [bb[2], bb[3]]], { padding: { left: left + 40, right: 120, top: 100, bottom: 40 }, duration: 900, maxZoom: 14.4 });
     else map.flyTo({ center: place.center, zoom: 13.4, duration: 900 });
   };
-  useEffect(() => { setAreaRings(view === "results" && !(unsup && !unsup.placed) ? rings : null); }, [view, rings, ready, setAreaRings, unsup]);
+  // The outline shows on Results; a drawn area (1 Dec) keeps its shape on For you too.
+  useEffect(() => { setAreaRings((view === "results" || place.id.startsWith("draw:")) && !(unsup && !unsup.placed) ? rings : null); }, [view, rings, ready, setAreaRings, unsup, place.id]);
   const firstFit = useRef(false);
   useEffect(() => {
     if (!map || !ready) return;
@@ -565,6 +566,18 @@ export default function HomeWeb() {
     setUnsup(null);
     chooseAreas([p]);
   };
+  // "Draw area" (1 Dec review: the pill becomes a dual button that also houses the custom
+  // area). Press and drag round the streets you want (the map stops panning, the wheel still
+  // zooms), release: the search is the homes inside the shape, outlined with the inner-glow
+  // edge; the camera stays put. Escape or Cancel leaves the search as it was.
+  const [drawing, setDrawing] = useState(false);
+  const searchDrawn = (area: LngLat[]) => {
+    setDrawing(false); setAddrHit(null);
+    setAreaPill(false); sv.setActive(null); closeDetail(); setSearching(false); setSortOpen(false);
+    if (!fyOn) setView("results");
+    setUnsup(null);
+    chooseAreas([drawnPlace(area)]);
+  };
 
   // ---- "Create comps" (Results footer, Sold filter on): a comps report from the sold results ----
   const soldOn = !!fs.f.st["Recently sold"];
@@ -580,7 +593,9 @@ export default function HomeWeb() {
   const topOn = (view === "results" && ((!!fs.fd && !fs.panelOut) || ss.on)) || (rp.open && !rp.out);
   const depth = (svOn ? 1 : 0) + (topOn ? 1 : 0);
   const layerOn = depth > 0;
-  const pillOn = areaPill && !compsOn && !detailOpen && !searching && !flow && !areaComps && !layerOn && !savedOpen;
+  const pillOn = (areaPill || drawing) && !compsOn && !detailOpen && !searching && !flow && !areaComps && !layerOn && !savedOpen;
+  // Anything that hides the pill (a search, a sheet, comps…) also ends a drawing.
+  useEffect(() => { if (drawing && !pillOn) setDrawing(false); }, [drawing, pillOn]);
   const layerBack = () => { if (fs.fd) fs.closePanel(); if (ss.open) ss.requestClose(); if (savedOpen) closeSaved(); if (rp.open) rp.close(); };
   // ---- Make Breezy yours (18 Nov): the mobile activation wizard, on web ----
   // Four tasks worth 10 contact credits each (lib/getStarted.ts). Each is earned whenever
@@ -610,14 +625,15 @@ export default function HomeWeb() {
     return () => clearTimeout(t);
   }, [searching, tour?.stage]);
   useEffect(() => {
-    if (sel) { getStarted.step("underbuilt", "maxbuild", ["pick"]); getStarted.step("contact", "contact", ["pick"]); }
-    else { getStarted.step("underbuilt", "pick", ["maxbuild"]); getStarted.step("contact", "pick", ["contact"]); }
+    if (sel) { getStarted.step("underbuilt", "maxbuild", ["pick"]); getStarted.step("contact", "contact", ["pick"]); getStarted.step("buyer", "homeview", ["home"]); }
+    else { getStarted.step("underbuilt", "pick", ["maxbuild"]); getStarted.step("contact", "pick", ["contact"]); getStarted.step("buyer", "home", ["homeview"]); }
   }, [selKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Buyer criteria: once the All filters panel has been opened and closed, on to Save search.
+  // Buyer criteria: once the All filters panel has been opened and closed, on to a home
+  // (1 Dec review: open one of the results and look at it before saving the search).
   const fdWas = useRef(false);
   useEffect(() => {
     if (fs.fd) { fdWas.current = true; return; }
-    if (fdWas.current) { fdWas.current = false; getStarted.step("buyer", "save", ["filters"]); }
+    if (fdWas.current) { fdWas.current = false; getStarted.step("buyer", sel ? "homeview" : "home", ["filters"]); }
   }, [fs.fd]);
   // Start a task from the wizard or the "Next step" toast.
   const startTask = (t: Task) => {
@@ -648,7 +664,10 @@ export default function HomeWeb() {
         const [t1, s1, t2, s2] = q[tour.task] || q.buyer;
         return [{ sel: `[data-tour="search-results"]`, title: t2, sub: s2 }, { sel: `[data-tour="search-field"]`, title: t1, sub: s1 }];
       }
-      case "filters": return [{ sel: `[data-tour="all-filters"]`, title: buyerFor ? `Add ${buyerPoss} criteria` : "Add your client's criteria", sub: buyerFor ? `Set ${buyerPoss} budget, beds and must-haves.` : "Set their budget, beds and must-haves.", next: "Next", onNext: () => getStarted.step("buyer", "save") }];
+      case "filters": return [{ sel: `[data-tour="all-filters"]`, title: buyerFor ? `Add ${buyerPoss} criteria` : "Add your client's criteria", sub: buyerFor ? `Set ${buyerPoss} budget, beds and must-haves.` : "Set their budget, beds and must-haves.", next: "Next", onNext: () => getStarted.step("buyer", sel ? "homeview" : "home") }];
+      // 1 Dec review: before saving, open one of the results and look at it.
+      case "home": return [{ sel: `[data-tour-card]`, title: buyerFor ? `Open a home ${buyerFirst} might like` : "Open a home from the results", sub: "See its photos, details, estimate and owner before you save the search." }];
+      case "homeview": return [{ sel: `[data-tour="detail-panel"]`, title: "Everything about this home", sub: buyerFor ? `Photos, specs, the quick estimate and who owns it. Scroll around, then save ${buyerPoss} search.` : "Photos, specs, the quick estimate and who owns it. Scroll around, then save the search.", next: "Next", onNext: () => getStarted.step("buyer", "save") }];
       case "save": return [{ sel: `[data-tour="save-search"]`, title: buyerFor ? `Save ${buyerPoss} search` : "Save this search", sub: buyerFor ? `Get alerted the moment new matches come up for ${buyerFirst}.` : "Get alerted the moment new matches come up." }];
       case "pick":
         if (tour.task === "underbuilt") return [{ sel: `[data-tour-card]`, title: "Pick a lot with room to build", sub: "The Underbuilt heat is on, and only lots with 40%+ build potential show. Open one." }];
@@ -800,11 +819,25 @@ export default function HomeWeb() {
           </div>
         )}
         {pillOn && (
-          // "Search this area": centred over the visible map, just under the filter bar.
-          <div style={{ position: "absolute", left: detailOpen ? GAP + COL + GAP + 420 + GAP : GAP + COL + GAP, right: 0, top: BAR_BOTTOM, zIndex: 2, display: "flex", justifyContent: "center", pointerEvents: "none" }}>
-            <button onClick={searchThisArea} className="fb-pill" style={{ display: "flex", alignItems: "center", gap: 8, height: 40, padding: "0 18px 0 16px", border: "none", borderRadius: 9999, background: "rgb(253,252,252)", boxShadow: "0 0 0 .5px rgba(30,18,12,.06),0 1px 2px rgba(30,18,12,.10),0 6px 18px rgba(30,18,12,.18)", font: "700 14px/20px var(--font-sans)", color: "rgb(18,18,18)", cursor: "pointer", whiteSpace: "nowrap", pointerEvents: "auto", animation: "panelDrop .24s cubic-bezier(.2,.8,.2,1) both" }}>
-              <i className="ph-bold ph-magnifying-glass" style={{ fontSize: 16 }} />Search this area
-            </button>
+          // "Search this area | Draw area": one pill, two options, centred over the visible map,
+          // just under the filter bar. While drawing it becomes the hint with Cancel.
+          <div style={{ position: "absolute", left: detailOpen ? GAP + COL + GAP + 420 + GAP : GAP + COL + GAP, right: 0, top: BAR_BOTTOM, zIndex: 59, display: "flex", justifyContent: "center", pointerEvents: "none" }}>
+            {drawing ? (
+              <div key="draw" style={{ display: "flex", alignItems: "center", gap: 12, height: 40, padding: "0 4px 0 16px", borderRadius: 9999, background: "rgb(18,18,18)", color: "rgb(253,252,252)", boxShadow: "0 6px 18px rgba(30,18,12,.22)", font: "400 14px/20px var(--font-sans)", whiteSpace: "nowrap", pointerEvents: "auto", animation: "panelDrop .24s cubic-bezier(.2,.8,.2,1) both" }}>
+                <i className="ph-bold ph-scribble" style={{ fontSize: 16 }} />Press and drag round the area you want to search
+                <button onClick={() => setDrawing(false)} style={{ height: 32, padding: "0 14px", border: "none", borderRadius: 9999, background: "rgba(253,252,252,.14)", color: "rgb(253,252,252)", font: "700 13px/18px var(--font-sans)", cursor: "pointer" }}>Cancel</button>
+              </div>
+            ) : (
+              <div key="pill" style={{ display: "flex", alignItems: "center", height: 40, borderRadius: 9999, background: "rgb(253,252,252)", boxShadow: "0 0 0 .5px rgba(30,18,12,.06),0 1px 2px rgba(30,18,12,.10),0 6px 18px rgba(30,18,12,.18)", pointerEvents: "auto", animation: "panelDrop .24s cubic-bezier(.2,.8,.2,1) both", overflow: "hidden" }}>
+                <button onClick={searchThisArea} className="fb-pill" style={{ display: "flex", alignItems: "center", gap: 8, height: 40, padding: "0 16px 0 16px", border: "none", borderRadius: 0, background: "transparent", font: "700 14px/20px var(--font-sans)", color: "rgb(18,18,18)", cursor: "pointer", whiteSpace: "nowrap" }}>
+                  <i className="ph-bold ph-magnifying-glass" style={{ fontSize: 16 }} />Search this area
+                </button>
+                <span style={{ width: 1, height: 20, background: "rgba(18,18,18,.12)" }} />
+                <button onClick={() => { setDrawing(true); closeDetail(); }} className="fb-pill" title="Draw your own area on the map" style={{ display: "flex", alignItems: "center", gap: 8, height: 40, padding: "0 18px 0 14px", border: "none", borderRadius: 0, background: "transparent", font: "700 14px/20px var(--font-sans)", color: "rgb(18,18,18)", cursor: "pointer", whiteSpace: "nowrap" }}>
+                  <i className="ph-bold ph-polygon" style={{ fontSize: 16 }} />Draw area
+                </button>
+              </div>
+            )}
           </div>
         )}
         {/* In comps mode the bar slides left with the detail panel and sits above it, led by the comps radius. */}
@@ -830,6 +863,7 @@ export default function HomeWeb() {
       {compsOn && cm.key && <CompPins cs={cm} />}
       {compsShift && sel && cm.key && <CompRadius at={[sel.lng, sel.lat]} miles={cm.radius} handle onChange={cm.setRadius} custom={cm.custom} area={cm.area} />}
       {setup && <AreaDraw cs={cm} />}
+      {drawing && pillOn && <DrawLayer onDone={searchDrawn} onCancel={() => setDrawing(false)} />}
       {exportOn && sel && cm.key && <CompsExport cs={cm} l={sel} navW={navW} user={user.name} onClose={() => setExportOn(false)} onToast={(t, tone) => showToast(t, tone)}
         onSaved={() => { if (!rp.has(sel)) rp.save(sel); }} />}
       <PricePins signal={signalIds} listings={compsOn ? [] : pinListings} selId={selId} hoverId={hoverId} seen={seen} onPick={openListing}
