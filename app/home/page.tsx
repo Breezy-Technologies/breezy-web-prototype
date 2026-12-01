@@ -1,6 +1,6 @@
 "use client";
 import { Avatar, BuyerWizard, BuyerResult, type BuyerPick } from "@/components/home/BuyerWizard";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMapCtx } from "@/components/map/MapProvider";
 import { useApp } from "@/components/AppState";
@@ -64,6 +64,8 @@ function resetPrototype() {
 const BAR_BOTTOM = 70;
 
 // Camera zoom when a property's panel opens or a parcel is selected (review feedback: parcel-level view).
+
+const SEG_BTN: React.CSSProperties = { display: "flex", alignItems: "center", gap: 8, height: 40, padding: "0 16px", border: "none", borderRadius: 0, background: "transparent", font: "700 14px/20px var(--font-sans)", color: "rgb(18,18,18)", cursor: "pointer", whiteSpace: "nowrap" };
 
 export default function HomeWeb() {
   const router = useRouter();
@@ -604,7 +606,10 @@ export default function HomeWeb() {
   const topOn = (view === "results" && ((!!fs.fd && !fs.panelOut) || ss.on)) || false;
   const depth = (svOn ? 1 : 0) + (topOn ? 1 : 0);
   const layerOn = depth > 0;
-  const pillOn = (areaPill || drawing) && !compsOn && !detailOpen && !searching && !flow && !areaComps && !layerOn && !savedOpen && !rp.open;
+  // A drawn area is the search (1 Dec review: "we might need an option to clear the
+  // drawing"): the pill stays up with Redraw and Clear drawing until the shape is dropped.
+  const drawnOn = place.id.startsWith("draw:") && areas.length === 1;
+  const pillOn = (areaPill || drawing || drawnOn) && !compsOn && !detailOpen && !searching && !flow && !areaComps && !layerOn && !savedOpen && !rp.open;
   // Anything that hides the pill (a search, a sheet, comps…) also ends a drawing.
   useEffect(() => { if (drawing && !pillOn) setDrawing(false); }, [drawing, pillOn]);
   const layerBack = () => { if (fs.fd) fs.closePanel(); if (ss.open) ss.requestClose(); if (savedOpen) closeSaved(); };
@@ -845,13 +850,22 @@ export default function HomeWeb() {
               </div>
             ) : (
               <div key="pill" style={{ display: "flex", alignItems: "center", height: 40, borderRadius: 9999, background: "rgb(253,252,252)", boxShadow: "0 0 0 .5px rgba(30,18,12,.06),0 1px 2px rgba(30,18,12,.10),0 6px 18px rgba(30,18,12,.18)", pointerEvents: "auto", animation: "panelDrop .24s cubic-bezier(.2,.8,.2,1) both", overflow: "hidden" }}>
-                <button onClick={searchThisArea} className="fb-pill" style={{ display: "flex", alignItems: "center", gap: 8, height: 40, padding: "0 16px 0 16px", border: "none", borderRadius: 0, background: "transparent", font: "700 14px/20px var(--font-sans)", color: "rgb(18,18,18)", cursor: "pointer", whiteSpace: "nowrap" }}>
-                  <i className="ph-bold ph-magnifying-glass" style={{ fontSize: 16 }} />Search this area
-                </button>
-                <span style={{ width: 1, height: 20, background: "rgba(18,18,18,.12)" }} />
-                <button onClick={() => { setDrawing(true); closeDetail(); }} className="fb-pill" title="Draw your own area on the map" style={{ display: "flex", alignItems: "center", gap: 8, height: 40, padding: "0 18px 0 14px", border: "none", borderRadius: 0, background: "transparent", font: "700 14px/20px var(--font-sans)", color: "rgb(18,18,18)", cursor: "pointer", whiteSpace: "nowrap" }}>
-                  <i className="ph-bold ph-polygon" style={{ fontSize: 16 }} />Draw area
-                </button>
+                {/* Search this area | Draw area; with a drawn area: (Search this area |) Redraw | Clear drawing. */}
+                {[
+                  areaPill && { k: "search", icon: "ph-magnifying-glass", label: "Search this area", on: searchThisArea },
+                  drawnOn
+                    ? { k: "redraw", icon: "ph-arrow-counter-clockwise", label: "Redraw", title: "Draw the area again", on: () => { setDrawing(true); closeDetail(); } }
+                    : { k: "draw", icon: "ph-polygon", label: "Draw area", title: "Draw your own area on the map", on: () => { setDrawing(true); closeDetail(); } },
+                  drawnOn && { k: "clear", icon: "ph-x", label: "Clear drawing", title: "Drop the shape and search what's on screen", on: searchThisArea },
+                ].filter(Boolean).map((b, n) => {
+                  const o = b as { k: string; icon: string; label: string; title?: string; on: () => void };
+                  return (
+                    <Fragment key={o.k}>
+                      {n > 0 && <span style={{ width: 1, height: 20, background: "rgba(18,18,18,.12)" }} />}
+                      <button onClick={o.on} className="fb-pill" title={o.title} style={SEG_BTN}><i className={"ph-bold " + o.icon} style={{ fontSize: 16 }} />{o.label}</button>
+                    </Fragment>
+                  );
+                })}
               </div>
             )}
           </div>
