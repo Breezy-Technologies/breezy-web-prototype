@@ -586,7 +586,8 @@ export default function HomeWeb() {
   const searchDrawn = (area: LngLat[]) => {
     setDrawing(false); setAddrHit(null);
     setAreaPill(false); sv.setActive(null); closeDetail(); setSearching(false); setSortOpen(false);
-    if (!fyOn) setView("results");
+    // Always on the panel (1 Dec review): the homes inside the shape, under "Drawn area" in the field.
+    setView("results");
     setUnsup(null);
     chooseAreas([drawnPlace(area)]);
   };
@@ -606,9 +607,16 @@ export default function HomeWeb() {
   const topOn = (view === "results" && ((!!fs.fd && !fs.panelOut) || ss.on)) || false;
   const depth = (svOn ? 1 : 0) + (topOn ? 1 : 0);
   const layerOn = depth > 0;
-  // A drawn area is the search (1 Dec review: "we might need an option to clear the
-  // drawing"): the pill stays up with Redraw and Clear drawing until the shape is dropped.
+  // A drawn area is the search: the pill stays up with Redraw (the field's × clears it).
   const drawnOn = place.id.startsWith("draw:") && areas.length === 1;
+  // The field's × clears the drawn area too (1 Dec review: no separate Clear drawing on the
+  // map): the shape and its outline go, and the map's own homes come back for what's on screen.
+  const clearDrawn = () => {
+    if (!drawnOn || !map) return;
+    const r = visRect();
+    const a = map.unproject([r.x0, r.y0]), b = map.unproject([r.x1, r.y1]);
+    chooseAreas([viewportPlace([Math.min(a.lng, b.lng), Math.min(a.lat, b.lat), Math.max(a.lng, b.lng), Math.max(a.lat, b.lat)])]);
+  };
   const pillOn = (areaPill || drawing || drawnOn) && !compsOn && !detailOpen && !searching && !flow && !areaComps && !layerOn && !savedOpen && !rp.open;
   // Anything that hides the pill (a search, a sheet, comps…) also ends a drawing.
   useEffect(() => { if (drawing && !pillOn) setDrawing(false); }, [drawing, pillOn]);
@@ -771,8 +779,8 @@ export default function HomeWeb() {
             <SearchBar value={sel ? `${sel.addr}${sel.city ? ", " + sel.city : ""}` : addrHit ? addrHit.q : areaSq(fieldAreas.map(a => a.label))} near={place.center}
               areas={fieldAreas} searching={searching} lead={buyerFaces} prompt={intent === "buyer" && buyerFor ? (bFirsts.length > 1 ? "Where are they looking?" : `Where is ${buyerFirst} looking?`) : intent ? INTENT_PROMPT[intent] : undefined}
               onSearching={on => { setSearching(on); if (!on) setTimeout(() => setIntent(null), 0); if (on) { fs.setDd(null); setSortOpen(false); closeDetail(); } }}
-              onCommit={commitAreas} onPickAddress={pickAddress} onClearAll={clearSearch}
-              onClear={() => { if (addrHit) { setAddrHit(null); closeDetail(); return; } if (detailOpen) closeDetail(); else { setView("home"); setUnsup(null); } }}
+              onCommit={commitAreas} onPickAddress={pickAddress} onClearAll={() => { clearDrawn(); clearSearch(); }}
+              onClear={() => { if (addrHit) { setAddrHit(null); closeDetail(); return; } if (detailOpen) closeDetail(); else { clearDrawn(); setView("home"); setUnsup(null); } }}
               active={detailOpen ? null : active} onManage={() => openSheet(active)} onClearActive={clearActive} />
           </div>
           {searching ? null : addrHit
@@ -850,13 +858,12 @@ export default function HomeWeb() {
               </div>
             ) : (
               <div key="pill" style={{ display: "flex", alignItems: "center", height: 40, borderRadius: 9999, background: "rgb(253,252,252)", boxShadow: "0 0 0 .5px rgba(30,18,12,.06),0 1px 2px rgba(30,18,12,.10),0 6px 18px rgba(30,18,12,.18)", pointerEvents: "auto", animation: "panelDrop .24s cubic-bezier(.2,.8,.2,1) both", overflow: "hidden" }}>
-                {/* Search this area | Draw area; with a drawn area: (Search this area |) Redraw | Clear drawing. */}
+                {/* Search this area | Draw area; with a drawn area: (Search this area |) Redraw. */}
                 {[
                   areaPill && { k: "search", icon: "ph-magnifying-glass", label: "Search this area", on: searchThisArea },
                   drawnOn
                     ? { k: "redraw", icon: "ph-arrow-counter-clockwise", label: "Redraw", title: "Draw the area again", on: () => { setDrawing(true); closeDetail(); } }
                     : { k: "draw", icon: "ph-polygon", label: "Draw area", title: "Draw your own area on the map", on: () => { setDrawing(true); closeDetail(); } },
-                  drawnOn && { k: "clear", icon: "ph-x", label: "Clear drawing", title: "Drop the shape and search what's on screen", on: searchThisArea },
                 ].filter(Boolean).map((b, n) => {
                   const o = b as { k: string; icon: string; label: string; title?: string; on: () => void };
                   return (
