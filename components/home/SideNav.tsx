@@ -9,14 +9,14 @@ import { getStarted, useGetStarted } from "@/lib/getStarted";
 
 // Reports (30 Nov): a place, not a footer link, with the iPhone tab bar's icon; Inman News
 // takes the tab bar's newspaper (Figma "Breezify 📱Mobile", Tab bar - icons 5159:1052).
-const MAIN: [string, string][] = [["Map", "/nav/map-iso.png"], ["Reports", "/nav/reports.png"], ["Comps", "/nav/comps-iso.png"], ["Underbuilt", "/nav/radar.png"], ["AI Notes", "/nav/ai-notes-new.svg"], ["Assistant", "/nav/assistant.png"], ["Inman News", "/nav/news.png"]];
+const MAIN: [string, string][] = [["Map", "/nav/map-iso.png"], ["Reports", "/nav/reports.svg"], ["Comps", "/nav/comps-iso.png"], ["Underbuilt", "/nav/radar.png"], ["AI Notes", "/nav/ai-notes-new.svg"], ["Assistant", "/nav/assistant.png"], ["Inman News", "/nav/news.png"]];
 // Plan-gated places (Nimbus pricing): a small lock shows on them while no trial / plan is active.
 const GATED = new Set(["AI Notes", "Assistant", "Inman News", "Comps"]);
 // "Upgrade to team" is gone (Nimbus: one single-seat plan); the trial / plan card takes its place.
 const FOOT: [string, string, boolean?][] = [["Settings", "ph-gear"]];
 
 // Optical size per icon (relative to the 28px box).
-const ICON_SCALE: Record<string, number> = { "Buyer search": 0.82, Map: 1.18, Comps: 1.1, Underbuilt: 0.86, "AI Notes": 0.86, Assistant: 0.9, Reports: 1.04, "Inman News": 1.04 };
+const ICON_SCALE: Record<string, number> = { "Buyer search": 0.82, Map: 1.18, Comps: 1.1, Underbuilt: 0.86, "AI Notes": 0.86, Assistant: 0.9, Reports: 1, "Inman News": 1 };
 
 export const NAV_W = { collapsed: 56, expanded: 239 };
 
