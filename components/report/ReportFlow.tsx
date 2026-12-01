@@ -63,7 +63,9 @@ export type Dock = { left: number; top: number; min: boolean; onMin: (m: boolean
   /** The tab shown, so the page can bring the same tab back after comps. */
   onKind?: (k: FlowKind) => void };
 
-export function ReportFlow({ l, kind: kind0, navW, cached, onClose, onDone, onShare, onToast, onComps, dock }: {
+export function ReportFlow({ l, kind: kind0, navW, cached, back = "Back to map", onClose, onDone, onShare, onToast, onComps, dock }: {
+  /** The back button's label ("Back to reports" when opened from the Reports page). */
+  back?: string;
   l: Listing; kind: FlowKind; navW: number; cached?: boolean; dock?: Dock;
   onClose: () => void; onDone?: (k: FlowKind) => void; onShare?: () => void;
   onToast?: (text: string, tone?: "positive" | "neutral" | "negative") => void;
@@ -270,7 +272,7 @@ export function ReportFlow({ l, kind: kind0, navW, cached, onClose, onDone, onSh
             <div style={{ position: "absolute", left: 18, right: 18, top: 0, zIndex: 2, height: 6, borderRadius: 9999, overflow: "hidden", background: "rgba(13,12,12,.04)", boxShadow: "inset 0px -2px 4px 0px rgba(13,12,12,.08)", transition: "opacity .45s ease", opacity: loading ? 1 : 0 }}>
               <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, borderRadius: 9999, background: th.bar, boxShadow: `0px 1px 5px 0px ${th.glow}`, width: `${(prog * 100).toFixed(2)}%`, transition: done ? `width .5s ${EASE}` : "width .7s linear" }} />
             </div>
-            <BackToMap onClick={close} style={{ position: "absolute", left: 20, top: 16, zIndex: 3 }} />
+            <BackToMap label={back} onClick={close} style={{ position: "absolute", left: 20, top: 16, zIndex: 3 }} />
             {phase === "choose" && (
               <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 32, padding: "0 24px", animation: `flowRise .7s ${EASE} .45s both` }}>
                 <span style={{ flex: "none", width: 140, height: 140, borderRadius: 8, background: "url('/iso/sparkle.gif') center/cover no-repeat" }} />
@@ -319,7 +321,7 @@ export function ReportFlow({ l, kind: kind0, navW, cached, onClose, onDone, onSh
         {phase === "report" && (
           <div key={kind} style={{ position: "absolute", inset: 0, zIndex: 6, display: "flex", flexDirection: "column", overflow: "hidden", background: "rgb(255,255,255)", animation: `flowRise .6s ${EASE} both` }}>
             <div style={{ flex: "none", display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px 12px", padding: "16px 20px", boxShadow: "inset 0 -1px 0 rgba(13,12,12,.06)" }}>
-              <BackToMap onClick={close} style={{ flex: "none", width: 134, justifyContent: "center" }} />
+              <BackToMap label={back} onClick={close} style={{ flex: "none", minWidth: 134, justifyContent: "center" }} />
               <div style={{ flex: "1 1 420px", minWidth: 0, display: "flex", justifyContent: "center" }}>
                 {tabs}
               </div>
@@ -339,11 +341,11 @@ export function ReportFlow({ l, kind: kind0, navW, cached, onClose, onDone, onSh
   );
 }
 
-function BackToMap({ onClick, style }: { onClick: () => void; style?: React.CSSProperties }) {
+function BackToMap({ label = "Back to map", onClick, style }: { label?: string; onClick: () => void; style?: React.CSSProperties }) {
   return (
     <button onClick={onClick} style={{ height: 40, display: "flex", alignItems: "center", gap: 8, padding: "0 16px 0 12px", border: "none", borderRadius: 9999, background: "rgb(245,240,238)", font: "700 14px/18px var(--font-sans)", color: "rgb(17,16,16)", cursor: "pointer", whiteSpace: "nowrap", ...style }}>
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 12H4M10 6l-6 6 6 6" /></svg>
-      Back to map
+      {label}
     </button>
   );
 }
