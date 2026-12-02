@@ -35,11 +35,13 @@ import { AreaReport, Report, ReportsPage, useReports } from "@/components/home/R
 import { Listing, OppType, listingForAddress, lotListing } from "@/lib/fake";
 import { LOTS } from "@/lib/silverlake";
 import { Filters, SortKey, fDef, fDims, homeOk, sortListings } from "@/lib/filters";
-import { Area, Place, areaSq, drawnPlace, isCovered, resolveArea, searchPlaces, viewportPlace } from "@/lib/places";
+import { Area, DEFAULT_PLACE, Place, areaSq, drawnPlace, isCovered, resolveArea, searchPlaces, viewportPlace } from "@/lib/places";
 import { BBox, LngLat, hashStr, pointInRings, ringBBox } from "@/lib/geo";
 import { accessNow, paywall, reportKey, spend, useEntitlements } from "@/lib/billing";
 import { BillingHost } from "@/components/billing/Paywall";
-import { getStarted, taskOf, useGetStarted, type Task } from "@/lib/getStarted";
+import { DESKTOP_CREDITS, getStarted, taskOf, useGetStarted, type Task } from "@/lib/getStarted";
+import { ContinueFromPhone, HandoffTip, type Tip } from "@/components/home/Handoff";
+import { JOURNEYS, PHONE_MAP, landing as handoffLanding, phoneContinue, phoneSession, type Landing } from "@/lib/handoff/journeys";
 import { Checklist, Coach, CoachStep, EarnedToast } from "@/components/home/GetStarted";
 
 const GAP = 12;
@@ -148,9 +150,12 @@ export default function HomeWeb() {
   // The outline shows on Results; a drawn area (1 Dec) keeps its shape on For you too.
   useEffect(() => { setAreaRings((view === "results" || place.id.startsWith("draw:")) && !(unsup && !unsup.placed) ? rings : null); }, [view, rings, ready, setAreaRings, unsup, place.id]);
   const firstFit = useRef(false);
+  const keepCam = useRef(0);
   useEffect(() => {
     if (!map || !ready) return;
     if (!firstFit.current) { firstFit.current = true; if (onboarded) return; }
+    // The map handoff (J4) puts the camera where the phone had it.
+    if (Date.now() < keepCam.current) return;
     // "Search this area" searched what's on screen: the camera stays where the user put it.
     if (place.kind === "area") return;
     fit(GAP + COL + GAP);
@@ -464,13 +469,14 @@ export default function HomeWeb() {
     if (!rp.has(sel) && !compsOn) { setCompsAsk("review"); return; }
     startComps(isCompsManual(sel));
   };
-  const startComps = (manual: boolean) => {
+  /** `whole`: comps picked up from the iPhone open as they were (no subject review, no long load). */
+  const startComps = (manual: boolean, whole = false) => {
     if (!sel) return;
     setCompsAsk(null); setCompsManual(sel, manual); setSubjMin(manual || winW > 1440);
     // Manual: the filter panel opens under the subject card, on the search's filters.
     if (manual) fs.openPanel(); else if (fs.fd) fs.closePanel();
     alerts.close(); setHoverId(null); fs.setDd(null); setSortOpen(false); setAreaPill(false);
-    setCompsReveal(!rp.has(sel) && !manual); setCompsOut(false); setCompsOn(true);
+    setCompsReveal(!whole && !rp.has(sel) && !manual); setCompsOut(false); setCompsOn(true);
     // A report docked beside the property (any tab, any Get comps: the report's or the detail
     // panel's) slides away now that the comps parameters are set, revealing the split view.
     if (flow && flow.kind !== "comps") {
@@ -484,6 +490,15 @@ export default function HomeWeb() {
     if (!compsNext.current || !sel) return;
     compsNext.current = false;
     const t = setTimeout(openCompsMode, 600);
+    return () => clearTimeout(t);
+  }, [selKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Comps picked up from the iPhone (handoff J3 / Continue from your iPhone): the property
+  // opens, then slides straight into its comps, already run.
+  const phoneCompsNext = useRef(false);
+  useEffect(() => {
+    if (!phoneCompsNext.current || !sel) return;
+    phoneCompsNext.current = false;
+    const t = setTimeout(() => { if (!ent.planOn) paywall.open({ kind: "offer", feature: "comps" }); else startComps(false, true); }, 650);
     return () => clearTimeout(t);
   }, [selKey]); // eslint-disable-line react-hooks/exhaustive-deps
   // Frame once the session (and so its comps) exists.
@@ -633,6 +648,79 @@ export default function HomeWeb() {
   // it's done; the guided version dims the screen round the next thing to press (Coach).
   const gs = useGetStarted();
   const tour = gs.tour;
+  // ---- Mobile → web handoff (2 Dec; Figma "Mobile → Web journeys", lib/handoff/journeys.ts) ----
+  // Logged in with the iPhone: the approval said where the phone left off, and Home opens there
+  // (the Figma's "To design" web screens), with "Picked up where you left off" pinned to it.
+  // The phone checklist's 5th task ("Open Breezy on your computer", +5 contacts) is earned. The
+  // checklist nudge stays shut: the callout's "Show me around" leads into it instead.
+  const phone = useMemo(() => phoneSession(), []);
+  const [land, setLand] = useState<Landing | null>(null);
+  const [tip, setTip] = useState<(Tip & { onTour?: () => void }) | null>(null);
+  useEffect(() => {
+    const L = handoffLanding.take();
+    if (!L) return;
+    try { sessionStorage.setItem(NUDGE_KEY, "1"); } catch {}
+    setLand(L);
+  }, []);
+  const showAround = () => { setTip(null); getStarted.show(true); };
+  /** The comps in progress on the phone, opened here as they were. */
+  const continueComps = () => {
+    const l = phone.comps;
+    if (!l) return;
+    phoneContinue.set(); setContOff(true);
+    setView("home"); setSearching(false); if (rp.open) rp.close();
+    phoneCompsNext.current = true;
+    openSavedProp(l);
+  };
+  useEffect(() => {
+    if (!land || !(ready || offline)) return;
+    const L = land; setLand(null);
+    const earned = getStarted.earnDesktop() ? DESKTOP_CREDITS : undefined;
+    const later = (f: () => void, ms: number) => setTimeout(f, ms);
+    switch (L.from) {
+      case "checklist": {
+        later(() => getStarted.show(true), 500);
+        const next = getStarted.get().done.length < 4 ? ["Set up a buyer search", "Contact an owner", "Run your first comp", "Find underbuilt lots"][["buyer", "contact", "comps", "underbuilt"].findIndex(k => !getStarted.get().done.includes(k as Task))] : null;
+        later(() => setTip({ sel: "[data-gs-desktop]", credits: earned, sub: `Your checklist came with you, and opening Breezy here was its last iPhone task.${next ? ` Next up: ${next}.` : ""}`, tour: "Start the next one",
+          onTour: () => { setTip(null); const t = getStarted.get(); const k = (["buyer", "contact", "comps", "underbuilt"] as Task[]).find(x => !t.done.includes(x)); if (k) startTask(k); } }), 900);
+        break;
+      }
+      case "reports": {
+        const r = phone.compsReport;
+        if (r) openSavedReport(r);
+        later(() => setTip({ sel: 'nav button[title="Reports"]', credits: earned, sub: `The comps report for ${r?.l.addr || "the home"} you saved on your iPhone, with room to edit and send it. Your ${phone.reports.length} reports from the phone are all in Reports.` , onTour: showAround }), 1100);
+        break;
+      }
+      case "comps": {
+        phoneContinue.set(); setContOff(true);
+        continueComps();
+        later(() => setTip({ sel: '[data-handoff="comps"]', credits: earned, sub: `The same ${phone.nComps} comps you were reviewing on your iPhone for ${phone.comps?.addr || "this home"}, now side by side on the map. Hover a card to find its pin.`, onTour: showAround }), 1900);
+        break;
+      }
+      case "map": {
+        keepCam.current = Date.now() + 4000;
+        setHeat(PHONE_MAP.heat);
+        fs.setF({ ...fDef(), ...PHONE_MAP.f });
+        goPlace(DEFAULT_PLACE).then(() => map?.flyTo({ center: PHONE_MAP.center, zoom: PHONE_MAP.zoom, padding: { left: GAP + COL + GAP, right: 0, top: BAR_BOTTOM, bottom: 0 }, duration: 1200, essential: true }));
+        later(() => setTip({ sel: '[data-tour="all-filters"]', credits: earned, sub: "Silver Lake, with the filters you had on your iPhone (ROI 30%+, Build potential 40%+) and the same zoom. Every home they match is in the list.", onTour: showAround }), 1500);
+        break;
+      }
+      case "underbuilt": {
+        const l = phone.ub;
+        if (l) { setSoloL(l); setFlow({ l, kind: "ub" }); }
+        later(() => setTip({ sel: '[data-tour="detail-panel"]', credits: earned, sub: `The Max build for ${l?.addr || "this lot"} you were reading on your iPhone, next to the property. It's already unlocked: opening it here doesn't use your allowance.`, onTour: showAround }), 1300);
+        break;
+      }
+      default:
+        later(() => setTip({ sel: '[data-tour="getting-started"]', title: "You're logged in", credits: earned, sub: "Your saved homes, searches and reports from your iPhone are all here, on the big map. Opening Breezy here also ticked off a checklist task.", onTour: showAround }), 700);
+    }
+  }, [land, ready, offline]); // eslint-disable-line react-hooks/exhaustive-deps
+  // "Continue from your iPhone" (the other way in): the phone's comps in progress, at the top of Home.
+  const [contOff, setContOff] = useState(true);
+  useEffect(() => { setContOff(phoneContinue.done()); }, []);
+  const contCard = !contOff && phone.comps && phone.compsReport && view === "home"
+    ? <ContinueFromPhone l={phone.comps} n={phone.nComps} at={phone.compsReport.at} onContinue={continueComps} onDismiss={() => { phoneContinue.set(); setContOff(true); }} />
+    : null;
   // The nudge (25 Nov, William): the prototype always plays as a first visit, onboarding
   // first, then Home opens with the Make Breezy yours checklist beside the nav, so the
   // actions to discover are the first thing seen. Once per session (and again after a
@@ -733,6 +821,9 @@ export default function HomeWeb() {
     { group: "Saved data", label: "Saved: back to normal", icon: "ph-arrow-counter-clockwise", run: () => setSavedPreview(null) },
     { group: "Saved data", label: "Save search: Sold within 3 months", icon: "ph-info", run: () => { closeDetail(); fs.setF({ ...fs.f, st: { "Recently sold": true }, tg: { "Recently sold": "3 months" } }); setView("results"); ss.openNew(); } },
     { group: "Reports", label: "Reports: with history", icon: "ph-files", run: () => { rp.setDemo(true); rp.show(); } },
+    // Mobile → web handoff (2 Dec): each iPhone journey from its start, on the log in screen with the simulated phone.
+    ...JOURNEYS.map(j => ({ group: "Log in (QR)", label: `iPhone → web: ${j.proposal ? "Max build (proposal)" : `J${j.n} ${j.label}`}`, icon: "ph-device-mobile", run: () => location.assign(`/login?from=${j.id}&phone=1`) })),
+    { group: "Log in (QR)", label: "Continue from your iPhone: show the card again", icon: "ph-arrow-counter-clockwise", run: () => { phoneContinue.reset(); setContOff(false); closeDetail(); setSearching(false); setView("home"); } },
     { group: "Reports", label: "Reports: nothing saved", icon: "ph-tray", run: () => { rp.setDemo(false); rp.clearMine(); rp.show(); } },
     { group: "Property", label: "Property with no estimate", icon: "ph-lightning-slash", run: () => {
       setSearching(false);
@@ -798,7 +889,7 @@ export default function HomeWeb() {
                 onOpenSearch={openSearch} onOpenProp={openSavedProp} onStart={() => (document.querySelector("input") as HTMLInputElement | null)?.focus()}
                 picked={picked} onSharePicked={() => sh.sharePicked()} onTab={setHomeTab} onSignals={setFySignals} cols={cols} maxCols={maxCols} onCols={pickCols}
                 onOpenSaved={() => { setSavedOut(false); setSavedOpen(true); }}
-                savedState={savedPreview} onSavedRetry={() => setTimeout(() => setSavedPreview(null), 900)} />
+                savedState={savedPreview} onSavedRetry={() => setTimeout(() => setSavedPreview(null), 900)} top={contCard} />
             : (
               // The results column steps back (scale + dim) while a sheet sits on top of it.
               <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", transformOrigin: "50% 0", transition: "transform .42s cubic-bezier(.2,.8,.2,1),filter .42s ease", transform: depth > 1 ? "scale(.88)" : depth ? "scale(.94)" : "none", filter: depth > 1 ? "brightness(.93)" : depth ? "brightness(.955)" : "none" }}>
@@ -839,7 +930,7 @@ export default function HomeWeb() {
         )}
         {detailOpen && alerts.panel(DETAIL_X)}
         {compsOn && sel && cm.key && !cm.setup && (
-          <div style={{ position: "absolute", right: GAP, top: GAP, bottom: GAP, zIndex: 4 }}>
+          <div data-handoff="comps" style={{ position: "absolute", right: GAP, top: GAP, bottom: GAP, zIndex: 4 }}>
             {!compsOut && <SideGrip width={SIDE_W} min={360} max={sideMax} onDrag={w => setSideUser(w)} onDone={w => { saveSideW(w); setReframe(n => n + 1); }} onReset={() => { saveSideW(null); setReframe(n => n + 1); }} />}
             <CompsSide cs={cm} width={SIDE_W} cols={sideCols} out={compsOut} onClose={closeComps} onEstimate={() => ent.planOn ? setExportOn(true) : paywall.open({ kind: "offer", feature: "comps" })}
               locked={!ent.planOn} onToast={showToast} filtered={fCount} onClearFilters={fs.reset} onAddSold={() => fs.setF({ st: { "Recently sold": true }, tg: {} })} />
@@ -932,6 +1023,7 @@ export default function HomeWeb() {
       <Toast toast={toast} />
       <Coach steps={coachSteps} task={tour?.task} paused={coachPaused} onExit={getStarted.end} />
       <Checklist left={navW + 12} onStart={startTask} />
+      {tip && <HandoffTip tip={tip} onTour={tip.onTour} onClose={() => setTip(null)} />}
       <EarnedToast onNext={startTask} />
     </>
   );

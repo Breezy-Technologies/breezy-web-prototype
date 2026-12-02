@@ -17,6 +17,7 @@ import { Listing, OppType } from "@/lib/fake";
 import { ringBBox } from "@/lib/geo";
 import { Where, RadarSummary } from "@/components/onboarding/Scan";
 import { OppPins } from "@/components/onboarding/OppPins";
+import { JOURNEYS, JourneyId, isJourney, journeyPick, landing, phoneSession } from "@/lib/handoff/journeys";
 
 type Mode = "qr" | "email" | "sent" | "code" | "approved";
 const EMAIL_LINK = "your email link";
@@ -38,20 +39,34 @@ export default function LoginPage() {
   const [phone, setPhone] = useState(false);
   const [lan, setLan] = useState<string | null>(null);
   const [isLocal, setIsLocal] = useState(false);
-  const qr = useQrToken(mode === "qr", lan);
+  // Mobile → web handoff (2 Dec): which iPhone moment the simulated phone plays, and so where
+  // this computer opens once approved (lib/handoff/journeys.ts). ?from=<journey>&phone=1 (the
+  // Dev menu) picks one and opens the phone.
+  const [from, setFromS] = useState<JourneyId>("comps");
+  const setFrom = (j: JourneyId) => { setFromS(j); journeyPick.set(j); };
+  const qr = useQrToken(mode === "qr", lan, from);
+  // The simulated phone plays a whole journey, longer than a code lasts (it renews every minute):
+  // it stays mounted and reads the current code when "Log in" is pressed (app/link/page.tsx).
+  useEffect(() => { (window as any).__bzQrToken = qr.token; }, [qr.token]);
   const live = useLiveBackdrop(mode === "approved");
   const scan = useScan(live);
 
   useEffect(() => {
+    const p = new URLSearchParams(location.search), f = p.get("from");
+    if (isJourney(f)) { setFrom(f); } else setFromS(journeyPick.get());
+    if (p.get("phone") === "1") setPhone(true);
     const local = /^(localhost|127\.|\[::1\])/.test(location.hostname);
     setIsLocal(local);
     if (local) handoff.lanOrigin().then(setLan);
   }, []);
 
   // Signed in: a check and who approved, a beat, then the map in context.
-  const succeed = useCallback((who: string, via: "qr" | "magic" | "code") => {
+  // The approval says where the phone left off: /home opens there (`landing`).
+  const [opening, setOpening] = useState<string | null>(null);
+  const succeed = useCallback((who: string, via: "qr" | "magic" | "code", j?: string) => {
     setBy(who); setMode("approved"); setPhone(false);
     handoff.signIn({ by: who, via }, stay);
+    if (isJourney(j)) { landing.set(j, who); setOpening(openingLine(j)); }
     finishOnboarding();
     setTimeout(() => router.push("/home"), 1300);
   }, [stay, router, finishOnboarding]);
@@ -60,7 +75,7 @@ export default function LoginPage() {
   useEffect(() => {
     if (mode !== "qr" || !qr.token) return;
     return handoff.watch(qr.token, a => {
-      if (a.status === "approved") succeed(a.by, "qr");
+      if (a.status === "approved") succeed(a.by, "qr", a.from);
       else { setDeclined(true); qr.refresh(); setTimeout(() => setDeclined(false), 5000); }
     });
   }, [mode, qr.token]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -88,7 +103,7 @@ export default function LoginPage() {
             {approved ? `Welcome back, ${first}` : "Welcome back to Breezy"}
           </h1>
           <p style={{ margin: 0, font: "400 15px/22px var(--font-sans)", color: MUTED, textWrap: "pretty" } as React.CSSProperties}>
-            {approved ? `Opening ${scan.placeName}, with the homes you saved on your iPhone…` : "Your desk workspace for comps, ROI and reports. Log in with the iPhone you signed up on, no password."}
+            {approved ? opening || `Opening ${scan.placeName}, with the homes you saved on your iPhone…` : "Your desk workspace for comps, ROI and reports. Log in with the iPhone you signed up on, no password."}
           </p>
 
           {/* The code (outline + a soft shadow, no rings), or the email / code form */}
@@ -160,15 +175,18 @@ export default function LoginPage() {
               Real iPhone: the QR opens <b style={{ color: INK }}>{lan.replace(/^https?:\/\//, "")}</b>
             </span>
           )}
-          <button onClick={() => setPhone(p => !p)} className="btn-soft" style={{ height: 36, padding: "0 14px", fontSize: 13, background: phone ? INK : PAPER, color: phone ? PAPER : INK, boxShadow: "0 4px 12px rgba(40,26,20,.12)" }}>
-            <i className="ph-bold ph-device-mobile" />{phone ? "Hide phone" : "Simulate phone"}
-          </button>
+          <div style={{ display: "flex", gap: 8 }}>
+            {mode === "qr" && <JourneyPicker value={from} onPick={j => { setFrom(j); setPhone(true); }} />}
+            <button onClick={() => setPhone(p => !p)} className="btn-soft" style={{ height: 36, padding: "0 14px", fontSize: 13, background: phone ? INK : PAPER, color: phone ? PAPER : INK, boxShadow: "0 4px 12px rgba(40,26,20,.12)" }}>
+              <i className="ph-bold ph-device-mobile" />{phone ? "Hide phone" : "Simulate phone"}
+            </button>
+          </div>
         </div>
       )}
       {phone && (
         // Over the map on the right, so the code stays in view.
         <aside aria-label="Simulated iPhone" className="bz-sim" style={{ position: "fixed", right: 20, bottom: 68, pointerEvents: "auto", zIndex: 119, width: 390, height: "min(760px, calc(100vh - 100px))", borderRadius: 44, background: INK, padding: 10, boxShadow: "0 24px 60px rgba(30,18,12,.35)", animation: "riseIn .3s cubic-bezier(.2,.8,.2,1) both" }}>
-          <iframe key={mode === "code" ? "code" : qr.token} title="Breezy on iPhone" src={mode === "code" ? `/link?mode=code&demo=1` : `/link?token=${qr.token}&demo=1`}
+          <iframe key={mode === "code" ? "code" : from} title="Breezy on iPhone" src={mode === "code" ? `/link?mode=code&demo=1` : `/link?from=${from}&demo=1`}
             style={{ width: "100%", height: "100%", border: 0, borderRadius: 34, background: PAPER }} />
         </aside>
       )}
@@ -311,8 +329,50 @@ function Backdrop({ done, live }: { done: boolean; live: boolean }) {
   );
 }
 
+/** The approved panel's line: what's opening, from the phone's journey. */
+function openingLine(j: JourneyId): string {
+  const ps = phoneSession();
+  switch (j) {
+    case "comps": return `Opening your ${ps.nComps} comps for ${ps.comps?.addr || "the home"} you were reviewing on your iPhone…`;
+    case "reports": return `Opening the report you saved on your iPhone, with the ${ps.reports.length - 1} others in Reports…`;
+    case "map": return "Opening Silver Lake with the filters and zoom you had on your iPhone…";
+    case "underbuilt": return `Opening the Max build for ${ps.ub?.addr || "the lot"} you were reading on your iPhone…`;
+    case "checklist": return "Opening your checklist, with this one ticked off…";
+    default: return "Opening your map, saved homes, searches and reports…";
+  }
+}
+
+/** Demo: which iPhone moment the simulated phone plays (Figma "Mobile → Web journeys"). */
+function JourneyPicker({ value, onPick }: { value: JourneyId; onPick: (j: JourneyId) => void }) {
+  const [open, setOpen] = useState(false);
+  const cur = JOURNEYS.find(j => j.id === value)!;
+  return (
+    <div style={{ position: "relative" }}>
+      {open && (
+        <div role="menu" style={{ position: "absolute", right: 0, bottom: 44, width: 300, padding: 6, borderRadius: 16, background: PAPER, boxShadow: "0 12px 32px rgba(40,26,20,.2), 0 0 0 1px rgba(18,18,18,.06)", animation: "panelDrop .2s cubic-bezier(.2,.8,.2,1) both" }}>
+          <span style={{ display: "block", padding: "6px 10px 4px", font: "700 11px/14px var(--font-sans)", letterSpacing: ".5px", color: MUTED }}>WHERE THE IPHONE NUDGES</span>
+          {JOURNEYS.map(j => (
+            <button key={j.id} role="menuitemradio" aria-checked={j.id === value} onClick={() => { setOpen(false); onPick(j.id); }} className="btn-ghost"
+              style={{ width: "100%", display: "flex", alignItems: "flex-start", gap: 10, padding: "8px 10px", border: "none", borderRadius: 10, background: j.id === value ? "rgb(246,241,239)" : "none", textAlign: "left", cursor: "pointer" }}>
+              <span style={{ flex: "none", width: 22, height: 22, borderRadius: 9999, background: j.proposal ? "rgba(147,89,75,.12)" : INK, color: j.proposal ? CLAY : PAPER, display: "flex", alignItems: "center", justifyContent: "center", font: "700 11px/1 var(--font-sans)" }}>{j.proposal ? <i className="ph-bold ph-plus" /> : j.n}</span>
+              <span style={{ flex: 1, display: "flex", flexDirection: "column" }}>
+                <span style={{ font: "700 13px/18px var(--font-sans)", color: INK }}>{j.label}{j.proposal ? " · proposal" : ""}</span>
+                <span style={{ font: "400 12px/16px var(--font-sans)", color: MUTED }}>{j.trigger}</span>
+              </span>
+              {j.id === value && <i className="ph-bold ph-check" style={{ marginTop: 3, fontSize: 13 }} />}
+            </button>
+          ))}
+        </div>
+      )}
+      <button onClick={() => setOpen(o => !o)} className="btn-soft" title="Which iPhone moment the simulated phone plays" style={{ height: 36, padding: "0 14px", fontSize: 13, background: PAPER, boxShadow: "0 4px 12px rgba(40,26,20,.12)" }}>
+        <i className="ph-bold ph-path" />{cur.proposal ? "Max build (proposal)" : `Journey ${cur.n} · ${cur.label}`}<i className="ph-bold ph-caret-up" style={{ fontSize: 11 }} />
+      </button>
+    </div>
+  );
+}
+
 /** A one-time QR token that renews itself every ~60 s while shown. */
-function useQrToken(on: boolean, lan: string | null) {
+function useQrToken(on: boolean, lan: string | null, from: JourneyId) {
   const [token, setToken] = useState("");
   const [exp, setExp] = useState(0);
   const [svg, setSvg] = useState("");
@@ -325,12 +385,12 @@ function useQrToken(on: boolean, lan: string | null) {
     handoff.create("qr").then(async r => {
       if (!alive) return;
       const origin = lan || location.origin;
-      const s = await QRCode.toString(`${origin}/link?token=${r.token}`, { type: "svg", errorCorrectionLevel: "H", margin: 0, color: { dark: "#121212", light: "#0000" } });
+      const s = await QRCode.toString(`${origin}/link?token=${r.token}&from=${from}`, { type: "svg", errorCorrectionLevel: "H", margin: 0, color: { dark: "#121212", light: "#0000" } });
       if (!alive) return;
       setToken(r.token); setExp(r.expiresAt); setSvg(s);
     });
     return () => { alive = false; };
-  }, [on, n, lan]);
+  }, [on, n, lan, from]);
   useEffect(() => {
     if (!on || !exp) return;
     const t = setInterval(() => { const t0 = Date.now(); setNow(t0); if (t0 >= exp - 400) refresh(); }, 250);
