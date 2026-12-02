@@ -161,13 +161,29 @@ function forDark(hex: string): string {
   return "#" + c.map((v, k) => Math.round(v + (DARK_LAND[k] - v) * t).toString(16).padStart(2, "0")).join("");
 }
 
+/* Satellite (1 Dec review, James: "on satellite it looks dirty... the colours need to be
+   darker and deep", "proper thick hexagons with shape"). Over photos a pale band at the
+   palette's light opacity reads as haze, so satellite gets its own deeper colours at a
+   much higher opacity, the neutral band nearly clear (the photo shows through where
+   there's nothing to say), and the cells get an outline (lib/map/layers.ts). Only the
+   map layers read this; the legend keeps the palette's own colours. */
+let satBase = false;
+export const setHeatSatBase = (on: boolean) => { satBase = on; };
+export const heatSatBase = () => satBase;
+const SAT: Partial<Record<PaletteId, readonly string[]>> = {
+  brandDiv: ["#2A6A98", "#5F93B8", "rgba(245,236,220,.18)", "#E5703F", "#C23A1C"],
+  brandSeq: ["rgba(245,236,220,.18)", "#F0A867", "#E07A3E", "#BF4A22", "#8E2412"],
+};
+const SAT_ALPHA = 0.66;
+
 /** Current colours per layer, outside React (map layer code). */
 export const heatColors = (kind: HeatLayer): Colors => {
-  const c = HEAT_PALETTES[read()[kind]].c;
+  const id = read()[kind], c = HEAT_PALETTES[id].c;
+  if (satBase && SAT[id]) return SAT[id] as Colors;
   return darkBase ? c.map(forDark) : c;
 };
-/** Layer opacity: the override, else what the layer's palette is tuned for. */
-export const heatAlpha = (kind: HeatLayer): number => read().alpha ?? HEAT_PALETTES[read()[kind]].alpha;
+/** Layer opacity: the override, else what the layer's palette is tuned for (deeper on satellite). */
+export const heatAlpha = (kind: HeatLayer): number => satBase ? SAT_ALPHA : read().alpha ?? HEAT_PALETTES[read()[kind]].alpha;
 
 export function useHeatPrefs(): HeatPrefs {
   const [p, setP] = useState<HeatPrefs>(DEFAULT_PREFS);

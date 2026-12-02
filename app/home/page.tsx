@@ -41,6 +41,7 @@ import { accessNow, paywall, reportKey, spend, useEntitlements } from "@/lib/bil
 import { BillingHost } from "@/components/billing/Paywall";
 import { getStarted, taskOf, useGetStarted, type Task } from "@/lib/getStarted";
 import { Checklist, Coach, CoachStep, EarnedToast } from "@/components/home/GetStarted";
+import { FirstSearchCelebration, claimFirstSearch } from "@/components/home/FirstSearch";
 
 const GAP = 12;
 // Results column width per layout (1 / 2 / 3 columns of cards); Home and 1 column stay 388.
@@ -645,7 +646,9 @@ export default function HomeWeb() {
   }, []);
   // Earned: a new saved search, an owner contacted (comps and Max build: see openFlow / the comps save).
   const nSearches = sv.searches.length, prevSearches = useRef(nSearches);
-  useEffect(() => { if (nSearches > prevSearches.current) { getStarted.complete("buyer"); setBuyerFor(null); } prevSearches.current = nSearches; }, [nSearches]);
+  // The first search saved this session is celebrated (1 Dec review: "let's close our first deal together").
+  const [firstSearch, setFirstSearch] = useState<SavedSearch | null>(null);
+  useEffect(() => { if (nSearches > prevSearches.current) { getStarted.complete("buyer"); setBuyerFor(null); if (claimFirstSearch()) setFirstSearch(sv.searches[0]); } prevSearches.current = nSearches; }, [nSearches]); // eslint-disable-line react-hooks/exhaustive-deps
   const nContacts = (ent.s.log || []).filter(u => u.f === "contacts").length, prevContacts = useRef(nContacts);
   useEffect(() => { if (nContacts > prevContacts.current) getStarted.complete("contact"); prevContacts.current = nContacts; }, [nContacts]);
   // The stage follows the app: a search closed without a pick goes back to Create; opening /
@@ -932,7 +935,8 @@ export default function HomeWeb() {
       <Toast toast={toast} />
       <Coach steps={coachSteps} task={tour?.task} paused={coachPaused} onExit={getStarted.end} />
       <Checklist left={navW + 12} onStart={startTask} />
-      <EarnedToast onNext={startTask} />
+      <EarnedToast onNext={startTask} hold={!!firstSearch} />
+      {firstSearch && <FirstSearchCelebration s={firstSearch} onClose={() => setFirstSearch(null)} />}
     </>
   );
 }

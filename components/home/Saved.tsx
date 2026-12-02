@@ -9,6 +9,7 @@
 //   active search       onManageSearch, onClearActive (search field header + results pencil)
 //   saved properties    r.save (savedP / pickOrder), onOpenSaved, onCloseSaved, sv.open, sv.remove, onPickedClear
 // Styles are the canvas inline styles, copied verbatim through `css()`.
+import { isFirstSearch } from "./FirstSearch";
 import { useEffect, useRef, useState } from "react";
 import { css } from "@/lib/css";
 import { Listing, fullPrice } from "@/lib/fake";
@@ -113,7 +114,8 @@ export function useSearchSheet({ F, place, results, toast }: { F: Filters; place
         id: "s" + Date.now(), name: nm, clients: st.clients, newN: 0, th: [0, 1, 2], photos: results.slice(0, 3).map(l => l.photos[0]),
         params: crit.params, chips: crit.chips, f: F, place: { ...place, rings: undefined }, sq: place.label, when: "Today", notify: st.notify,
       });
-      close(); toast("Search saved");
+      // The first search of the session is celebrated instead (FirstSearch, app/home/page.tsx).
+      close(); if (!isFirstSearch()) toast("Search saved");
     }
   };
   const onRemoveConfirm = () => {

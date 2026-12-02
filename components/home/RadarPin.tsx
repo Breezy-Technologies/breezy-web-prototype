@@ -12,6 +12,7 @@
 import { Listing, shortPrice } from "@/lib/fake";
 import { ledger, upsideOf } from "@/lib/roi";
 import { pulseColor } from "@/lib/pinColors";
+import { useMapCtx } from "../map/MapProvider";
 
 export type RadarKind = "ub" | "drop" | "exp" | "roi" | "wd" | "stale" | "soon" | "bom" | "near" | "comps" | "foreclosure";
 const MARKER: Record<RadarKind, { src: string; shadow: boolean; icon: string }> = {
@@ -63,13 +64,16 @@ export function radarLabel(l: Listing): string {
 
 export function RadarPin({ l, kind, label, dark, pulse }: { l: Listing; kind: RadarKind; label: string; dark: boolean; pulse: boolean }) {
   const mk = MARKER[kind];
+  // Satellite (1 Dec review: "nothing's pulsating here"): the soft pulse vanished in the
+  // photo, so there it's stronger, with a white edge on the ring.
+  const sat = useMapCtx().mode === "satellite";
   return (
     <span style={{ position: "relative", display: "flex", flexDirection: "column", alignItems: "center" }}>
       <span style={{ position: "relative", width: 28, height: 32, zIndex: 1 }}>
         {/* Unseen pins pulse softly from the marker's head (kept from the 10 Nov review). */}
         {pulse && !dark && <>
-          <span style={{ position: "absolute", left: 3, top: 3, width: 22, height: 22, borderRadius: 9999, zIndex: -1, background: pulseColor(l.opp, 0.42), animation: `sigPulse 2.2s cubic-bezier(.2,.6,.3,1) ${(l.id % 7) * 0.3}s infinite`, pointerEvents: "none" }} />
-          <span style={{ position: "absolute", left: 3, top: 3, width: 22, height: 22, borderRadius: 9999, zIndex: -1, boxShadow: `0 0 0 2px ${pulseColor(l.opp, 0.7)}`, animation: `sigRing 2.2s cubic-bezier(.2,.6,.3,1) ${(l.id % 7) * 0.3 + 0.5}s infinite`, pointerEvents: "none" }} />
+          <span style={{ position: "absolute", left: 3, top: 3, width: 22, height: 22, borderRadius: 9999, zIndex: -1, background: pulseColor(l.opp, sat ? 0.85 : 0.42), animation: `sigPulse 2.2s cubic-bezier(.2,.6,.3,1) ${(l.id % 7) * 0.3}s infinite`, pointerEvents: "none" }} />
+          <span style={{ position: "absolute", left: 3, top: 3, width: 22, height: 22, borderRadius: 9999, zIndex: -1, boxShadow: sat ? `0 0 0 2.5px rgba(255,255,255,.95),0 0 0 5px ${pulseColor(l.opp, 0.9)}` : `0 0 0 2px ${pulseColor(l.opp, 0.7)}`, animation: `sigRing 2.2s cubic-bezier(.2,.6,.3,1) ${(l.id % 7) * 0.3 + 0.5}s infinite`, pointerEvents: "none" }} />
         </>}
         {dark ? <>
           <img src="/pins/selected.svg" alt="" width={44} height={48} style={{ position: "absolute", left: -8, top: -4, width: 44, height: 48, maxWidth: "none" }} />

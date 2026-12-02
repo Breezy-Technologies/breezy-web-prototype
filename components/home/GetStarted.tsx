@@ -259,15 +259,15 @@ export function Coach({ steps, task, paused, onExit }: { steps: CoachStep[] | nu
 }
 
 /** After a task: "+10 contact credits · 1 of 4 done · Up next: …" with Next step. */
-export function EarnedToast({ onNext }: { onNext: (t: Task) => void }) {
+export function EarnedToast({ onNext, hold }: { onNext: (t: Task) => void; /** Wait (a celebration is showing); the 9 s start once it closes. */ hold?: boolean }) {
   const gs = useGetStarted();
   const last = gs.last;
   useEffect(() => {
-    if (!last) return;
+    if (!last || hold) return;
     const t = setTimeout(() => getStarted.dismissToast(), 9000);
     return () => clearTimeout(t);
-  }, [last?.at]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!last) return null;
+  }, [last?.at, hold]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!last || hold) return null;
   const bonus = last.task === "bonus";
   return (
     <div key={last.at} role="status" style={{ position: "fixed", left: "50%", bottom: 24, zIndex: 950, display: "flex", alignItems: "center", gap: 12, width: 440, maxWidth: "calc(100vw - 48px)", boxSizing: "border-box", padding: "10px 10px 10px 12px", borderRadius: 16, background: INK, boxShadow: "0 12px 32px rgba(18,15,14,.3)", animation: "bzToastIn .3s cubic-bezier(.2,.8,.2,1) both", transform: "translateX(-50%)" }}>

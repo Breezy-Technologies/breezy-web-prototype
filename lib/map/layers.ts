@@ -3,7 +3,7 @@ import { config, hasRegrid } from "../config";
 import { Ring, metersPerDegLat, metersPerDegLng, rng, hashStr } from "../geo";
 import { cellToBoundary, cellToLatLng, latLngToCell, polygonToCells } from "h3-js";
 import { isStandardStyle } from "./breezyTheme";
-import { heatAlpha, heatColors, heatPct, heatStep, parcelPct } from "../heat";
+import { heatAlpha, heatColors, heatPct, heatSatBase, heatStep, parcelPct } from "../heat";
 import { LOTS, HEAT_AREA, fromHeatCenter } from "../silverlake";
 import { LA_BOX_LATLNG, inSea } from "../heat/pedroField";
 import { BREEZY_DARK, BREEZY_LIGHT } from "./breezyTheme";
@@ -143,11 +143,12 @@ export function applyHeatColors(m: MbMap, kind: HeatKind) {
   if (m.getLayer("bz-par-fill")) m.setPaintProperty("bz-par-fill", "fill-opacity", parcelOpacity(A));
   for (const id of ["bz-lots-fill", "bz-la-fill"]) if (m.getLayer(id)) m.setPaintProperty(id, "fill-opacity", parcelOpacity(A));
   if (kind === "none") return;
+  satOutlines(m, fadeA);
   const colors = heatColors(kind);
   const step = heatStep(kind, colors);
   // Hexes and lots carry both values, so switching layer is a repaint only.
   const own = heatStep(kind, colors, ["get", kind]);
-  for (const id of ["bz-hex-fill", "bz-hex-line", "bz-hex-sub-fill", "bz-hex-sub-line"]) m.setPaintProperty(id, id.endsWith("fill") ? "fill-color" : "line-color", own);
+  for (const id of ["bz-hex-fill", "bz-hex-line", "bz-hex-sub-fill", "bz-hex-sub-line"]) if (id.endsWith("fill") || !heatSatBase()) m.setPaintProperty(id, id.endsWith("fill") ? "fill-color" : "line-color", own);
   for (const id of US_FILLS) if (m.getLayer(id)) m.setPaintProperty(id, "fill-color", own);
   if (m.getLayer("bz-lots-fill")) m.setPaintProperty("bz-lots-fill", "fill-color", own);
   // County parcels carry their source ROI; the fill reads the demo's (lib/demoRoi.ts), as their listings do.
@@ -175,6 +176,24 @@ function setAlpha(m: MbMap, kind: HeatKind, f: number) {
   m.setPaintProperty("bz-hex-sub-fill", "fill-opacity", subOpacity(A));
   for (const t of US_TIERS) if (m.getLayer(usSrc(t.res) + "-fill")) m.setPaintProperty(usSrc(t.res) + "-fill", "fill-opacity", usOpacity(t.res, A));
   for (const id of ["bz-par-fill", "bz-lots-fill", "bz-la-fill"]) if (m.getLayer(id)) m.setPaintProperty(id, "fill-opacity", parcelOpacity(A));
+  satOutlines(m, f);
+}
+/* Satellite only (1 Dec review: "proper thick hexagons, with shape"): a white edge round
+   every cell and lighter lot lines, so the shapes read over the photo. The layers start
+   without outlines on every other map type (a style switch rebuilds them), and the
+   onboarding wave borrows the hex lines, so they're only set here on satellite. */
+function satOutlines(m: MbMap, f = 1) {
+  if (!heatSatBase() || !m.getLayer("bz-hex-line")) return;
+  const w = zr(9, 0.8, 13, 1.4, 15, 1.8);
+  for (const [id, res] of [["bz-hex-line", 7], ["bz-hex-sub-line", 8]] as const) {
+    m.setPaintProperty(id, "line-color", "rgba(255,255,255,.9)");
+    m.setPaintProperty(id, "line-width", w);
+    m.setPaintProperty(id, "line-opacity", usOpacity(res, 0.6 * f));
+  }
+  for (const id of ["bz-par-line", "bz-la-line", "bz-lots-line"]) if (m.getLayer(id)) {
+    m.setPaintProperty(id, "line-color", "rgba(255,255,255,.9)");
+    m.setPaintProperty(id, "line-opacity", zr(15.6, 0, 16.4, 0.75));
+  }
 }
 function animate(ms: number, f: (t: number) => void, done: () => void) {
   const t0 = performance.now();
@@ -209,7 +228,8 @@ const zr = (...stops: number[]) => ["interpolate", ["linear"], ["zoom"], ...stop
 // box and the country around it fade at the same zooms.
 const cityOpacity = (A: number) => usOpacity(7, A);
 const subOpacity = (A: number) => usOpacity(8, A);
-const parcelOpacity = (A: number) => zr(15.6, 0, 16.2, 0.8 * A, 17, 0.9 * A);
+// On satellite the lots ease back (the roofs should still read through the mosaic).
+const parcelOpacity = (A: number) => { const k = heatSatBase() ? 0.78 : 1; return zr(15.6, 0, 16.2, 0.8 * A * k, 17, 0.9 * A * k); };
 
 // ---- Regrid parcel colour ----
 // Regrid tiles carry no Breezy data, so each loaded parcel (keyed by ll_uuid

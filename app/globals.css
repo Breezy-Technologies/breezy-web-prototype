@@ -29,6 +29,9 @@ input { font-family: inherit; }
 .btn-ghost { border: none; background: none; cursor: pointer; border-radius: 9999px; }
 .btn-ghost:hover { background: rgba(13, 12, 12, .06); }
 .hover-row:hover { background: rgba(13, 12, 12, .045); }
+.bw-new { transition: transform .15s ease, filter .15s ease; }
+.bw-new:hover { filter: brightness(.975); }
+.bw-new:active { transform: scale(.99); }
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 

@@ -16,6 +16,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Listing, shortPrice } from "@/lib/fake";
 import { css } from "@/lib/css";
 import { CompsReview } from "../home/CompsFlow";
+import { ChoiceOptions } from "../comps/CompsChoice";
 import { CompsReport } from "./CompsReport";
 import { BuildGuidelines } from "./build/BuildGuidelines";
 import { RenovationComps } from "./reno/RenovationComps";
@@ -276,20 +277,9 @@ export function ReportFlow({ l, kind: kind0, navW, cached, back = "Back to map",
             {phase === "choose" && (
               <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 32, padding: "0 24px", animation: `flowRise .7s ${EASE} .45s both` }}>
                 <span style={{ flex: "none", width: 140, height: 140, borderRadius: 8, background: "url('/iso/sparkle.gif') center/cover no-repeat" }} />
-                <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10, maxWidth: 460, textAlign: "center" }}>
-                  <span style={{ font: "300 40px/48px var(--font-sans)", letterSpacing: "-.01em", color: "rgb(17,16,16)" }}>Let AI do the work</span>
-                  <span style={{ font: "400 16px/22px var(--font-sans)", color: "rgb(77,71,69)", textWrap: "balance" as any }}>Get the strongest comps that our data suggests. You can further refine these.</span>
-                </div>
-                <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                  <button onClick={() => { got.add(gotKey(l, "comps")); setPhase("report"); onDone?.("comps"); }} className="btn-soft" style={css("width:200px;height:48px;padding:0 20px;border:none;border-radius:9999px;background:rgb(245,240,238);font:700 15px/20px var(--font-sans);color:rgb(17,16,16);cursor:pointer;white-space:nowrap")}>I&apos;ll comp myself</button>
-                  <button onClick={() => compsNow()} onMouseEnter={() => setGcPaused(true)} onMouseLeave={() => setGcPaused(false)}
-                    style={css("position:relative;width:200px;height:48px;overflow:hidden;border:none;border-radius:9999px;background:rgb(18,18,18);font:700 15px/20px var(--font-sans);color:rgb(253,252,252);cursor:pointer;white-space:nowrap")}>
-                    {/* auto-run countdown fill (`gcRing`) */}
-                    <span style={{ position: "absolute", inset: 0, transformOrigin: "0 50%", background: "linear-gradient(89.442deg,rgb(84,55,157) 0.06%,rgb(142,67,158) 97.94%)", animation: `gcFill ${AUTO_MS}ms linear both`, animationPlayState: gcPaused ? "paused" : "running" }} />
-                    <span style={{ position: "relative", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0c.8 6.4 5.6 11.2 12 12-6.4.8-11.2 5.6-12 12-.8-6.4-5.6-11.2-12-12C6.4 11.2 11.2 6.4 12 0z" /></svg>Get comps
-                    </span>
-                  </button>
+                <div style={{ width: 640, maxWidth: "100%", display: "flex", flexDirection: "column", alignItems: "center", gap: 24 }}>
+                  <ChoiceOptions big autoMs={AUTO_MS} paused={gcPaused} setPaused={setGcPaused} onAi={() => compsNow()}
+                    onManual={() => { got.add(gotKey(l, "comps")); setPhase("report"); onDone?.("comps"); }} />
                 </div>
               </div>
             )}

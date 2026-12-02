@@ -114,7 +114,7 @@ export function BuyerWizard({ onClose, onDone, contactOnly, onBuyer }: { onClose
     ...Object.keys(types).filter(k => types[k]), ...Object.keys(feats).filter(k => feats[k]),
   ].filter(Boolean);
   const titles = [
-    ["Who's this search for?", contactOnly ? "Pick one or more buyers. Then we'll show you where to set their area, criteria and alerts on the map." : "Start with your buyer. Their search, alerts and matches stay together."],
+    ["Who's this search for?", contactOnly ? "Add a new buyer or pick one or more from your contacts. Then we'll show you where to set their area, criteria and alerts on the map." : "Start with your buyer. Their search, alerts and matches stay together."],
     [`Where is ${first} looking?`, "Add one or more areas."],
     [`What does ${first} need?`, "Everything is optional. You can fine-tune the filters later."],
     ["How should we keep you posted?", `We'll watch for new listings that match ${first}'s criteria.`],
@@ -156,6 +156,19 @@ export function BuyerWizard({ onClose, onDone, contactOnly, onBuyer }: { onClose
 
           {step === 0 && (!adding ? (
             <>
+              {/* New buyer, prominent (1 Dec review, James / Ann): a first-time agent has nobody
+                  in their contacts yet, so adding someone is the first thing on the screen, not a
+                  row lost above the list. */}
+              <button data-tour="new-buyer" onClick={() => { setAdding(true); setBuyer(null); setNb(n => ({ ...n, name: q.trim() && !contacts.length ? q.trim() : n.name })); }} className="bw-new"
+                style={{ flex: "none", display: "flex", alignItems: "center", gap: 14, width: "100%", padding: "14px 16px", border: "none", borderRadius: 16, background: "rgb(248,242,239)", boxShadow: "inset 0 0 0 1.5px rgba(147,89,75,.35)", cursor: "pointer", textAlign: "left" }}>
+                <span style={{ flex: "none", width: 44, height: 44, borderRadius: 9999, background: "rgb(147,89,75)", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 4px 10px rgba(147,89,75,.3)" }}><i className="ph-bold ph-user-plus" style={{ fontSize: 20, color: "rgb(253,252,252)" }} /></span>
+                <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
+                  <span style={{ font: "700 16px/20px var(--font-sans)", color: INK }}>Add a new buyer{q.trim() && !contacts.length ? ` “${q.trim()}”` : ""}</span>
+                  <span style={{ font: "400 13px/18px var(--font-sans)", color: MUTED }}>Not in your contacts yet? Add their name, email or phone.</span>
+                </span>
+                <span style={{ flex: "none", height: 32, padding: "0 14px", borderRadius: 9999, background: INK, display: "flex", alignItems: "center", gap: 6, font: "700 13px/16px var(--font-sans)", color: "rgb(253,252,252)" }}><i className="ph-bold ph-plus" style={{ fontSize: 12 }} />Add</span>
+              </button>
+              {contacts.length > 0 && <span style={{ font: "700 12px/16px var(--font-sans)", color: MUTED, letterSpacing: ".02em", textTransform: "uppercase", margin: "6px 0 -8px" }}>Or pick from your contacts</span>}
               <Field icon="ph-magnifying-glass" value={q} onChange={setQ} placeholder="Search your contacts" autoFocus />
               {contactOnly && picked.length > 0 && (
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: -6 }}>
@@ -168,11 +181,6 @@ export function BuyerWizard({ onClose, onDone, contactOnly, onBuyer }: { onClose
                 </div>
               )}
               <div style={{ display: "flex", flexDirection: "column", gap: 2, margin: "-6px -8px 0" }}>
-                <button onClick={() => { setAdding(true); setBuyer(null); setNb(n => ({ ...n, name: q.trim() && !contacts.length ? q.trim() : n.name })); }} className="hover-row" style={row(false)}>
-                  <span style={{ width: 36, height: 36, borderRadius: 9999, background: SOFT, display: "flex", alignItems: "center", justifyContent: "center" }}><i className="ph ph-user-plus" style={{ fontSize: 18, color: INK }} /></span>
-                  <span style={{ flex: 1, font: "700 14px/18px var(--font-sans)", color: INK }}>New buyer{q.trim() && !contacts.length ? ` “${q.trim()}”` : ""}</span>
-                  <i className="ph ph-caret-right" style={{ fontSize: 14, color: MUTED }} />
-                </button>
                 {contacts.map(([n, tag]) => (
                   <button key={n} onClick={() => contactOnly ? togglePick(n) : setBuyer(n)} onDoubleClick={() => { if (!contactOnly) { setBuyer(n); setStep(1); } }} className="hover-row" style={row(contactOnly ? picked.includes(n) : buyer === n)}>
                     <Avatar name={n} size={36} />

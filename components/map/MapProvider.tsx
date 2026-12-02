@@ -9,7 +9,7 @@ import { MapMode, offlineStyle, styleFor } from "@/lib/map/style";
 import { applyBreezyTheme } from "@/lib/map/theme";
 import { applyBreezyBasemap, breezyTransformRequest } from "@/lib/map/breezyTheme";
 import { HeatKind, ensureLayers, setArea, syncHeat, fakeParcelsFor, FakeParcel, applyHeatColors, stampParcels, fadeHeatTo, syncWaterOverHeat } from "@/lib/map/layers";
-import { HEAT_PALETTE_EVENT, setHeatDarkBase } from "@/lib/heat";
+import { HEAT_PALETTE_EVENT, setHeatDarkBase, setHeatSatBase } from "@/lib/heat";
 import { updateUsHeat } from "@/lib/map/usHeat";
 import { Ring } from "@/lib/geo";
 
@@ -152,6 +152,7 @@ export function MapProvider({ children }: { children: React.ReactNode }) {
     modeRef.current = md;
     setModeS(md);
     setHeatDarkBase(md === "dark");
+    setHeatSatBase(md === "satellite");
     if (!map) return;
     // Breezy light ↔ dark is one style with two presets: switch in place.
     if (!offline && (prev === "light" || prev === "dark") && (md === "light" || md === "dark")) { applyBreezyBasemap(map, md === "dark"); syncWaterOverHeat(map, md === "dark"); applyHeatColors(map, heatRef.current); return; }
