@@ -168,10 +168,17 @@ export default function HomeWeb() {
   const forYou = useMemo(() => {
     const on = Object.entries(picks).filter(([, v]) => v).map(([k]) => k);
     if (on.length) return listings.filter(l => on.includes(l.opp));
-    // No picks: a fixed ~30% of the homes, spread over the whole search (15 Nov: a US-wide
-    // search shows special pins everywhere, not just the first ten, which sat in one city).
-    const some = listings.filter(l => hashStr("fy:" + l.id) % 10 < 3);
-    return some.length >= 10 ? some : listings.slice(0, 10);
+    // No picks: homes that tell the demo's story (2 Dec, Sigal: "see this house, here is its
+    // build potential, and this is what the ROI can be"): room to build and an ROI worth
+    // showing. A fixed half of them (hashed by id), so special pins still spread over a wide
+    // search (15 Nov); topped up with the other story homes, then the rest, to ten.
+    // Units in a building ("… No 206", "Monroe St   5") read 95%+ underbuilt off the whole lot: left out.
+    const story = (l: Listing) => l.ub >= 35 && l.roi >= 25 && !/\s{2,}\S+$|\b(No|Unit|Apt)\s+\S+$|#/i.test(l.addr);
+    const half = (l: Listing) => hashStr("fy:" + l.id) % 10 < 5;
+    const some = listings.filter(l => story(l) && half(l));
+    if (some.length >= 10) return some;
+    const pick = new Set([...some, ...listings.filter(l => story(l) && !half(l)), ...listings.filter(l => !story(l))].slice(0, 10));
+    return listings.filter(l => pick.has(l));
   }, [listings, picks]);
   // Special pins (review feedback): only while Home's "For you" tab is showing. They
   // follow the feed's signal filter, and a pin reverts to a plain white pill once its

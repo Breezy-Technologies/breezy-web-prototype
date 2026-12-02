@@ -9,6 +9,7 @@
 // zone snap to real listed / sold lots.
 import data from "./data/silverlake.json";
 import { BBox, LngLat, metersPerDegLat, metersPerDegLng, rng, hashStr } from "./geo";
+import { demoRoi } from "./demoRoi";
 
 export type Lot = {
   apn: string; addr: string; zip: string; hood: string; zone: string;
@@ -21,7 +22,8 @@ export type Lot = {
   sm?: number; by?: number; bo?: number; nb?: number; cp?: number;
 };
 
-export const LOTS = data as unknown as Lot[];
+// ROI is the demo's (lib/demoRoi.ts, 2 Dec): it follows Underbuilt, so a lot with room to build pays.
+export const LOTS = (data as unknown as Lot[]).map(l => ({ ...l, roi: demoRoi(l.roi, l.ub) }));
 
 /** The heat demo area: a circle around the lots. */
 export const HEAT_AREA = { center: [-118.2685, 34.0845] as LngLat, radius: 3000 };

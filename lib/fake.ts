@@ -7,6 +7,7 @@ import { HEAT_AREA, LOTS, LOT_ZONE, Lot, PIN_LOTS, boxesMeet, fromHeatCenter, in
 import SL_HOMES from "./data/sl-homes.json";
 import { metersPerDegLat, metersPerDegLng } from "./geo";
 import { photosFor } from "./photos";
+import { demoRoi } from "./demoRoi";
 /** The heat circle's box, for a quick overlap test. */
 const HEAT_BOX: BBox = (() => { const [x, y] = HEAT_AREA.center, dx = HEAT_AREA.radius / metersPerDegLng(y), dy = HEAT_AREA.radius / metersPerDegLat; return [x - dx, y - dy, x + dx, y + dy]; })();
 
@@ -131,7 +132,7 @@ export function countyListing(id: number, p: CountyProps, c: LngLat, ring: [numb
   const lot: Lot = {
     apn: "LA" + id, addr: p.a || "Parcel", zip: p.z || "", hood: "", zone: p.t === "Com" ? "C2" : (p.b || 0) > 4 ? "R3" : "R1",
     c, ring, lot: p.lf || 0, beds: p.b || 0, baths: p.ba || 0, sqft, year: p.y || 0,
-    price: sqft ? sqft * ppsf : Math.max(450000, (p.lf || 5000) * 150), ppsf, st: p.s && p.ub != null ? countyStatus(id) : "O", roi: p.roi ?? 0, ub: p.ub ?? 0,
+    price: sqft ? sqft * ppsf : Math.max(450000, (p.lf || 5000) * 150), ppsf, st: p.s && p.ub != null ? countyStatus(id) : "O", roi: p.roi != null && p.ub != null ? demoRoi(p.roi, p.ub) : 0, ub: p.ub ?? 0,
   };
   const out = lotToListing(lot, 3e9 + id);
   countyCache.set(id, out);
@@ -140,7 +141,9 @@ export function countyListing(id: number, p: CountyProps, c: LngLat, ring: [numb
 function lotToListing(l: Lot, id: number): Listing {
   const R = lotRng(l);
   const left = l.ub > 0 && l.ub < 100 ? Math.round((l.sqft / (1 - l.ub / 100) - l.sqft) / 10) * 10 : 0;
-  const opp: OppType = l.roi >= 30 ? "roi" : l.ub >= 55 && R() < 0.7 ? "ub" : (["drop", "exp", "wd", "stale"] as OppType[])[Math.floor(R() * 4)];
+  // High ROI from 45% (the demo ROI follows Underbuilt since 2 Dec, so 30% would tag most homes);
+  // Underbuilt from 55%, which now always comes with a profit to show.
+  const opp: OppType = l.roi >= 45 ? "roi" : l.ub >= 55 && R() < 0.7 ? "ub" : (["drop", "exp", "wd", "stale"] as OppType[])[Math.floor(R() * 4)];
   const why = opp === "roi" ? `${l.roi}% ROI · ${l.ub}% underbuilt, room to add value`
     : opp === "ub" ? `${l.ub}% underbuilt · ${left.toLocaleString("en-US")} ft² left to build`
     : OPP[opp].why[Math.floor(R() * OPP[opp].why.length)];

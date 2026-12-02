@@ -8,6 +8,7 @@ import { LOTS, HEAT_AREA, fromHeatCenter } from "../silverlake";
 import { LA_BOX_LATLNG, inSea } from "../heat/pedroField";
 import { BREEZY_DARK, BREEZY_LIGHT } from "./breezyTheme";
 import SL_HEAT from "../data/sl-heat.json";
+import { DEMO_ROI_EXPR } from "../demoRoi";
 import { US_FILLS, US_TIERS, addUsLayers, usOpacity, usSrc } from "./usHeat";
 
 export type HeatKind = "roi" | "ub" | "none";
@@ -149,7 +150,9 @@ export function applyHeatColors(m: MbMap, kind: HeatKind) {
   for (const id of ["bz-hex-fill", "bz-hex-line", "bz-hex-sub-fill", "bz-hex-sub-line"]) m.setPaintProperty(id, id.endsWith("fill") ? "fill-color" : "line-color", own);
   for (const id of US_FILLS) if (m.getLayer(id)) m.setPaintProperty(id, "fill-color", own);
   if (m.getLayer("bz-lots-fill")) m.setPaintProperty("bz-lots-fill", "fill-color", own);
-  if (m.getLayer("bz-la-fill")) m.setPaintProperty("bz-la-fill", "fill-color", ["case", ["has", kind], own, "rgba(0,0,0,0)"]);
+  // County parcels carry their source ROI; the fill reads the demo's (lib/demoRoi.ts), as their listings do.
+  const la = kind === "roi" ? heatStep(kind, colors, DEMO_ROI_EXPR) : own;
+  if (m.getLayer("bz-la-fill")) m.setPaintProperty("bz-la-fill", "fill-color", ["case", ["all", ["has", "roi"], ["has", "ub"]], la, "rgba(0,0,0,0)"]);
   if (!m.getLayer("bz-par-fill")) return;
   // Regrid parcels get their value as feature state (stampParcels); until a
   // parcel is stamped it stays clear rather than flashing the lowest band.
