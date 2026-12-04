@@ -33,7 +33,8 @@ const FREQ = ["Instant", "Daily digest", "Weekly"];
 
 export type BuyerPick = BuyerResult["buyer"];
 
-export function BuyerWizard({ onClose, onDone, contactOnly, onBuyer }: { onClose: () => void; onDone?: (r: BuyerResult) => void;
+export function BuyerWizard({ onClose, onDone, contactOnly, onBuyer, onBack }: { onClose: () => void; onDone?: (r: BuyerResult) => void;
+  /** Back to "Start a saved search" (SearchStart), shown before the title. */ onBack?: () => void;
   /** Only the contact step, one or several buyers (27 Nov review); Continue hands them to `onBuyer`. */ contactOnly?: boolean; onBuyer?: (b: BuyerPick[]) => void }) {
   const sv = useSaved();
   const [step, setStep] = useState(0);
@@ -126,6 +127,7 @@ export function BuyerWizard({ onClose, onDone, contactOnly, onBuyer }: { onClose
         {/* Header: title, stepper, the search so far */}
         <div style={{ flex: "none", padding: "20px 24px 0", display: "flex", flexDirection: "column", gap: 16 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            {onBack && step === 0 && <button onClick={onBack} title="Back" className="sv-grey" style={{ flex: "none", width: 32, height: 32, marginRight: -4, border: "none", borderRadius: 9999, background: "rgba(13,12,12,.05)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}><i className="ph ph-arrow-left" style={{ fontSize: 16, color: INK }} /></button>}
             <span style={{ font: "700 15px/20px var(--font-sans)", color: INK }}>New buyer search</span>
             {!contactOnly && <span style={{ font: "400 13px/18px var(--font-sans)", color: MUTED }}>Step {step + 1} of 4</span>}
             <span style={{ flex: 1 }} />

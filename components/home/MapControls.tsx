@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMapCtx } from "../map/MapProvider";
 import { HEAT_LABEL, HEAT_PALETTES, bandsFor, useHeatPrefs } from "@/lib/heat";
 
@@ -11,7 +11,8 @@ const hexThumb = (c: readonly string[]) => `linear-gradient(135deg, ${c[1]} 0%, 
 // Zoom buttons tag their camera events `bzUser` so "Search this area" treats them as user moves.
 // `left` (comps mode, 17 Nov review): the column sits on the left instead, anchored to the
 // right edge of the subject card / detail panel, and its panels open to the right.
-export function MapControls({ onLocate, right = 20, left }: { onLocate: () => void; right?: number; left?: number }) {
+export function MapControls({ onLocate, right = 20, left, onPanel }: { onLocate: () => void; right?: number; left?: number;
+  /** Layers or the map key opened / closed (the promo card beside the controls steps aside). */ onPanel?: (open: boolean) => void }) {
   const side = left != null ? { left, right: "auto" } : { right };
   const pop = left != null ? { left: "calc(100% + 12px)" } : { right: "calc(100% + 12px)" };
   const { map, heat, setHeat, mode, setMode } = useMapCtx();
@@ -21,6 +22,7 @@ export function MapControls({ onLocate, right = 20, left }: { onLocate: () => vo
   const [open, setOpen] = useState(false);
   const [info, setInfo] = useState(false);
   const t = useRef<any>(null);
+  useEffect(() => { onPanel?.(open || info); }, [open, info]); // eslint-disable-line react-hooks/exhaustive-deps
   const label = { roi: "ROI heat", ub: "Underbuilt", none: "No layer" }[heat] + ({ light: "", dark: " · Dark", streets: " · Streets", satellite: " · Sat" } as const)[mode];
   const thumb = mode === "satellite" ? "url(/map/sat-bh-se.jpg) center/cover" : heat === "none" ? "url(/map/bh-se.jpg) center/cover" : hexThumb(HEAT_PALETTES[palettes[heat]].c);
   return (

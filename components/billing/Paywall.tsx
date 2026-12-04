@@ -11,9 +11,10 @@
 //  - TrialCard (side nav) and BillingDevPanel (Dev menu).
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { type Access, type BillingState, PAYWALL_VERSIONS, type PaywallVersion, PRESETS, billing, paywall, trialLength, useBilling, useEntitlements, usePaywallReq } from "@/lib/billing";
+import { type Access, type BillingState, holidayDue, PAYWALL_VERSIONS, type PaywallVersion, PRESETS, billing, paywall, trialLength, useBilling, useEntitlements, usePaywallReq } from "@/lib/billing";
 import { SettingsDialog } from "./SettingsDialog";
 import { HolidayPaywall } from "./HolidayPaywall";
+import { HolidayClaim } from "./HolidayClaim";
 import { type Feature, type Metered, PRICING, type Segment, money, saving, sku } from "@/lib/pricing.config";
 
 const INK = "rgb(18,18,18)", MUTED = "rgb(98,90,89)", CLAY = "rgb(147,89,75)", SOFT = "rgb(245,240,238)", PAPER = "rgb(253,252,252)";
@@ -439,11 +440,22 @@ export function BillingHost({ onToast }: { onToast: Toast }) {
     let shown = false; try { shown = sessionStorage.getItem("bz-winback") === s.segment; } catch {}
     if (due && !shown) { try { sessionStorage.setItem("bz-winback", s.segment); } catch {} paywall.open({ kind: "winback" }); }
   }, [s.segment, s.status, s.unlimited]);
+  // The holiday gift (3 Dec mid-sprint), once per session on login for active subscribers who
+  // haven't claimed it.
+  useEffect(() => {
+    if (!holidayDue(s)) return;
+    let shown = false; try { shown = !!sessionStorage.getItem("bz-holiday"); } catch {}
+    if (shown) return;
+    const t = setTimeout(() => { try { sessionStorage.setItem("bz-holiday", "1"); } catch {} if (!paywall.isOpen()) paywall.open({ kind: "holiday" }); }, 900);
+    return () => clearTimeout(t);
+  }, [s.status, s.holiday, s.unlimited, s.segment]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!r) return null;
   const close = () => paywall.close();
   if (r.kind === "plan") return <SettingsDialog tab={r.tab} onClose={close} onToast={onToast} />;
   if (r.kind === "winback") return <WinBack onClose={close} onToast={onToast} />;
   if (r.kind === "news") return <News onClose={close} onToast={onToast} />;
+  if (r.kind === "holiday") return <HolidayClaim onClose={close}
+    onClaim={() => { close(); if (r.preview) { onToast("Preview: nothing was claimed", "neutral"); return; } billing.claimHoliday(); onToast("You've claimed your discount · It applies from your next billing date", "positive"); }} />;
   if (r.kind === "offer") {
     const onDone = () => {
       const trial = s.status === "none";
@@ -454,7 +466,7 @@ export function BillingHost({ onToast }: { onToast: Toast }) {
     // (Dev menu → Paywall → Use in the journey) decides.
     // (A saved "mobile" from before 27 Nov falls back to web.)
     const version = r.version ?? (s.paywallStyle === "holiday" ? "holiday" : "web");
-    // The holiday paywall (26 Nov): Essential / Unlimited; the 50% only on the iPhone (QR).
+    // The holiday paywall (26 Nov): Essential / Unlimited at full prices (no iPhone offer on the web).
     // A trial is on offer for previews, win-back and new users; otherwise the plan is bought now.
     const win = s.status === "none" ? winOffer(s.segment) : null;
     const trial = !!r.preview || !!win || (s.status === "none" && s.segment === "new2");

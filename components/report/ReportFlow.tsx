@@ -277,7 +277,7 @@ export function ReportFlow({ l, kind: kind0, navW, cached, back = "Back to map",
             {phase === "choose" && (
               <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 32, padding: "0 24px", animation: `flowRise .7s ${EASE} .45s both` }}>
                 <span style={{ flex: "none", width: 140, height: 140, borderRadius: 8, background: "url('/iso/sparkle.gif') center/cover no-repeat" }} />
-                <div style={{ width: 640, maxWidth: "100%", display: "flex", flexDirection: "column", alignItems: "center", gap: 24 }}>
+                <div style={{ width: 520, maxWidth: "100%", display: "flex", flexDirection: "column", alignItems: "center", gap: 24 }}>
                   <ChoiceOptions big autoMs={AUTO_MS} paused={gcPaused} setPaused={setGcPaused} onAi={() => compsNow()}
                     onManual={() => { got.add(gotKey(l, "comps")); setPhase("report"); onDone?.("comps"); }} />
                 </div>

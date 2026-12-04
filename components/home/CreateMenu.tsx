@@ -14,7 +14,7 @@ import { EarnChip } from "./GetStarted";
 
 export type CreateItem = { k: string; title: string; desc: string; icon: string; art: string; tint: string; group: "Search" | "Reports" };
 export const CREATE_ITEMS: CreateItem[] = [
-  { k: "Buyer search", title: "Buyer search", desc: "Set an area for a client and get alerted to new matches", icon: "/ui/pin-3d.png", art: "/iso/alerts.png", tint: "rgb(236,243,248)", group: "Search" },
+  { k: "Buyer search", title: "Buyer search", desc: "For a buyer or just an area: get alerted to new matches", icon: "/ui/pin-3d.png", art: "/iso/alerts.png", tint: "rgb(236,243,248)", group: "Search" },
   { k: "Underbuilt", title: "Underbuilt search", desc: "Find lots with room to build more", icon: "/nav/radar.png", art: "/iso/build.png", tint: "rgb(250,243,231)", group: "Search" },
   { k: "Comps", title: "Comps report", desc: "Price a property from recent sales nearby", icon: "/nav/comps-iso.png", art: "/iso/comps.png", tint: "rgb(245,238,243)", group: "Reports" },
 ];

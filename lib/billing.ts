@@ -14,7 +14,7 @@ export type LockStyle = "partial" | "blur" | "tile";
 /** One use of a metered feature: what, on which property (`reportKey`), when, paid how. */
 export type UseLog = { f: Metered; key: string; at: number; via: "allowance" | "credit" };
 export type PaywallVersion = "web" | "holiday";
-export const PAYWALL_VERSIONS: [PaywallVersion, string, string][] = [["web", "Web (two panels)", "ph-browser"], ["holiday", "Holiday (50% off on iPhone)", "ph-gift"]];
+export const PAYWALL_VERSIONS: [PaywallVersion, string, string][] = [["web", "Web (two panels)", "ph-browser"], ["holiday", "Holiday", "ph-gift"]];
 export type BillingState = {
   unlimited: boolean;
   status: Status;
@@ -34,12 +34,17 @@ export type BillingState = {
   /** Which paywall every offer in the journey opens (Dev menu → Paywall → Use in the journey):
    *  the web two-panel sheet or the holiday paywall (27 Nov: the mobile import is off main). */
   paywallStyle?: PaywallVersion;
+  /** Where an active plan is billed (3 Dec mid-sprint): "web" = Stripe on the web, "ios" = the
+   *  App Store. Only web-billed subscribers get the holiday gift on the web (`holidayDue`). */
+  store?: "web" | "ios";
+  /** The holiday gift for existing web subscribers: claimed. */
+  holiday?: "claimed";
   /** State version: 2 = locked tiles open the paywall only (17 Nov review). */
   v?: number;
 };
 
 const ZERO = { maxBuild: 0, roi: 0, contacts: 0 };
-const BASE: BillingState = { unlimited: false, status: "trial", segment: "new2", trialVariant: 14, trialDay: 3, used: { ...ZERO }, credits: { ...ZERO }, owned: [], log: [], saved: false, lockStyle: "tile", v: 2 };
+const BASE: BillingState = { unlimited: false, status: "trial", segment: "new2", trialVariant: 14, trialDay: 3, used: { ...ZERO }, credits: { ...ZERO }, owned: [], log: [], saved: false, lockStyle: "tile", store: "web", holiday: undefined, v: 2 };
 
 /** Dev menu presets (one tap sets the whole state). */
 export const PRESETS: { id: string; label: string; state: Partial<BillingState> }[] = [
@@ -54,6 +59,10 @@ export const PRESETS: { id: string; label: string; state: Partial<BillingState> 
   { id: "trial1", label: "1.0 trial, never paid · 30 days", state: { status: "none", segment: "trial1" } },
   { id: "never1", label: "1.0 never activated · 30 days", state: { status: "none", segment: "neverTrial1" } },
   { id: "paying1", label: "1.0 paying · billing in 14 days", state: { status: "active", segment: "paying1" } },
+  // Holiday gift (3 Dec mid-sprint): existing subscribers get it on login; how they claim it
+  // depends on where they pay.
+  { id: "holidayWeb", label: "Subscriber on web · holiday gift", state: { status: "active", segment: "new2", store: "web" } },
+  { id: "holidayIos", label: "Subscriber on iPhone · no web offer", state: { status: "active", segment: "new2", store: "ios" } },
 ];
 
 const KEY = "bz-billing";
@@ -94,7 +103,15 @@ export const billing = {
   startTrial() { set({ status: "trial", trialDay: 1, used: { ...ZERO }, owned: [], log: [] }); },
   cancel() { set({ status: "none", saved: false }); },
   acceptSave() { set({ saved: true }); },
+  claimHoliday() { set({ holiday: "claimed" }); },
 };
+
+/** The holiday gift for existing subscribers (3 Dec mid-sprint; Figma "Onboarding redesign"
+ *  1800:12374 "Current users"). New users and launch / VIP users whose free access ends get the
+ *  holiday paywall instead, so only an active paid plan qualifies, and only one billed on the
+ *  web: iPhone offers aren't supported on the web (4 Dec, team), so App Store subscribers see
+ *  nothing here. 1.0 paying users see the migration notice instead. */
+export const holidayDue = (s: BillingState) => !s.unlimited && s.status === "active" && (s.store ?? "web") === "web" && s.segment !== "paying1" && s.holiday !== "claimed";
 
 export function useBilling() { return useSyncExternalStore(subscribe, snap, serverSnap); }
 
@@ -158,12 +175,14 @@ export type PaywallReq =
   | { kind: "plan"; tab?: string }
   | { kind: "winback" }
   | { kind: "news" }
+  | { kind: "holiday"; /** Dev menu preview: nothing claimed. */ preview?: boolean }
   | null;
 let req: PaywallReq = null;
 const reqSubs = new Set<() => void>();
 export const paywall = {
   open(r: Exclude<PaywallReq, null>) { req = r; reqSubs.forEach(f => f()); },
   close() { req = null; reqSubs.forEach(f => f()); },
+  isOpen: () => !!req,
 };
 export function usePaywallReq() {
   return useSyncExternalStore(f => { reqSubs.add(f); return () => { reqSubs.delete(f); }; }, () => req, () => null);

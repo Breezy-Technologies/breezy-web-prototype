@@ -86,9 +86,9 @@ export const money = (m: Money, period?: string) => `$${m.amount.toFixed(2)}${pe
 export const saving = (s: Sku) => (s.vs && s.each ? Math.round((1 - s.each.amount / sku(s.vs).price.amount) * 100) : 0);
 
 /** The holiday paywall (26 Nov, Figma "Onboarding redesign" 2CKvKeUl6XgruMBITGkHbt, section
- *  1800:12372 "New experience (new users)"), adapted to web. Two plans for the holiday season,
- *  **Essential and Unlimited, both 50% off**: half off monthly through March 31, or half off the
- *  first year on annual. Essential's figures are the design's; **Unlimited's are placeholders**
+ *  1800:12372 "New experience (new users)"), adapted to web. Two plans, Essential and Unlimited.
+ *  The web shows full prices; the 50% (`pct`, `until`, the `now` prices) is the iPhone app's
+ *  offer and the web gift for existing web subscribers (HolidayClaim). Essential's figures are the design's; **Unlimited's are placeholders**
  *  (the design still says Elite) until pricing confirms them. */
 export const HOLIDAY_PAYWALL = {
   press: ["AXIOS", "HOUSINGWIRE", "Los Angeles Times", "inman"],

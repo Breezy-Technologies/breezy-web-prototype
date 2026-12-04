@@ -1,5 +1,6 @@
 "use client";
 import { Avatar, BuyerWizard, BuyerResult, type BuyerPick } from "@/components/home/BuyerWizard";
+import { SearchStart } from "@/components/home/SearchStart";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMapCtx } from "@/components/map/MapProvider";
@@ -39,6 +40,7 @@ import { Area, Place, areaSq, drawnPlace, isCovered, resolveArea, searchPlaces, 
 import { BBox, LngLat, hashStr, pointInRings, ringBBox } from "@/lib/geo";
 import { accessNow, paywall, reportKey, spend, useEntitlements } from "@/lib/billing";
 import { BillingHost } from "@/components/billing/Paywall";
+import { PromoCard } from "@/components/billing/PromoCard";
 import { getStarted, taskOf, useGetStarted, type Task } from "@/lib/getStarted";
 import { Checklist, Coach, CoachStep, EarnedToast } from "@/components/home/GetStarted";
 import { FirstSearchCelebration, claimFirstSearch } from "@/components/home/FirstSearch";
@@ -214,11 +216,21 @@ export default function HomeWeb() {
   const [intent, setIntentS] = useState<Intent>(null);
   const setIntent = (i: Intent) => { intentRef.current = i; setIntentS(i); };
   const setBuyer = (on: boolean) => setIntent(on ? "buyer" : null);
-  const INTENT_PROMPT: Record<string, string> = { buyer: "Where is your buyer looking?", underbuilt: "Where should we look for underbuilt lots?", comps: "Which property do you want comps for?" };
+  const INTENT_PROMPT: Record<string, string> = { area: "Which area do you want to watch?", buyer: "Where is your buyer looking?", underbuilt: "Where should we look for underbuilt lots?", comps: "Which property do you want comps for?" };
   // Buyer-first wizard (components/home/BuyerWizard.tsx). On save: the buyer joins the contacts,
   // the criteria become the filters, the areas are searched, then the search is saved for that
   // buyer once its results are in (effect below), and the results show.
   const [buyerWiz, setBuyerWiz] = useState(false);
+  // "Start a saved search" (2 Dec design sync, Ann's mobile picker): Create → Buyer search asks
+  // first whether it's for a buyer or just an area. `areaOnly`: the same guide, no buyer.
+  const [searchStart, setSearchStart] = useState(false);
+  const [areaOnly, setAreaOnly] = useState(false);
+  const startArea = () => {
+    setSearchStart(false); setBuyerFor(null); setAreaOnly(true);
+    sv.setActive(null); closeDetail(); setIntent("buyer");
+    getStarted.go("buyer", "search", true);
+    setTimeout(() => setSearching(true), 60);
+  };
   // New buyer search, guided (27 Nov, team: "the highlight and tooltip version"): the modal only
   // picks the buyer; then the guided overlay (Coach) takes over on the map: the search field
   // ("Where is Maya looking?"), the suggestions, All filters, Save search, whose sheet opens with
@@ -239,7 +251,7 @@ export default function HomeWeb() {
   ) : null;
   const pickBuyer = (bs: BuyerPick[]) => {
     bs.forEach(b => { if (b.isNew) sv.addContact(b.name); });
-    setBuyerFor(bs); setBuyerWiz(false);
+    setBuyerFor(bs); setBuyerWiz(false); setAreaOnly(false);
     sv.setActive(null); closeDetail(); setIntent("buyer");
     getStarted.go("buyer", "search", true);
     setTimeout(() => setSearching(true), 60);
@@ -371,6 +383,7 @@ export default function HomeWeb() {
   const openComps = (l: Listing) => openFlow(l, "comps");
 
   const detailOpen = !!sel;
+  const [ctlPanel, setCtlPanel] = useState(false); // Layers / map key open: the promo card steps aside
 
   // ---- Comps interaction 2.0 (Get comps in the detail panel) ----
   // The detail panel slides left over the results column and gains the comps estimate
@@ -641,14 +654,15 @@ export default function HomeWeb() {
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("report")) return;
     try { if (sessionStorage.getItem(NUDGE_KEY)) return; sessionStorage.setItem(NUDGE_KEY, "1"); } catch {}
-    const t = setTimeout(() => { const g = getStarted.get(); if (!g.tour && g.done.length < 4) getStarted.show(true); }, 1100);
+    // Not over the holiday gift (an existing subscriber's first thing on login, components/billing/HolidayClaim).
+    const t = setTimeout(() => { const g = getStarted.get(); if (!g.tour && g.done.length < 4 && !paywall.isOpen()) getStarted.show(true); }, 1100);
     return () => clearTimeout(t);
   }, []);
   // Earned: a new saved search, an owner contacted (comps and Max build: see openFlow / the comps save).
   const nSearches = sv.searches.length, prevSearches = useRef(nSearches);
   // The first search saved this session is celebrated (1 Dec review: "let's close our first deal together").
   const [firstSearch, setFirstSearch] = useState<SavedSearch | null>(null);
-  useEffect(() => { if (nSearches > prevSearches.current) { getStarted.complete("buyer"); setBuyerFor(null); if (claimFirstSearch()) setFirstSearch(sv.searches[0]); } prevSearches.current = nSearches; }, [nSearches]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (nSearches > prevSearches.current) { getStarted.complete("buyer"); setBuyerFor(null); setAreaOnly(false); if (claimFirstSearch()) setFirstSearch(sv.searches[0]); } prevSearches.current = nSearches; }, [nSearches]); // eslint-disable-line react-hooks/exhaustive-deps
   const nContacts = (ent.s.log || []).filter(u => u.f === "contacts").length, prevContacts = useRef(nContacts);
   useEffect(() => { if (nContacts > prevContacts.current) getStarted.complete("contact"); prevContacts.current = nContacts; }, [nContacts]);
   // The stage follows the app: a search closed without a pick goes back to Create; opening /
@@ -686,19 +700,20 @@ export default function HomeWeb() {
       case "create": {
         const [k, label] = ITEM[tour.task]!;
         return [
-          { sel: `[data-tour="create-${k}"]`, title: `Pick ${label}`, sub: ({ buyer: "A short wizard: your buyer first, then where and what they're looking for.", comps: "You'll pick the property next, then Breezy finds its comps.", underbuilt: "You'll pick an area next, and see its lots with room to build." } as Record<string, string>)[tour.task] },
+          { sel: `[data-tour="create-${k}"]`, title: `Pick ${label}`, sub: ({ buyer: "For a buyer or just an area, then where and what to watch for.", comps: "You'll pick the property next, then Breezy finds its comps.", underbuilt: "You'll pick an area next, and see its lots with room to build." } as Record<string, string>)[tour.task] },
           { sel: `[data-tour="create"]`, title: "Start from Create", sub: "Every search and report you make in Breezy starts here." },
         ];
       }
       case "search": {
         // The search step (18 Nov review): the field first, then the suggestions once typed.
-        const q = { buyer: [`Where ${buyerIs} ${buyerFirst} looking?`, `Search the neighbourhood, city or ZIP ${buyerFirst} ${bFirsts.length > 1 ? "want" : "wants"}.`, "Pick the area", "Choose one; you can add more areas after."],
+        const q = { area: ["Which area should we watch?", "Search a neighbourhood, city or ZIP.", "Pick the area", "Choose one; you can add more areas after."],
+          buyer: [`Where ${buyerIs} ${buyerFirst} looking?`, `Search the neighbourhood, city or ZIP ${buyerFirst} ${bFirsts.length > 1 ? "want" : "wants"}.`, "Pick the area", "Choose one; you can add more areas after."],
           underbuilt: ["Where should we look?", "Search a neighbourhood, city or ZIP.", "Pick the area", "We'll show its lots with room to build."],
           comps: ["Enter the address", "Type the address of the home you want to price.", "Select the property", "Pick its address to open the property."] } as Record<string, string[]>;
-        const [t1, s1, t2, s2] = q[tour.task] || q.buyer;
+        const [t1, s1, t2, s2] = (tour.task === "buyer" && areaOnly ? q.area : q[tour.task]) || q.buyer;
         return [{ sel: `[data-tour="search-results"]`, title: t2, sub: s2 }, { sel: `[data-tour="search-field"]`, title: t1, sub: s1 }];
       }
-      case "filters": return [{ sel: `[data-tour="all-filters"]`, title: buyerFor ? `Add ${buyerPoss} criteria` : "Add your client's criteria", sub: buyerFor ? `Set ${buyerPoss} budget, beds and must-haves.` : "Set their budget, beds and must-haves.", next: "Next", onNext: () => getStarted.step("buyer", sel ? "homeview" : "home") }];
+      case "filters": return [{ sel: `[data-tour="all-filters"]`, title: buyerFor ? `Add ${buyerPoss} criteria` : areaOnly ? "Narrow it down" : "Add your client's criteria", sub: buyerFor ? `Set ${buyerPoss} budget, beds and must-haves.` : areaOnly ? "Set a budget, beds and must-haves, or keep it broad." : "Set their budget, beds and must-haves.", next: "Next", onNext: () => getStarted.step("buyer", sel ? "homeview" : "home") }];
       // 1 Dec review: before saving, open one of the results and look at it.
       case "home": return [{ sel: `[data-tour-card]`, title: buyerFor ? `Open a home ${buyerFirst} might like` : "Open a home from the results", sub: "See its photos, details, estimate and owner before you save the search." }];
       case "homeview": return [{ sel: `[data-tour="detail-panel"]`, title: "Everything about this home", sub: buyerFor ? `Photos, specs, the quick estimate and who owns it. Scroll around, then save ${buyerPoss} search.` : "Photos, specs, the quick estimate and who owns it. Scroll around, then save the search.", next: "Next", onNext: () => getStarted.step("buyer", "save") }];
@@ -718,7 +733,7 @@ export default function HomeWeb() {
       default: return null;
     }
   })();
-  const coachPaused = buyerWiz || (searching && tour?.stage !== "search") || !!fs.fd || !!fs.dd || !!ss.open || !!flow || savedOpen || rp.open || !!sh.open || exportOn || gs.open || !!areaComps;
+  const coachPaused = buyerWiz || searchStart || (searching && tour?.stage !== "search") || !!fs.fd || !!fs.dd || !!ss.open || !!flow || savedOpen || rp.open || !!sh.open || exportOn || gs.open || !!areaComps;
 
   // Developer menu: preview each UX state on demand (snackbars, search errors / empty, no estimate).
   const devActions: DevAction[] = [
@@ -752,7 +767,7 @@ export default function HomeWeb() {
     if (gt) { if (!gs.isDone(gt) && !(gt === "comps" && !ent.planOn)) getStarted.go(gt, gt === "buyer" ? "wizard" : "search"); else getStarted.end(); }
     if (k === "Map") { closeDetail(); setView("home"); setSearching(false); if (rp.open) rp.close(); }
     // New buyer search: the buyer first in a modal, then the guide on the map (pickBuyer).
-    if (k === "Buyer search") { if (rp.open) rp.close(); sv.setActive(null); closeDetail(); setSearching(false); setBuyerFor(null); getStarted.go("buyer", "wizard", true); setBuyerWiz(true); }
+    if (k === "Buyer search") { if (rp.open) rp.close(); sv.setActive(null); closeDetail(); setSearching(false); setBuyerFor(null); setAreaOnly(false); getStarted.go("buyer", "wizard", true); setSearchStart(true); }
     // Reports (30 Nov): a place in the nav; its page covers the map, which stays as it was underneath.
     if (k === "Reports") { fs.closePanel(); fs.setDd(null); setSearching(false); rp.show(); }
     // Nimbus: Settings opens Plan & usage; Inman News is included with the plan; the AI
@@ -779,7 +794,8 @@ export default function HomeWeb() {
       {rp.open && <ReportsPage rp={rp} left={navW} onOpen={openSavedReport} onClose={rp.close}
         onShowOnMap={l => { rp.close(); openSavedProp(l); }} onShare={l => shareOne(l)} onNew={k => navPick(k)} />}
       <BillingHost onToast={showToast} />
-      {buyerWiz && <BuyerWizard contactOnly onClose={closeBuyerWiz} onBuyer={pickBuyer} onDone={finishBuyer} />}
+      {searchStart && <SearchStart onBuyer={() => { setSearchStart(false); setBuyerWiz(true); }} onArea={startArea} onClose={() => { setSearchStart(false); closeBuyerWiz(); }} />}
+      {buyerWiz && <BuyerWizard contactOnly onClose={closeBuyerWiz} onBuyer={pickBuyer} onDone={finishBuyer} onBack={() => { setBuyerWiz(false); setSearchStart(true); }} />}
       <div data-maparea="" style={{ position: "fixed", top: 0, right: 0, bottom: 0, left: navW, pointerEvents: "none", zIndex: 30, transition: "left .45s cubic-bezier(.2,.8,.2,1),transform .7s cubic-bezier(.2,.8,.2,1)" }}>
         <div style={{ position: "absolute", left: GAP, top: GAP, bottom: GAP, width: COL, display: "flex", flexDirection: "column", gap: GAP, pointerEvents: "none", transformOrigin: "0 50%",
           transition: "opacity .45s ease,transform .55s cubic-bezier(.2,.8,.2,1),visibility 0s linear " + (leftShift ? ".55s" : "0s"),
@@ -787,7 +803,7 @@ export default function HomeWeb() {
           <div style={{ pointerEvents: "auto" }}>
             {/* Entering the search step (`onSearchFocus`) closes dropdowns and the detail panel, as the canvas step change does. */}
             <SearchBar value={sel ? `${sel.addr}${sel.city ? ", " + sel.city : ""}` : addrHit ? addrHit.q : areaSq(fieldAreas.map(a => a.label))} near={place.center}
-              areas={fieldAreas} searching={searching} lead={buyerFaces} prompt={intent === "buyer" && buyerFor ? (bFirsts.length > 1 ? "Where are they looking?" : `Where is ${buyerFirst} looking?`) : intent ? INTENT_PROMPT[intent] : undefined}
+              areas={fieldAreas} searching={searching} lead={buyerFaces} prompt={intent === "buyer" && buyerFor ? (bFirsts.length > 1 ? "Where are they looking?" : `Where is ${buyerFirst} looking?`) : intent === "buyer" && areaOnly ? INTENT_PROMPT.area : intent ? INTENT_PROMPT[intent] : undefined}
               onSearching={on => { setSearching(on); if (!on) setTimeout(() => setIntent(null), 0); if (on) { fs.setDd(null); setSortOpen(false); closeDetail(); } }}
               onCommit={commitAreas} onPickAddress={pickAddress} onClearAll={() => { clearDrawn(); clearSearch(); }}
               onClear={() => { if (addrHit) { setAddrHit(null); closeDetail(); return; } if (detailOpen) closeDetail(); else { clearDrawn(); setView("home"); setUnsup(null); } }}
@@ -894,7 +910,9 @@ export default function HomeWeb() {
         {!setup && <AllFiltersPanel fs={fs} top={compsShift ? DETAIL_TOP : view === "results" ? 88 : 76} listings={listings} count={compsShift ? compCount : undefined} noun={compsShift ? "comps" : undefined}
           onApply={() => { if (view === "home" && !compsShift) { closeDetail(); setView("results"); } }} />}
         {sortOpen && view === "results" && <SortMenu value={sortBy} onPick={k => { setSortBy(k); setSortOpen(false); }} onClose={() => setSortOpen(false)} left={GAP + COL - 49} top={72} />}
-        <div style={{ pointerEvents: "auto" }}><MapControls right={20} left={compsShift ? (subjMini && !setup ? GAP : SUBJ_RIGHT + 8) : rptShift ? SUBJ_RIGHT + 8 : undefined} onLocate={() => fit(GAP + COL + GAP)} /></div>
+        <div style={{ pointerEvents: "auto" }}><MapControls right={20} left={compsShift ? (subjMini && !setup ? GAP : SUBJ_RIGHT + 8) : rptShift ? SUBJ_RIGHT + 8 : undefined} onLocate={() => fit(GAP + COL + GAP)} onPanel={setCtlPanel} /></div>
+        {/* Promotions (4 Dec): a dismissable card left of the controls (84 px wide + the canvas's 16 px gap), on the plain map only. */}
+        {!detailOpen && !compsShift && !rptShift && !ctlPanel && !rp.open && <PromoCard right={20 + 84 + 16} />}
         {offline && (
           <span style={{ position: "absolute", right: 120, bottom: 22, height: 28, padding: "0 12px", borderRadius: 9999, background: "rgba(253,252,252,.92)", font: "400 12px/28px var(--font-sans)", color: "var(--fg-2)", pointerEvents: "auto" }} title="Add NEXT_PUBLIC_MAPBOX_TOKEN to load live Mapbox tiles">
             Offline demo map

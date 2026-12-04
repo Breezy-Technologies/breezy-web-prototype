@@ -1,7 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import QRCode from "qrcode";
 import { billing } from "@/lib/billing";
 import { HOLIDAY_PAYWALL, type HolidayTier, PRICING } from "@/lib/pricing.config";
 
@@ -13,31 +12,22 @@ const linkS: React.CSSProperties = { border: "none", background: "none", padding
 // ---------------------------------------------------------------------------------------------
 // The holiday paywall (26 Nov; content from Figma "Onboarding redesign", section 1800:12372 "New
 // experience (new users)"; layout from William's desktop pricing reference). 27 Nov review:
-// full screen, and **the 50% is only on the iPhone**: the web shows the full prices (no struck
-// price, no badge) and a holiday card beside the plans sends the agent to the app with a QR.
-// Everything shows at once, nothing to press first: the two plans side by side as cards (header
-// band, name and price, one line, the trial button, the features), the QR card, then the trial
-// timeline across (no container). Yearly / Monthly on top; voucher code and Restore at the foot.
+// full screen, and the web never shows a discount: full prices, no struck price, no badge.
+// 4 Dec (team): iPhone offers aren't supported on the web, so there's no "50% off on iPhone"
+// card or QR to the app any more. Everything shows at once, nothing to press first: the two
+// plans side by side as cards (header band, name and price, one line, the trial button, the
+// features), then the trial timeline across (no container). Yearly / Monthly on top; voucher code and Restore at the foot.
 // Figures: HOLIDAY_PAYWALL (its `now` prices are the app's; Unlimited's are placeholders).
-const H = HOLIDAY_PAYWALL, H_GREEN = "rgb(58,92,76)", H_GOLD = "rgb(176,124,22)", H_BLUSH = "rgb(246,239,237)", LINE = "rgba(18,18,18,.1)";
-// TODO(backend): the app's holiday deep link (App Store with the offer attached).
-const HOLIDAY_APP_LINK = "https://breezy.com/app?offer=holiday50";
+const H = HOLIDAY_PAYWALL, H_GREEN = "rgb(58,92,76)", H_BLUSH = "rgb(246,239,237)", LINE = "rgba(18,18,18,.1)";
 
 export function HolidayPaywall({ onClose, onDone, trial, days, preview }: { onClose: () => void; onDone: () => void; trial: boolean; days: number; preview?: boolean }) {
   const [bill, setBill] = useState<"yearly" | "monthly">("yearly");
   const [busy, setBusy] = useState<HolidayTier | null>(null);
   const [code, setCode] = useState("");
-  const [qr, setQr] = useState("");
-  // Everything on screen without scrolling: tighter on laptop heights; the QR card drops under
-  // the plans on narrow windows.
+  // Everything on screen without scrolling: tighter on laptop heights; one column on narrow windows.
   const [vw, setVw] = useState({ w: 1440, h: 900 });
   useEffect(() => { const f = () => setVw({ w: window.innerWidth, h: window.innerHeight }); f(); window.addEventListener("resize", f); return () => window.removeEventListener("resize", f); }, []);
-  const tight = vw.h < 1000, wide = vw.w >= 1180, narrow = vw.w < 760;
-  useEffect(() => {
-    let alive = true;
-    QRCode.toString(HOLIDAY_APP_LINK, { type: "svg", errorCorrectionLevel: "M", margin: 0, color: { dark: "#121212", light: "#0000" } }).then(s => { if (alive) setQr(s); });
-    return () => { alive = false; };
-  }, []);
+  const tight = vw.h < 1000, narrow = vw.w < 760;
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); onClose(); } };
     window.addEventListener("keydown", k, true);
@@ -66,17 +56,16 @@ export function HolidayPaywall({ onClose, onDone, trial, days, preview }: { onCl
           ))}
         </div>
 
-        {/* The two plans, and the holiday offer on the iPhone beside them */}
-        <div style={{ alignSelf: "stretch", display: "grid", gridTemplateColumns: narrow ? "1fr" : wide ? "1fr 1fr 300px" : "1fr 1fr", gap: 20, marginTop: 4 }}>
+        {/* The two plans */}
+        <div style={{ width: "100%", maxWidth: 960, display: "grid", gridTemplateColumns: narrow ? "1fr" : "1fr 1fr", gap: 20, marginTop: 4 }}>
           {(Object.keys(H.plans) as HolidayTier[]).map(k => <PlanCard key={k} tier={k} bill={bill} days={days} trial={trial} busy={busy === k} tight={tight} onGo={() => go(k)} />)}
-          <HolidayQr svg={qr} tight={tight} across={!wide && !narrow} />
         </div>
 
         {/* The trial, across */}
-        {trial && <TrialAcross days={days} tight={tight} />}
+        {trial && <div style={{ width: "100%", maxWidth: 960 }}><TrialAcross days={days} tight={tight} /></div>}
 
         {/* Footer: voucher + restore */}
-        <div style={{ alignSelf: "stretch", display: "flex", alignItems: "center", gap: 16, padding: tight ? "6px 12px 6px 10px" : "10px 12px 10px 14px", borderRadius: 20, background: "rgba(18,18,18,.04)" }}>
+        <div style={{ width: "100%", maxWidth: 960, boxSizing: "border-box", display: "flex", alignItems: "center", gap: 16, padding: tight ? "6px 12px 6px 10px" : "10px 12px 10px 14px", borderRadius: 20, background: "rgba(18,18,18,.04)" }}>
           <span style={{ flex: "none", width: 40, height: 40, borderRadius: 9999, background: "rgba(18,18,18,.06)", display: "flex", alignItems: "center", justifyContent: "center" }}><i className="ph ph-ticket" style={{ fontSize: 19, color: INK }} /></span>
           <span style={{ flex: "none", font: "400 15px/20px var(--font-sans)", color: INK }}>Redeem your voucher code</span>
           <input value={code} onChange={e => setCode(e.target.value)} placeholder="Your access code" style={{ flex: 1, minWidth: 120, height: 42, padding: "0 16px", border: "none", borderRadius: 9999, outline: "none", background: PAPER, boxShadow: `inset 0 0 0 1px ${LINE}`, font: "400 15px/20px var(--font-sans)", color: INK }} />
@@ -92,7 +81,7 @@ const TAGLINE: Record<HolidayTier, [string, string]> = { essential: ["Most popul
 
 function PlanCard({ tier, bill, days, trial, busy, tight, onGo }: { tier: HolidayTier; bill: "yearly" | "monthly"; days: number; trial: boolean; busy: boolean; tight: boolean; onGo: () => void }) {
   const p = H.plans[tier], band = tier === "essential" ? H_GREEN : INK;
-  // Full prices: the discount is the iPhone app's only.
+  // Full prices: the web never shows a discount here.
   const mo = bill === "yearly" ? p.yearly.mo : p.monthly.mo;
   const sub = bill === "yearly" ? `Billed ${usd0(p.yearly.total)} a year` : "Billed monthly";
   return (
@@ -126,30 +115,6 @@ function PlanCard({ tier, bill, days, trial, busy, tight, onGo }: { tier: Holida
           ))}
         </div>
       </div>
-    </div>
-  );
-}
-
-/** The holiday offer lives in the iPhone app: the gift, what it is, and a QR to claim it there. */
-function HolidayQr({ svg, tight, across }: { svg: string; tight: boolean; across: boolean }) {
-  const qr = (
-    <span style={{ flex: "none", width: tight ? 112 : 144, height: tight ? 112 : 144, padding: tight ? 10 : 12, boxSizing: "border-box", borderRadius: 18, background: PAPER, boxShadow: `0 0 0 1px ${LINE},0 8px 20px rgba(30,18,12,.08)`, display: "flex" }}>
-      {svg ? <span aria-label="QR code to the Breezy iPhone app" style={{ width: "100%", height: "100%", display: "block" }} dangerouslySetInnerHTML={{ __html: svg.replace("<svg", '<svg width="100%" height="100%"') }} /> : null}
-    </span>
-  );
-  const text = (
-    <>
-      <span style={{ alignSelf: across ? "flex-start" : "center", display: "flex", alignItems: "center", gap: 6, height: 26, padding: "0 10px 0 4px", borderRadius: 9999, background: H_GOLD, font: "700 11px/14px var(--font-sans)", letterSpacing: ".1em", textTransform: "uppercase", color: PAPER }}>
-        <i className="ph-fill ph-gift" style={{ fontSize: 14, marginLeft: 4 }} />Holiday gift
-      </span>
-      <span style={{ font: `300 ${tight ? 24 : 26}px/1.15 var(--font-sans)`, letterSpacing: "-.4px", color: INK }}>{H.pct}% off on iPhone</span>
-      <span style={{ font: "400 14px/20px var(--font-sans)", color: MUTED, textWrap: "pretty" } as React.CSSProperties}>Half off monthly through {H.until}, or half off your first year on annual. Scan to claim it on your iPhone.</span>
-    </>
-  );
-  return (
-    <div style={{ gridColumn: across ? "1 / -1" : undefined, display: "flex", flexDirection: across ? "row" : "column", alignItems: "center", justifyContent: across ? "flex-start" : "center", gap: across ? 24 : tight ? 10 : 16, padding: across ? "18px 24px" : tight ? "16px 22px" : "28px 24px", borderRadius: 26, textAlign: across ? "left" : "center", background: "linear-gradient(180deg,rgb(255,247,228),rgb(250,238,212))", boxShadow: `inset 0 0 0 1px rgba(176,124,22,.28)` }}>
-      {!across && <img src="/paywall/holiday-gift.png" alt="" style={{ width: tight ? 72 : 112, height: "auto", mixBlendMode: "multiply" }} />}
-      {across ? <><span style={{ flex: 1, display: "flex", flexDirection: "column", gap: 8 }}>{text}</span>{qr}</> : <>{text}{qr}<span style={{ display: "flex", alignItems: "center", gap: 6, font: "400 13px/18px var(--font-sans)", color: MUTED }}><i className="ph ph-camera" />Point your iPhone camera at it</span></>}
     </div>
   );
 }
