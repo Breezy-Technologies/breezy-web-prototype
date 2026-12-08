@@ -5,7 +5,7 @@
 // Owners, listing history, features and owner (no footer button: 24 Nov
 // review). Adjust
 // assumptions takes this column's place while it is open (UpsideReport).
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { fullPrice, listingDetail, type Listing } from "@/lib/fake";
 import { StatusTag } from "@/components/StatusBadge";
 import { Ic } from "./Ic";
@@ -37,6 +37,18 @@ export function PropertyPanel({ l }: { l: Listing }) {
   ];
   const feats = [l.ptype, l.pstyle, ...l.feats].filter(Boolean);
   const show = (t: Tab) => tab === "Summary" || tab === t;
+  // "See records →" in the Upside analysis (compsCase.showRecords): the Records tab, scrolled into view
+  const recs = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const on = (e: Event) => {
+      const t = (e as CustomEvent).detail as Tab;
+      setTab(t);
+      if (t === "Records") requestAnimationFrame(() => recs.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    };
+    window.addEventListener("bz-property-tab", on);
+    return () => window.removeEventListener("bz-property-tab", on);
+  }, []);
+  const sold = d.lastSale;
 
   return (
     <section className="rp-prop" aria-label="Property">
@@ -60,7 +72,7 @@ export function PropertyPanel({ l }: { l: Listing }) {
         </div>
 
         {show("Records") && (
-          <div className="sec">
+          <div className="sec" ref={recs}>
             <h3>Listing history</h3>
             <div className="hist">
               <div><span>{l.status === "Sold" ? "Sold for" : "Listed for"}</span><b>{fullPrice(l.price)}</b></div>
@@ -68,6 +80,7 @@ export function PropertyPanel({ l }: { l: Listing }) {
               <div><span>Per/ac Lot</span><b>{l.lotAc ? money(l.price / l.lotAc) : "—"}</b></div>
               <div><span>Listed on</span><b>{d.listedOn}</b></div>
               <div><span>DOM</span><b>{l.dom}</b></div>
+              {l.status !== "Sold" && <div><span>Last sold</span><b>{fullPrice(sold.price)} · {new Date(Number(sold.date.slice(0, 4)), Number(sold.date.slice(5, 7)) - 1, 1).toLocaleDateString("en-US", { month: "short", year: "numeric" })}</b></div>}
             </div>
           </div>
         )}

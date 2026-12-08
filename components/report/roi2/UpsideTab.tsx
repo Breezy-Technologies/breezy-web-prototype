@@ -11,6 +11,7 @@ import { ConfidenceChip, ConfidenceDetails } from './Confidence';
 import { Gauge17 } from './Gauge';
 import { Ledger } from './Ledger';
 import { SizeLadder } from './SizeLadder';
+import { monthYear, type LastSale } from './compsCase';
 import { NO_PRICE_COPY, heroCopy, noBuildCopy, noCapacityCopy, pathToWork } from './copy';
 import { OPT_IN, VALUATION, isBlocked } from './states';
 import type { RoiCase } from './states';
@@ -50,6 +51,14 @@ interface Props {
   noPrice?: boolean;
   /** No comparable sales at all, priced or not: step 3's copy once a price is set. */
   noComps?: boolean;
+  /**
+   * No comps at all (Pedro, 7 Dec): Buy reads the last sale (an object), or
+   * "none" when there is no past sale on record. Undefined while comps back the
+   * estimate. Neighborhood insights hide while it is set.
+   */
+  buyBasis?: LastSale | 'none';
+  /** "See records →": the property panel's Records tab. */
+  onRecords?: () => void;
   /** Dev menu: an edge case or system state of Figma 00 (states.ts). */
   state?: RoiCase;
   /** No capacity's "View build guidelines →". */
@@ -101,7 +110,9 @@ function OptIn({ kind, onComps }: { kind: 'unsupported' | 'zoning'; onComps: () 
 }
 
 /** Figma "ROI handoff · 03 Scenarios" — the v2 "Upside analysis" tab. */
-export function UpsideTab({ parcel: p, o, reading, level, a, onDeal, onAdjust, adjusting, onComps, noPrice: noPrice0 = false, noComps = false, state, onGuidelines }: Props) {
+export function UpsideTab({ parcel: p, o, reading, level, a, onDeal, onAdjust, adjusting, onComps, noPrice: noPrice0 = false, noComps = false, buyBasis, onRecords, state, onGuidelines }: Props) {
+  const lastSale = typeof buyBasis === 'object' ? buyBasis : null;
+  const noPurchase = buyBasis === 'none' && a.Aq === undefined;
   const blocked = isBlocked(state) ? state : null;
   const noBuild = state === 'no-build';
   const capped = state === 'no-capacity';
@@ -128,7 +139,9 @@ export function UpsideTab({ parcel: p, o, reading, level, a, onDeal, onAdjust, a
       : noPrice ? NO_PRICE_COPY
         : heroCopy({ o, own: L.owner, conf: level, sales: reading.count, noComps, salePsf: q.C_RB });
   const chip = <ConfidenceChip level={level} onOpen={() => setDetails(true)} />;
-  const addPrice = () => onAdjust('C_RB');
+  /* what the hero asks for: the sale price, then (no past sale on record) the purchase price */
+  const need = noPrice0 && a.C_RB !== undefined && noPurchase ? { field: 'Aq' as const, word: 'purchase price' } : { field: 'C_RB' as const, word: 'sale price' };
+  const addPrice = () => onAdjust(need.field);
   /* The steps' bold figure is the one the hero does not already say: when
      the hero leads with the profit, the sale value; otherwise the profit. */
   const heroSaysProfit = !noPrice && o.tier === 'positive' && !(yours && noComps);
@@ -168,7 +181,7 @@ export function UpsideTab({ parcel: p, o, reading, level, a, onDeal, onAdjust, a
           ) : noPrice ? (
             <div className="v2-score">
               <Gauge17 pct={null} months={r.months} />
-              <button type="button" className="v2-cta" onClick={addPrice}>Add a sale price</button>
+              <button type="button" className="v2-cta" onClick={addPrice}>Add a {need.word}</button>
             </div>
           ) : negative
             ? (() => {
@@ -203,13 +216,27 @@ export function UpsideTab({ parcel: p, o, reading, level, a, onDeal, onAdjust, a
           <div className="step">
             <HouseLine size={24} color="#625A59" />
             <i className="arrow" aria-hidden="true" />
-            <p className="k">{hideCosts ? <Bone w="126px" /> : L.owner ? '$0' : Mk(q.Aq)}</p>
+            <p className={`k${noPurchase && !L.owner && !hideCosts ? ' none' : ''}`}>{hideCosts ? <Bone w="126px" /> : L.owner ? '$0' : noPurchase ? '—' : Mk(q.Aq)}</p>
             <p className="l">Buy</p>
-            <p className="d">{L.owner ? 'You already own this property' : a.Aq === undefined ? 'Estimated purchase price' : 'Your purchase price'}</p>
-            <p className="x">
-              {L.owner ? <>Worth {Mk(q.Aq)} as it stands</> : p.images.comps.length ? <>Based on {comps}</> : null}
-              <button type="button" onClick={onComps}>See comps →</button>
-            </p>
+            <p className="d">{L.owner ? 'You already own this property' : a.Aq === undefined ? noPurchase ? 'No past sale on record' : lastSale ? 'Last sale price' : 'Estimated purchase price' : 'Your purchase price'}</p>
+            {buyBasis ? (
+              /* no comps (Pedro, 7 Dec): the last sale, with the records behind it */
+              <p className="x">
+                {noPurchase
+                  ? <button type="button" onClick={() => onAdjust('Aq')}>{L.owner ? 'Add what it’s worth today\u00a0→' : 'Add a purchase price\u00a0→'}</button>
+                  : <>
+                    {lastSale
+                      ? <>{L.owner || a.Aq !== undefined ? `Last sold for ${Mk(lastSale.price)} in` : 'Sold in'} {monthYear(lastSale.date)}</>
+                      : L.owner ? <>Worth {Mk(q.Aq)} as it stands</> : 'No past sale on record'}
+                    {lastSale && onRecords && <button type="button" onClick={onRecords}>See records →</button>}
+                  </>}
+              </p>
+            ) : (
+              <p className="x">
+                {L.owner ? <>Worth {Mk(q.Aq)} as it stands</> : p.images.comps.length ? <>Based on {comps}</> : null}
+                <button type="button" onClick={onComps}>See comps →</button>
+              </p>
+            )}
             <Chip
               on={L.owner} label="Already own"
               onClick={() => onDeal((prev) => ({ ...prev, ownership: L.owner ? 'buying' : 'own' }))}
@@ -301,9 +328,11 @@ export function UpsideTab({ parcel: p, o, reading, level, a, onDeal, onAdjust, a
             <BuildSize p={p} o={o} a={a} onAdjust={onAdjust} noPrice={noPrice} capped={capped} onGuidelines={onGuidelines} noBuild={noBuild} />
           )}
           {!noBuild && blocked !== 'unsupported' && blocked !== 'zoning' && (
-            <Ledger p={p} rec={r} a={a} onAdjust={onAdjust} noPrice={noPrice} />
+            <Ledger p={p} rec={r} a={a} onAdjust={onAdjust} noPrice={noPrice} need={noPrice ? need.word : undefined}
+              noPurchase={noPurchase} atLastSale={!!lastSale && a.Aq === undefined} />
           )}
-          <Neighborhood parcel={p} onComps={onComps} />
+          {/* no comps behind it (Pedro, 7 Dec): hidden, even once a sale price is set */}
+          {!buyBasis && <Neighborhood parcel={p} onComps={onComps} />}
         </div>
       </section>
     </>

@@ -155,6 +155,14 @@ export function DetailPanel({ l, onClose, onGetComps, onFlow, alertN = 0, onBell
     if (el.scrollTop < target) requestAnimationFrame(() => el.scrollTo({ top: Math.max(target, 211), behavior: "smooth" }));
   };
 
+  // "See records →" in the Upside analysis docked beside this panel (compsCase.showRecords)
+  const pickRef = useRef(pickTab); pickRef.current = pickTab;
+  useEffect(() => {
+    const on = (e: Event) => { const t = (e as CustomEvent).detail as Tab; if (t === "Records") setRecSeg("Listings"); pickRef.current(t); };
+    window.addEventListener("bz-property-tab", on);
+    return () => window.removeEventListener("bz-property-tab", on);
+  }, []);
+
   const stats: [string, string, number][] = [[String(l.beds), "Bed", 56], [String(l.baths), "Bath", 64], [l.sqft.toLocaleString("en-US"), "ft² Home", 72], [String(l.lotAc), "/ac Lot", 72], ["$" + d.hoa, "/mo HOA", 72]];
   const tiles: [string, string, string, string][] = [[`${maxBuild}%`, "Max build", "rgb(147,89,75)", "/ui/act-target.svg"], [profit > 0 ? shortPrice(profit) : "None", "Profit potential", "rgb(13,87,57)", "/ui/act-chart.svg"]];
   const typeImg = (F_TYPES.find(([k]) => k === l.ptype) || F_TYPES[0])[1];

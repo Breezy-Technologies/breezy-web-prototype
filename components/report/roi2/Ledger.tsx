@@ -50,10 +50,16 @@ interface Props {
   onAdjust: (field?: NumberKey) => void;
   /** No sale price yet (Figma "No comparable sales", step 1): the investment only, no return or risks. */
   noPrice?: boolean;
+  /** With no price yet, what the rest waits for ("sale price" / "purchase price"). */
+  need?: string;
+  /** No past sale on record and no purchase price yet. */
+  noPurchase?: boolean;
+  /** The purchase is the last sale (no comps behind an estimate). */
+  atLastSale?: boolean;
 }
 
 /** Figma 144:22285 — "Where every dollar goes", at the v2 pick (the option the badge sits on). */
-export function Ledger({ p, rec, a, onAdjust, noPrice = false }: Props) {
+export function Ledger({ p, rec, a, onAdjust, noPrice = false, need, noPurchase = false, atLastSale = false }: Props) {
   const L = ledger(p, rec, a);
   const T = termsOf(a);
   const q = withOverrides(p, a);
@@ -75,7 +81,19 @@ export function Ledger({ p, rec, a, onAdjust, noPrice = false }: Props) {
           <SlidersHorizontal size={16} />Adjust Assumptions
         </button>
       </header>
-      <p className="intro">
+      {need ? (
+        /* Pedro's v2 (7 Dec): with no price yet, what the costs are and what they wait for */
+        <p className="intro">
+          {noPurchase
+            ? <>There’s no past sale on record, so the costs fill in once there’s a purchase price and a sale price.</>
+            : <>
+              {L.owner
+                ? <>You already own the property, so only the project’s cash counts.</>
+                : <>These are the costs of buying at {atLastSale ? 'the last sale price' : 'your purchase price'} and holding the property for {L.months} months.</>}{' '}
+              {L.projectLoan > 0 ? 'Construction, its loan and your total' : 'Construction and your total'} fill in once there’s a {need}.
+            </>}
+        </p>
+      ) : <p className="intro">
         {L.owner
           ? <>You already own the property, so only the project’s cash counts: {M(L.cash)} goes in.</>
           : <>{M(L.cash)} of your own cash goes in.</>}{' '}
@@ -87,7 +105,7 @@ export function Ledger({ p, rec, a, onAdjust, noPrice = false }: Props) {
               ? <>A loan covers {pct(T.ltvProject)} of the project at {pct(T.rateProject, 2)}, repaid at sale{L.owner ? '' : '; the purchase is paid in cash'}.</>
               : <>No loans: every dollar is your own.</>}{' '}
         Here is every dollar in and out across the {L.months} months.
-      </p>
+      </p>}
 
       <div className={`rp-led${noPrice ? ' v2-one' : ''}`}>
         <div>

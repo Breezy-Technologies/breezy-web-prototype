@@ -346,6 +346,21 @@
   & button { flex: none; height: 36px; padding: 0 16px; border: 0; border-radius: 9999px; background: #121212; color: #FDFCFC; cursor: pointer; font-size: 13px; font-weight: 700 }
 }
 .bz-rc .rc-notice { background: #FBF9F8 }
+/* Pedro's no-comps states (7 Dec): his v2-emptycomps / v2-fewcomps */
+.bz-rc .rc-emptycomps {
+  display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 56px 24px;
+  text-align: center; background: #F6F4F3; border-radius: 16px;
+  & img { width: 120px; height: auto; margin-bottom: 8px }
+  & h3 { font-size: 22px; font-weight: 300; line-height: 32px; color: #070606 }
+  & p { max-width: 420px; font-size: 15px; line-height: 22px; color: #4D4745 }
+  & button { height: 40px; margin-top: 16px; padding: 0 20px; border: 0; border-radius: 9999px; background: #111010; color: #F9F9F9; cursor: pointer; font: 700 15px/20px var(--font-sans) }
+  & button:disabled { opacity: .5; cursor: default }
+}
+.bz-rc .rc-fewcomps {
+  padding: 16px 24px; border-radius: 16px; background: #F5F0EE; font-size: 15px; line-height: 22px; color: #4A3E39;
+  & b { font-weight: 700; color: #070606 }
+  & button { padding: 0; border: 0; background: none; cursor: pointer; font: inherit; font-weight: 700; color: #070606; text-decoration: underline; text-underline-position: from-font }
+}
 
 /* narrower sheets: the content column steps in */
 @media (max-width: 1279px) {

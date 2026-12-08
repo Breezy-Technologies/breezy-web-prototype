@@ -442,6 +442,8 @@ export type ListingDetail = {
   agent: string; brokerage: string;
   desc: string; descShort: string;
   recYears: { year: string; events: RecEvent[] }[];
+  /** The last time it sold (the Records tab's "Sold"): the ROI's purchase price when no comps back an estimate. */
+  lastSale: { price: number; date: string /* YYYY-MM */ };
   tax: [string, string][]; mortgage: [string, string][];
   ownerSince: string;
   former: { date: string; people: { id: string; name: string; img?: string; ini: string }[] }[];
@@ -502,6 +504,7 @@ export function listingDetail(l: Listing): ListingDetail {
     agent, brokerage,
     desc, descShort: desc.slice(0, cutAt).replace(/[,.;:]$/, "") + "…",
     recYears: [...byYear.entries()].sort((a, b) => +b[0] - +a[0]).map(([year, events]) => ({ year, events })),
+    lastSale: { price: saleP, date: `${saleY}-${String(saleD.getUTCMonth() + 1).padStart(2, "0")}` },
     tax: [
       ["2026 assessed value", fullPrice(assessed)], ["2026 property tax", fullPrice(assessed * 0.012)],
       ["2025 assessed value", fullPrice(assessed / 1.02)], ["2025 property tax", fullPrice((assessed / 1.02) * 0.012)],

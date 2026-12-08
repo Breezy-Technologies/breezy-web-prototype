@@ -4,7 +4,8 @@
 // ft² moves it between tiers, with 6 / 4 / 2 comparable sales for High / Medium / Low
 // confidence. Here they're applied to the open property (its address, lot and map spot
 // stay), and "Live" is the property's own figures. The edge cases and system states
-// (states.ts) are forced on the property too.
+// (states.ts) are forced on the property too. The scenario is shared with the
+// Post-renovation comps tab (compsCase.ts), which shows its comps states.
 import type { Assumptions, NumberKey, Params } from "@/lib/roi";
 import type { RoiCase } from "./states";
 
@@ -17,6 +18,12 @@ export type V2Scenario = {
   sales?: number;
   /** A build size with no comps at all. */
   noCompsFor?: "teardown";
+  /** No renovated homes sold, but pre-renovation comps exist (Pedro, 7 Dec). */
+  noPost?: boolean;
+  /** The comps request fails: the Comps tab says so, with Try again. */
+  compsFail?: boolean;
+  /** No comps and no past sale on record: the purchase price is the person's to add. */
+  neverSold?: boolean;
   /** Opens Adjust assumptions on a field. */
   side?: { focus?: NumberKey };
   state?: RoiCase;
@@ -49,6 +56,9 @@ export const V2_SCENARIOS: V2Scenario[] = [
   { id: "no-comps-1", group: "No comparable sales", label: "Step 1 · Price it your way", params: house(PRICE.positive), sales: 0 },
   { id: "no-comps-2", group: "No comparable sales", label: "Step 2 · Adjust assumptions", params: house(PRICE.positive), sales: 0, side: { focus: "C_RB" } },
   { id: "no-comps-3", group: "No comparable sales", label: "Step 3 · Your estimate", params: house(PRICE.positive), sales: 0, deal: { C_RB: PRICE.positive } },
+  { id: "no-comps-never-sold", group: "No comparable sales", label: "No past sale on record", params: house(PRICE.positive), sales: 0, neverSold: true },
+  { id: "no-comps-post", group: "No comparable sales", label: "No renovated homes sold", params: house(PRICE.positive), sales: 0, noPost: true },
+  { id: "comps-fail", group: "No comparable sales", label: "Comps failed to load", params: house(PRICE.positive), sales: 6, compsFail: true },
   { id: "no-capacity", group: "Edge cases and system states", label: "No capacity", state: "no-capacity" },
   { id: "no-build", group: "Edge cases and system states", label: "No build scenarios", state: "no-build" },
   { id: "unsupported", group: "Edge cases and system states", label: "Unsupported property type", state: "unsupported" },

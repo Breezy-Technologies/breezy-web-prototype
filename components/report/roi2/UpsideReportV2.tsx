@@ -28,6 +28,7 @@ import type { DealUpdate } from "./assumptions";
 import type { Parcel } from "./parcel";
 import { UpsideTab } from "./UpsideTab";
 import { V2_SCENARIOS, initialV2Scenario, saveV2Scenario, v2ScenarioById } from "./scenarios";
+import { compsCase, dealKey, saveDeal, savedDeal, showRecords, takeSalePriceAsk } from "./compsCase";
 import "../upside.css";
 import "../upside-scenarios.css";
 import "./v2.css";
@@ -48,16 +49,20 @@ export function UpsideReportV2({ l, write, onComps, onGuidelines, over }: {
 }) {
   const [scenId, setScenId] = useState(initialV2Scenario);
   const def = v2ScenarioById(scenId);
-  const [deal, setDealS] = useState<Assumptions>(def.deal ?? {});
-  const [adjusting, setAdjusting] = useState(!!def.side);
-  const [focus, setFocus] = useState<NumberKey | undefined>(def.side?.focus);
+  // the deal is kept per property and scenario (compsCase.ts), so the Comps tab reads the same sale price
+  const [deal, setDealS] = useState<Assumptions>(() => savedDeal(dealKey(l, scenId)) ?? def.deal ?? {});
+  useEffect(() => { saveDeal(dealKey(l, scenId), deal); }, [l, scenId, deal]);
+  // the Comps tab's "Add a sale price" lands here, on the sale price
+  const [asked] = useState(takeSalePriceAsk);
+  const [adjusting, setAdjusting] = useState(asked || !!def.side);
+  const [focus, setFocus] = useState<NumberKey | undefined>(asked ? "C_RB" : def.side?.focus);
   const scroller = useRef<HTMLDivElement>(null);
   useAiWrite(scroller, scroller, !!write, true);
 
   const choose = (id: string) => {
     const d = v2ScenarioById(id);
     setScenId(d.id); saveV2Scenario(d.id);
-    setDealS(d.deal ?? {}); setAdjusting(!!d.side); setFocus(d.side?.focus);
+    setDealS(savedDeal(dealKey(l, d.id)) ?? d.deal ?? {}); setAdjusting(!!d.side); setFocus(d.side?.focus);
     scroller.current?.scrollTo({ top: 0 });
   };
   const setDeal: DealUpdate = (update) => setDealS(prev => update(prev));
@@ -103,14 +108,19 @@ export function UpsideReportV2({ l, write, onComps, onGuidelines, over }: {
   }, [def, reno, parcel.lat, parcel.lon, asOf]);
   parcel.images.comps = Array.from({ length: reading.count }, (_, i) => reno.post.pool[i]?.photo ?? l.photos[0]);
 
+  // No comps at all (Pedro, 7 Dec): the last sale is the purchase price, or there is none on record
+  const cc = useMemo(() => compsCase(l, def, def.params?.Aq), [l, def]);
+  const buyBasis = def.state === "no-build" ? undefined : cc.buyBasis;
   const roi = def.state;
-  const priced = roi === "no-capacity" ? { ...parcel, Smax: parcel.Ex } : parcel;
+  const bought = typeof buyBasis === "object" ? { ...parcel, Aq: buyBasis.price } : parcel;
+  const priced = roi === "no-capacity" ? { ...bought, Smax: bought.Ex } : bought;
   const o = outcome(priced, deal, {
     unpriced: [...(def.noCompsFor ? [def.noCompsFor] : []), ...(roi === "no-capacity" ? ["adu" as const] : [])],
   });
   const level: ConfidenceLevel = deal.C_RB !== undefined ? "yours" : reading.level;
   const noComps = roi === "no-build" || reading.level === "none";
-  const noPrice = noComps && deal.C_RB === undefined;
+  const noPurchase = buyBasis === "none" && deal.Aq === undefined;
+  const noPrice = noComps && (deal.C_RB === undefined || noPurchase);
 
   // Escape closes the assumptions first (before the report).
   useEffect(() => {
@@ -124,7 +134,7 @@ export function UpsideReportV2({ l, write, onComps, onGuidelines, over }: {
     <AssumptionsPanel key={scenId}
       p={priced} rec={o.pick} a={deal} onChange={setDeal}
       focus={focus} onFocused={() => setFocus(undefined)} onClose={() => setAdjusting(false)}
-      noSales={noComps}
+      noSales={noComps} noPurchase={buyBasis === "none"}
       estimate={noPrice ? null : {
         pct: Math.round(o.ledger.coc * 100), profit: o.ledger.profit, months: o.pick.months,
         psf: withOverrides(priced, deal).C_RB,
@@ -143,7 +153,7 @@ export function UpsideReportV2({ l, write, onComps, onGuidelines, over }: {
           <UpsideTab key={scenId}
             parcel={priced} o={o} reading={reading} level={level} a={deal} onDeal={setDeal}
             adjusting={adjusting} onAdjust={adjust} onComps={onComps}
-            noPrice={noPrice} noComps={noComps} state={roi} onGuidelines={onGuidelines ?? (() => {})} />
+            noPrice={noPrice} noComps={noComps} buyBasis={buyBasis} onRecords={showRecords} state={roi} onGuidelines={onGuidelines ?? (() => {})} />
           <footer className="rp-sec rp-sec-foot">
             <div className="rp-wrap">
               <section className="rp-card rp-notice">

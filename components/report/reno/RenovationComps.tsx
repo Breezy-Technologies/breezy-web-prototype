@@ -5,27 +5,76 @@
 // comps) vs After the build (post-renovation comps), the post-renovation comp cards, and
 // the pre-renovation box whose Get comps (like "View pre-renovation comps →") starts the
 // detail panel's Get comps: review the subject, then the comps split view.
-import { useMemo, useRef, useState } from "react";
+// States (Pedro, 7 Dec; his v2 "No comparable sales" scenarios, shared with the ROI tab's
+// switcher through compsCase.ts): no comps at all, no renovated sales, only 1–2 renovated
+// sales, a teardown no comps cover, and comps that failed to load (Try again).
+import { useEffect, useMemo, useRef, useState } from "react";
 import { fullPrice, type Listing } from "@/lib/fake";
 import { compDetail, shortDate } from "@/lib/comps";
 import { renovationOf, type RenoComp } from "@/lib/renovation";
 import { StatusBadge } from "../../StatusBadge";
 import { Carousel, SPARK } from "../CompsReport";
 import { PropertyPanel } from "../upside/PropertyPanel";
+import { ScenarioBar } from "../upside/ScenarioBar";
+import { V2_SCENARIOS, initialV2Scenario, saveV2Scenario, v2ScenarioById } from "../roi2/scenarios";
+import { MIN_SOLD, compsCase, dealKey, savedDeal } from "../roi2/compsCase";
 import { useAiWrite } from "../aiWrite";
 import "../upside.css";
 import "../upside-scenarios.css";
 import "../report-tabs.css";
 
 const f = (n: number) => Math.round(n).toLocaleString("en-US");
+const median = (xs: number[]) => { if (!xs.length) return 0; const s = [...xs].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+const RADIUS_MI = 1.5;
 
-export function RenovationComps({ l, onComps, write }: { l: Listing; onComps: () => void; write?: boolean }) {
+/** No comps to show: Pedro's empty state, with the sale price to add (or edit). */
+function EmptyComps({ all, own, onPrice }: { all: boolean; own?: { psf: number }; onPrice: () => void }) {
+  return (
+    <div className="rc-emptycomps">
+      <img src="/report/no-comps.png" width={120} height={85} alt="" />
+      <h3>{all ? "No similar homes have sold nearby" : "No renovated homes have sold nearby"}</h3>
+      <p>
+        We looked within {RADIUS_MI} miles, over the last 12 months.{" "}
+        {own ? <>Your report uses the sale price you entered, ${f(own.psf)}/ft².</> : "Add the price you expect to sell for, and the report works out your return from it."}
+      </p>
+      <button type="button" onClick={onPrice}>{own ? "Edit sale price" : "Add a sale price"}</button>
+    </div>
+  );
+}
+
+export function RenovationComps({ l, onComps, onPrice, write }: {
+  l: Listing; onComps: () => void;
+  /** "Add a sale price": the Upside analysis, on Adjust assumptions at the sale price. */
+  onPrice: () => void;
+  write?: boolean;
+}) {
   const r = useMemo(() => renovationOf(l), [l]);
+  const [scenId, setScenId] = useState(initialV2Scenario);
+  const def = v2ScenarioById(scenId);
+  const cc = useMemo(() => compsCase(l, def), [l, def]);
   const scroller = useRef<HTMLDivElement>(null);
   useAiWrite(scroller, scroller, !!write, true);
   const street = l.addr.split(",")[0];
-  const { pre, post } = r;
-  const n = post.comps.length;
+  const { pre } = r;
+
+  // comps that failed: Try again loads them (the prototype never fails twice)
+  const [retry, setRetry] = useState<"idle" | "busy" | "done">("idle");
+  useEffect(() => setRetry("idle"), [scenId]);
+  useEffect(() => {
+    if (retry !== "busy") return;
+    const t = setTimeout(() => setRetry("done"), 900);
+    return () => clearTimeout(t);
+  }, [retry]);
+  const failed = cc.failed && retry !== "done";
+
+  const choose = (id: string) => { setScenId(id); saveV2Scenario(id); scroller.current?.scrollTo({ top: 0 }); };
+
+  // the sale price typed on the ROI tab, for this property and scenario
+  const myPsf = savedDeal(dealKey(l, scenId))?.C_RB;
+  const post = cc.post, none = post.length === 0, preN = cc.pre;
+  const own = myPsf !== undefined ? { psf: myPsf, value: myPsf * r.post.size } : undefined;
+  const postPpsf = median(post.map(c => c.ppsf));
+  const empty = <EmptyComps all={!preN} own={own} onPrice={onPrice} />;
 
   return (
     <div className="bz-up bz-rc" style={{ position: "relative", flex: 1, minHeight: 0, display: "flex" }}>
@@ -35,49 +84,84 @@ export function RenovationComps({ l, onComps, write }: { l: Listing; onComps: ()
           <div className="rc-page">
             <section className="rc-hero">
               <h1>The comps behind the numbers</h1>
-              <p>What renovated homes nearby sell for, compared with what {street} is worth today. That gap is the upside behind the ROI.</p>
+              <p>{!failed && none
+                ? <>Comps are renovated homes that sold nearby. They set what {street} could be worth after the build.</>
+                : <>What renovated homes nearby sell for, compared with what {street} is worth today. That gap is the upside behind the ROI.</>}</p>
             </section>
 
-            <section className="rc-card">
-              <h2>Comparable sales</h2>
-              <div className="rc-bridge">
-                <div>
-                  <p className="k">Today</p>
-                  <p className="big">{pre.value ? fullPrice(pre.value) : "—"}</p>
-                  <p className="sm">{pre.n} pre-renovation comps · ${f(pre.ppsf)}/ft²{pre.lot ? " of lot" : ""} × {f(pre.size)} ft²{pre.lot ? " lot" : ""}</p>
-                  <button type="button" className="lnk" onClick={onComps}>View pre-renovation comps →</button>
+            {failed ? (
+              <section className="rc-card">
+                <h2>Comparable sales</h2>
+                <div className="rc-emptycomps" role="alert">
+                  <img src="/report/no-comps.png" width={120} height={85} alt="" />
+                  <h3>We couldn’t load the comps</h3>
+                  <p>The rest of the report is still here. Try again in a moment.</p>
+                  <button type="button" onClick={() => setRetry("busy")} disabled={retry === "busy"}>{retry === "busy" ? "Loading…" : "Try again"}</button>
                 </div>
-                <div>
-                  <p className="k">After the build</p>
-                  <p className="big up">{post.value ? fullPrice(post.value) : "—"}</p>
-                  <p className="sm">{n} sold post-renovation comps · ${f(post.ppsf)}/ft² × {f(post.size)} ft²</p>
-                  <p className="sm mute">Median $/ft² of included sold comps</p>
-                </div>
-              </div>
-
-              <div className="rc-post">
-                <div className="hd">
-                  <div>
-                    <h3>Post-renovation comps</h3>
-                    <p>Renovated homes close to {f(post.size)} ft² that set the after-build value.</p>
+              </section>
+            ) : (
+              <section className="rc-card">
+                <h2>Comparable sales</h2>
+                {none && !preN ? empty : <>
+                  <div className="rc-bridge">
+                    <div>
+                      <p className="k">Today</p>
+                      <p className="big">{preN && pre.value ? fullPrice(pre.value) : "—"}</p>
+                      {preN
+                        ? <>
+                          <p className="sm">{preN} pre-renovation comps · ${f(pre.ppsf)}/ft²{pre.lot ? " of lot" : ""} × {f(pre.size)} ft²{pre.lot ? " lot" : ""}</p>
+                          <button type="button" className="lnk" onClick={onComps}>View pre-renovation comps →</button>
+                        </>
+                        : <p className="sm">No pre-renovation comps nearby</p>}
+                    </div>
+                    <div>
+                      <p className="k">After the build</p>
+                      {none
+                        ? <>
+                          <p className="big up">{own ? fullPrice(Math.round(own.value / 1000) * 1000) : "—"}</p>
+                          <p className="sm">{own ? `Your sale price: $${f(own.psf)}/ft²` : "No post-renovation comps nearby"}</p>
+                        </>
+                        : <>
+                          <p className="big up">{fullPrice(Math.round(postPpsf * r.post.size))}</p>
+                          <p className="sm">{post.length} sold post-renovation comp{post.length === 1 ? "" : "s"} · ${f(postPpsf)}/ft² × {f(r.post.size)} ft²</p>
+                          <p className="sm mute">Median $/ft² of included sold comps</p>
+                        </>}
+                    </div>
                   </div>
-                  <span>{n} sold</span>
-                </div>
-                {n ? (
-                  <div className="grid">{post.comps.map((c, i) => <RenoCard key={c.i} c={c} n={i + 1} of={n} />)}</div>
-                ) : (
-                  <p className="empty">No renovated homes have sold within 1.5 miles yet. The ROI uses the model’s sale price until one does.</p>
-                )}
-              </div>
 
-              <div className="rc-pre">
-                <div>
-                  <b>Pre-renovation comps</b>
-                  <p>{pre.n} comps used to estimate today’s value of {fullPrice(pre.value)}. Review or adjust them with Get comps.</p>
-                </div>
-                <button type="button" onClick={onComps}>Get comps <span aria-hidden="true">→</span></button>
-              </div>
-            </section>
+                  <div className="rc-post">
+                    <div className="hd">
+                      <div>
+                        <h3>Post-renovation comps</h3>
+                        {!none && <p>Renovated homes close to {f(r.post.size)} ft² that set the after-build value.</p>}
+                      </div>
+                      {!none && <span>{post.length} sold</span>}
+                    </div>
+                    {!none && cc.teardown && (
+                      <p className="rc-fewcomps"><b>These comps don’t cover a teardown.</b> No home like a full rebuild has sold nearby, so that option has no after-build value. They back the other build sizes.</p>
+                    )}
+                    {!none && post.length < MIN_SOLD && (
+                      <p className="rc-fewcomps">
+                        <b>Only {post.length === 1 ? "one renovated home has" : `${post.length} renovated homes have`} sold nearby.</b>{" "}
+                        Treat the after-build value as a range, not a price. If you know this market, you can use your own number.{" "}
+                        <button type="button" onClick={onPrice}>{own ? "Edit your sale price →" : "Set your own sale price →"}</button>
+                      </p>
+                    )}
+                    {none ? empty : <div className="grid">{post.map((c, i) => <RenoCard key={c.i} c={c} n={i + 1} of={post.length} />)}</div>}
+                  </div>
+
+                  {preN > 0 && (
+                    <div className="rc-pre">
+                      <div>
+                        <b>Pre-renovation comps</b>
+                        <p>{preN} comps used to estimate today’s value of {fullPrice(pre.value)}. Review or adjust them with Get comps.</p>
+                      </div>
+                      <button type="button" onClick={onComps}>Get comps <span aria-hidden="true">→</span></button>
+                    </div>
+                  )}
+                </>}
+              </section>
+            )}
 
             <section className="rp-card rp-notice rc-notice">
               <h2>Please note</h2>
@@ -90,6 +174,7 @@ export function RenovationComps({ l, onComps, write }: { l: Listing; onComps: ()
             </section>
           </div>
         </div>
+        <ScenarioBar id={scenId} onChange={choose} list={V2_SCENARIOS} title="Comps scenarios (shared with ROI)" matrix="7888-56954" />
       </div>
     </div>
   );

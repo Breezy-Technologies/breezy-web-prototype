@@ -22,6 +22,7 @@ import { BuildGuidelines } from "./build/BuildGuidelines";
 import { RenovationComps } from "./reno/RenovationComps";
 import { compsFor } from "@/lib/comps";
 import { UpsideReportV2 } from "./roi2/UpsideReportV2";
+import { askSalePrice } from "./roi2/compsCase";
 import { upsideOf } from "@/lib/roi";
 import { reportKey, useEntitlements } from "@/lib/billing";
 import { PRICING } from "@/lib/pricing.config";
@@ -210,7 +211,7 @@ export function ReportFlow({ l, kind: kind0, navW, cached, back = "Back to map",
     <div style={{ position: "relative", flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
       {kind === "comps" && <CompsReport l={l} reveal={reveal} />}
       {kind === "ub" && <BuildGuidelines l={l} write={write} onComps={toComps} onToast={onToast} />}
-      {kind === "reno" && <RenovationComps l={l} write={write} onComps={toComps} />}
+      {kind === "reno" && <RenovationComps l={l} write={write} onComps={toComps} onPrice={() => { askSalePrice(); pick("roi"); }} />}
       {kind === "roi" && <UpsideReportV2 l={l} write={write} onComps={() => pick("reno")} onGuidelines={() => pick("ub")}
         over={dock ? { left: navW + 12, top: dock.top, width: dock.left - 24, bottom: 12 } : null} />}
       {locked && <LockVeil key={kind} access={acc} feature={feat ?? "comps"} clear={ent.s.lockStyle === "blur" ? 0 : "42%"} onUnlock={unlock} onToast={onToast} />}

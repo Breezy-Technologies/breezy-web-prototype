@@ -155,6 +155,11 @@ interface Props {
    */
   noSales?: boolean;
   /**
+   * No comps and no past sale on record (Pedro, 7 Dec): the purchase price
+   * starts empty too, and the estimate asks for it once there is a sale price.
+   */
+  noPurchase?: boolean;
+  /**
    * The return the person's numbers give, once there is a sale price. When
    * it loses money (Figma 6617:43064), the sale price per ft² that breaks
    * even, `bePsf`, against the one entered, `psf`.
@@ -163,7 +168,7 @@ interface Props {
 }
 
 /** The report sidebar's other face: every number behind the Upside analysis, editable. */
-export function AssumptionsPanel({ p, rec, a, onChange, focus, onFocused, onClose, noSales = false, estimate }: Props) {
+export function AssumptionsPanel({ p, rec, a, onChange, focus, onFocused, onClose, noSales = false, noPurchase = false, estimate }: Props) {
   /* Read through a ref: the callback is a new function on every render, and
      this should run once per field, not once per keystroke. */
   const done = useRef(onFocused);
@@ -214,6 +219,7 @@ export function AssumptionsPanel({ p, rec, a, onChange, focus, onFocused, onClos
   };
 
   const hintFor = (key: NumberKey): string | undefined => {
+    if (noPurchase && key === 'Aq') return 'No past sale on record';
     if (key === 'Hc') return `${Mk(rec.build + rec.soft)} project at ${N(rec.S)} ft²`;
     if (key === 'C_RB') return noSales ? (a.C_RB === undefined ? 'No nearby sales yet' : 'Your price, no nearby sales') : `${Mk(rec.gross)} after the build`;
     return undefined;
@@ -284,7 +290,7 @@ export function AssumptionsPanel({ p, rec, a, onChange, focus, onFocused, onClos
               </>
               : estimate
               ? <><p className="val">{estimate.pct < 0 ? `−${-estimate.pct}` : estimate.pct}<span>%</span></p><p className="sub">{Mk(estimate.profit)} estimated profit over {estimate.months} months.</p></>
-              : <><p className="val empty">Add a sale price</p><p className="sub">Your return shows here as you type.</p></>}
+              : <><p className="val empty">{noPurchase && a.C_RB !== undefined ? 'Add a purchase price' : 'Add a sale price'}</p><p className="sub">Your return shows here as you type.</p></>}
           </div>
         )}
         {(noSales ? [...GROUPS.filter((g) => g.id === 'sale'), ...GROUPS.filter((g) => g.id !== 'sale')] : GROUPS).map((g) => (
@@ -300,7 +306,7 @@ export function AssumptionsPanel({ p, rec, a, onChange, focus, onFocused, onClos
                 value={a[f.key]}
                 fallback={defaults[f.key]}
                 onChange={(v) => set(f.key, v)}
-                {...(noSales && f.key === 'C_RB' ? { placeholder: 'Enter a price' } : {})}
+                {...((noSales && f.key === 'C_RB') || (noPurchase && f.key === 'Aq') ? { placeholder: 'Enter a price' } : {})}
               />
             ))}
           </div>
