@@ -14,6 +14,8 @@ const illusShadow = "/report/illus-sparkle-shadow.svg";
 const illusSparkle = "/report/illus-sparkle.svg";
 const illusTeardown = "/report/illus-teardown.svg";
 import { projectName } from './copy';
+import { NEED_PURCHASE, NEED_SALE } from './states';
+import type { Need } from './states';
 
 /*
  * v2 "Compare build sizes" (Figma ROI handoff · 03 Scenarios). Built on v1's
@@ -301,6 +303,8 @@ interface Props {
   p: Parcel;
   o: Outcome;
   a: Assumptions;
+  /** No comps: no size has a cost either, until this price is in (Pedro, 4 Dec). */
+  need?: Need;
   /** "Add a sale price →" on a tile with no comps: the assumptions, on the sale price. */
   onAdjust: (field?: NumberKey) => void;
   /**
@@ -334,9 +338,15 @@ const WHY = { remodel: 'Value comes from condition', adu: 'Pays as rent, not res
 const whyOf = (art: keyof typeof WHY, isPick: boolean, noPrice: boolean) =>
   (art === 'major' && noPrice ? 'Closer to nearby homes' : art === 'major' && !isPick ? 'Adds space to what is there' : WHY[art]);
 
+/** The cost note's last sentence with no cost to give: what kind of job the size is. */
+const noCostNote = (r: EvalRow, ex: number) =>
+  (r.job?.kind === 'adu' ? `A ${N(r.added)} ft² ADU is new construction beside the existing structure, which stays as it is.`
+    : r.job?.kind === 'remodel' || r.added <= 0 ? `Keeping the property at ${N(ex)} ft² is a ${projectName(r)}.`
+      : `Adding ${N(r.added)} ft² to the existing ${N(ex)} ft² is a ${r.T.n.toLowerCase()}.`);
+
 const lastOf = (bars: Bar[], ok: (b: Bar) => boolean) => bars.reduce((found, b, i) => (ok(b) ? i : found), -1);
 
-export function BuildSize({ p, o, a, onAdjust, noPrice: unpricedAll = false, capped = false, onGuidelines, noBuild = false }: Props) {
+export function BuildSize({ p, o, a, onAdjust, noPrice: unpricedAll = false, need, capped = false, onGuidelines, noBuild = false }: Props) {
   const noPrice = unpricedAll || noBuild;
   const negative = !noPrice && o.tier === 'negative';
   const built = barsOf(p, o, a);
@@ -385,6 +395,7 @@ export function BuildSize({ p, o, a, onAdjust, noPrice: unpricedAll = false, cap
     row.scrollTo({ left: on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2 });
   }, [sel]);
 
+  const wait = need ?? NEED_SALE;
   const cur = bars[sel];
   const L = ledger(p, cur.r, a);
   const added = cur.r.gross - withOverrides(p, a).Aq;
@@ -471,18 +482,18 @@ export function BuildSize({ p, o, a, onAdjust, noPrice: unpricedAll = false, cap
           <small>{cur.r.months} months</small>
         </div>
         <div>
-          <em>Project cost</em><b>{Mk(cur.r.build + cur.r.soft)}</b>
-          <small>{sel === pickIdx ? (noPrice ? 'your selected size' : negative ? 'at the size closest to break-even' : 'at the best-return size') : sizeNote(cur.r)}</small>
+          <em>Project cost</em><b className={need ? 'none' : undefined}>{need ? '—' : Mk(cur.r.build + cur.r.soft)}</b>
+          <small>{need ? `Fills in with a ${need.word}` : sel === pickIdx ? (noPrice ? 'your selected size' : negative ? 'at the size closest to break-even' : 'at the best-return size') : sizeNote(cur.r)}</small>
         </div>
         {noPrice ? (
           <>
             <div>
               <em>After-build value</em><b className="ink none">—</b>
-              <small><button type="button" className="v2-link" onClick={() => onAdjust('C_RB')}>Add a sale price</button></small>
+              <small><button type="button" className="v2-link" onClick={() => onAdjust(wait.field)}>Add a {wait.word}</button></small>
             </div>
             <div>
               <em>Estimated Profit</em><b className="none">—</b>
-              <small>Fills in with a sale price</small>
+              <small>Fills in with a {wait.word}</small>
             </div>
           </>
         ) : (<>
@@ -517,10 +528,14 @@ export function BuildSize({ p, o, a, onAdjust, noPrice: unpricedAll = false, cap
         /* Figma 6582:38453: the chart waits for a price */
         <div className="v2-addnote">
           <div>
-            <b>Compare sizes with your own sale price</b>
-            <p>Costs for every size are ready. Add the price you expect to sell for and each size shows its return.</p>
+            <b>Compare sizes with your own {wait.word}</b>
+            <p>
+              {need === NEED_PURCHASE ? 'Add what the property would cost to buy and each size shows its cost and its return.'
+                : need ? 'Add the price you expect to sell for and each size shows its cost and its return.'
+                  : 'Costs for every size are ready. Add the price you expect to sell for and each size shows its return.'}
+            </p>
           </div>
-          <button type="button" className="v2-cta" onClick={() => onAdjust('C_RB')}>Add a sale price</button>
+          <button type="button" className="v2-cta" onClick={() => onAdjust(wait.field)}>Add a {wait.word}</button>
         </div>
       ) : (
       <div>
@@ -547,7 +562,7 @@ export function BuildSize({ p, o, a, onAdjust, noPrice: unpricedAll = false, cap
           <p>
             Under 400 ft² of new space stays a light remodel. Past a third of what’s there it becomes a major
             remodel, and past half a teardown, which re-prices the entire job.{' '}
-            {r.job?.kind === 'adu'
+            {need ? noCostNote(r, p.Ex) : r.job?.kind === 'adu'
               ? <>A {N(r.added)} ft² ADU is new construction beside the existing structure, which stays as it is: {M(cost)}, or about ${N(cost / r.added)} per ft².</>
               : r.job?.kind === 'remodel'
                 ? negative

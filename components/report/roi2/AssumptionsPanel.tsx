@@ -219,6 +219,8 @@ export function AssumptionsPanel({ p, rec, a, onChange, focus, onFocused, onClos
   };
 
   const hintFor = (key: NumberKey): string | undefined => {
+    /* no comps and no price yet: there is no project cost to quote */
+    if (noSales && !estimate && key === 'Hc') return 'Per ft² of new space';
     if (noPurchase && key === 'Aq') return 'No past sale on record';
     if (key === 'Hc') return `${Mk(rec.build + rec.soft)} project at ${N(rec.S)} ft²`;
     if (key === 'C_RB') return noSales ? (a.C_RB === undefined ? 'No nearby sales yet' : 'Your price, no nearby sales') : `${Mk(rec.gross)} after the build`;

@@ -84,6 +84,8 @@ export interface LedgerLine {
   value: number;
   /** The assumption this line follows, where one does. The report links to it. */
   field?: NumberKey;
+  /** Part of the build or its loan: v2 has no figure for it without comps or a sale price. */
+  project?: true;
 }
 
 export interface Ledger {
@@ -160,10 +162,11 @@ export function ledger(p: Params, r: EvalRow, a: Assumptions = {}): Ledger {
     ]),
     {
       label: buildLoan ? 'Construction, cash share' : 'Construction, all cash',
+      project: true as const,
       value: x.build - (projectLoan - softLoan),
       ...(buildLoan ? { field: 'ltvProject' as const } : {}),
     },
-    { label: softLoan ? 'Soft costs, cash share' : 'Soft costs', value: x.soft - softLoan, field: 'D_SOFT' as const },
+    { label: softLoan ? 'Soft costs, cash share' : 'Soft costs', value: x.soft - softLoan, field: 'D_SOFT' as const, project: true as const },
     ...(ownerHolds ? [
       { label: 'Property tax during hold', value: holding('tax'), field: 'tax' as const },
       { label: 'Insurance during hold', value: holding('insurance'), field: 'insurance' as const },
@@ -177,8 +180,8 @@ export function ledger(p: Params, r: EvalRow, a: Assumptions = {}): Ledger {
       { label: 'Purchase principal paid during hold', value: repaid },
     ] : []),
     ...(buildLoan ? [
-      { label: 'Project loan fees', value: projectFees },
-      { label: 'Project loan interest', value: projectInterest, field: 'rateProject' as const },
+      { label: 'Project loan fees', value: projectFees, project: true as const },
+      { label: 'Project loan interest', value: projectInterest, field: 'rateProject' as const, project: true as const },
     ] : []),
   ];
   const cash = invest.reduce((sum, l) => sum + l.value, 0);

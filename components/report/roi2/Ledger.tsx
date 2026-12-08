@@ -2,6 +2,7 @@
 import { PencilSimple, SlidersHorizontal } from '@phosphor-icons/react';
 
 import { M, Mk, breakEven, ledger, sensitivity, termsOf, withOverrides } from '@/lib/roi';
+import type { Need } from './states';
 import type { Assumptions, EvalRow, NumberKey, Params } from '@/lib/roi';
 import { ADJUST_COPY } from './assumptions';
 const trendDownUrl = "/report/sens/trend-down.svg";
@@ -50,8 +51,8 @@ interface Props {
   onAdjust: (field?: NumberKey) => void;
   /** No sale price yet (Figma "No comparable sales", step 1): the investment only, no return or risks. */
   noPrice?: boolean;
-  /** With no price yet, what the rest waits for ("sale price" / "purchase price"). */
-  need?: string;
+  /** No comps: the build has no cost until this price is in. Its rows and the total read "—". */
+  need?: Need;
   /** No past sale on record and no purchase price yet. */
   noPurchase?: boolean;
   /** The purchase is the last sale (no comps behind an estimate). */
@@ -90,7 +91,7 @@ export function Ledger({ p, rec, a, onAdjust, noPrice = false, need, noPurchase 
               {L.owner
                 ? <>You already own the property, so only the project’s cash counts.</>
                 : <>These are the costs of buying at {atLastSale ? 'the last sale price' : 'your purchase price'} and holding the property for {L.months} months.</>}{' '}
-              {L.projectLoan > 0 ? 'Construction, its loan and your total' : 'Construction and your total'} fill in once there’s a {need}.
+              {L.projectLoan > 0 ? 'Construction, its loan and your total' : 'Construction and your total'} fill in once there’s a {need.word}.
             </>}
         </p>
       ) : <p className="intro">
@@ -111,9 +112,9 @@ export function Ledger({ p, rec, a, onAdjust, noPrice = false, need, noPurchase 
         <div>
           <h3>Investment</h3>
           {L.invest.map((l) => (
-            <Row key={l.label} label={l.label} value={M(l.value)} {...(l.field ? field(l.field) : {})} />
+            <Row key={l.label} label={l.label} value={need && (l.project || noPurchase) ? '—' : M(l.value)} {...(l.field ? field(l.field) : {})} />
           ))}
-          <Row label="Total investment" value={M(L.cash)} total />
+          <Row label="Total investment" value={need ? '—' : M(L.cash)} total />
         </div>
         {!noPrice && <div>
           <h3>Return</h3>

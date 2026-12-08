@@ -12,6 +12,7 @@ import { Gauge17 } from './Gauge';
 import { Ledger } from './Ledger';
 import { SizeLadder } from './SizeLadder';
 import { monthYear, type LastSale } from './compsCase';
+import { NEED_PURCHASE, NEED_SALE } from './states';
 import { NO_PRICE_COPY, heroCopy, noBuildCopy, noCapacityCopy, pathToWork } from './copy';
 import { OPT_IN, VALUATION, isBlocked } from './states';
 import type { RoiCase } from './states';
@@ -139,9 +140,11 @@ export function UpsideTab({ parcel: p, o, reading, level, a, onDeal, onAdjust, a
       : noPrice ? NO_PRICE_COPY
         : heroCopy({ o, own: L.owner, conf: level, sales: reading.count, noComps, salePsf: q.C_RB });
   const chip = <ConfidenceChip level={level} onOpen={() => setDetails(true)} />;
-  /* what the hero asks for: the sale price, then (no past sale on record) the purchase price */
-  const need = noPrice0 && a.C_RB !== undefined && noPurchase ? { field: 'Aq' as const, word: 'purchase price' } : { field: 'C_RB' as const, word: 'sale price' };
-  const addPrice = () => onAdjust(need.field);
+  /* no comps (Pedro, 4 Dec): no construction cost either, until the price it waits for is in */
+  const need = !noPrice0 ? undefined : a.C_RB === undefined ? NEED_SALE : NEED_PURCHASE;
+  const wait = need ?? NEED_SALE;
+  const addPrice = () => onAdjust('C_RB');
+  const addNeeded = () => onAdjust(wait.field);
   /* The steps' bold figure is the one the hero does not already say: when
      the hero leads with the profit, the sale value; otherwise the profit. */
   const heroSaysProfit = !noPrice && o.tier === 'positive' && !(yours && noComps);
@@ -181,7 +184,7 @@ export function UpsideTab({ parcel: p, o, reading, level, a, onDeal, onAdjust, a
           ) : noPrice ? (
             <div className="v2-score">
               <Gauge17 pct={null} months={r.months} />
-              <button type="button" className="v2-cta" onClick={addPrice}>Add a {need.word}</button>
+              <button type="button" className="v2-cta" onClick={addNeeded}>Add a {wait.word}</button>
             </div>
           ) : negative
             ? (() => {
@@ -245,13 +248,13 @@ export function UpsideTab({ parcel: p, o, reading, level, a, onDeal, onAdjust, a
           <div className="step">
             <Hammer size={24} color="#625A59" />
             <i className="arrow" aria-hidden="true" />
-            <p className="k">{hideCosts ? <Bone w="126px" /> : Mk(cost)}</p>
+            <p className={`k${need && !hideCosts ? ' none' : ''}`}>{hideCosts ? <Bone w="126px" /> : need ? '—' : Mk(cost)}</p>
             <p className="l">Improve</p>
             <p className="d">{hideCosts ? <Bone w="152px" /> : r.T.n}</p>
             <p className="x">
               {hideCosts ? <Bone w="116px" /> : <>{r.job?.kind === 'remodel' ? 'Same size' : `${N(r.added)} ft²`} • {r.months} months</>}
-              {!hideCosts && <span>{buildCash ? 'Paid in cash' : <>Construction loan · {PC0(terms.ltvProject)} LTV</>}</span>}
-              <button type="button" onClick={toMoney}>View breakdown →</button>
+              {!hideCosts && <span>{need ? `Needs a ${need.word}` : buildCash ? 'Paid in cash' : <>Construction loan · {PC0(terms.ltvProject)} LTV</>}</span>}
+              {!need && <button type="button" onClick={toMoney}>View breakdown →</button>}
             </p>
             <Chip
               on={buildCash} label="Pay in cash"
@@ -266,7 +269,7 @@ export function UpsideTab({ parcel: p, o, reading, level, a, onDeal, onAdjust, a
               <p className="d">Estimated after-build value</p>
               {blocked
                 ? <p className="x">Based on {comps}<button type="button" onClick={onComps}>See comps →</button></p>
-                : noPrice
+                : noPrice && need !== NEED_PURCHASE
                 ? <p className="x"><button type="button" onClick={addPrice}>Add your expected sale price →</button></p>
                 : yours
                   ? <p className="x">Your sale price: {M(q.C_RB)}/ft²<button type="button" onClick={addPrice}>Edit sale price →</button></p>
@@ -286,7 +289,7 @@ export function UpsideTab({ parcel: p, o, reading, level, a, onDeal, onAdjust, a
                 <p className="k strong none">—</p>
                 <p className="l">Profit</p>
                 <p className="d">Estimated profit</p>
-                <p className="x note">Fills in once there’s a sale price.</p>
+                <p className="x note">Fills in once there’s a {wait.word}.</p>
               </div>
             ) : negative ? (
               /* Figma 6633:46561: when every option loses, the card's
@@ -325,10 +328,10 @@ export function UpsideTab({ parcel: p, o, reading, level, a, onDeal, onAdjust, a
           {/* unsupported and zoning have no build sizes and no money yet;
               no build has sizes to price, and no money until it does */}
           {blocked !== 'unsupported' && blocked !== 'zoning' && (
-            <BuildSize p={p} o={o} a={a} onAdjust={onAdjust} noPrice={noPrice} capped={capped} onGuidelines={onGuidelines} noBuild={noBuild} />
+             <BuildSize p={p} o={o} a={a} onAdjust={onAdjust} noPrice={noPrice} need={need} capped={capped} onGuidelines={onGuidelines} noBuild={noBuild} />
           )}
           {!noBuild && blocked !== 'unsupported' && blocked !== 'zoning' && (
-            <Ledger p={p} rec={r} a={a} onAdjust={onAdjust} noPrice={noPrice} need={noPrice ? need.word : undefined}
+            <Ledger p={p} rec={r} a={a} onAdjust={onAdjust} noPrice={noPrice} need={need}
               noPurchase={noPurchase} atLastSale={!!lastSale && a.Aq === undefined} />
           )}
           {/* no comps behind it (Pedro, 7 Dec): hidden, even once a sale price is set */}

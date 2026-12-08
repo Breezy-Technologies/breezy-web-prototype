@@ -46,3 +46,12 @@ export const VALUATION = {
   late: 'The latest valuation is on its way.',
   afterMs: 10_000,
 };
+
+/**
+ * No comparable sales: what the return waits for (Pedro's v2, 4 Dec). The sale
+ * price first; then, where no past sale is on record either, the purchase price.
+ * Until it is in, the build has no cost either.
+ */
+export interface Need { field: 'C_RB' | 'Aq'; word: 'sale price' | 'purchase price' }
+export const NEED_SALE: Need = { field: 'C_RB', word: 'sale price' };
+export const NEED_PURCHASE: Need = { field: 'Aq', word: 'purchase price' };
