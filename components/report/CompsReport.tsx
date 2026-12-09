@@ -68,16 +68,22 @@ function Cell({ k: label, v, strong, tone, sm }: { k: string; v: React.ReactNode
   );
 }
 
-export function CompCard({ c, n, of, on, vacant, onToggle, compact }: { c: Comp; n: number; of: number; on: boolean; vacant: boolean; onToggle: () => void; compact?: boolean }) {
+/** `pending`: the AI comps job is still running (BREEZY-7769): the card has the partial
+ *  row (status, prices, $/ft², ft², lot, distance); match %, DOM and the Included switch
+ *  only come with the finished job, so they shimmer in place (no layout jump). */
+export function CompCard({ c, n, of, on, vacant, onToggle, compact, pending }: { c: Comp; n: number; of: number; on: boolean; vacant: boolean; onToggle: () => void; compact?: boolean; pending?: boolean }) {
   const d = compDetail(c);
   const [hist, setHist] = useState(false);
   const sold = c.st === "S";
+  // Only a card that was waiting on the job counts its match % up; a report reopened whole doesn't.
+  const waited = useRef(!!pending);
+  if (pending) waited.current = true;
   const row: React.CSSProperties = { display: "grid", gridTemplateColumns: "1fr 1fr 64px", gap: 12, padding: "10px 0", boxShadow: "inset 0 -.5px 0 rgba(13,12,12,.12)" };
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12, padding: "6px 6px 14px", borderRadius: 24, background: "rgb(253,252,252)", boxShadow: "inset 0 0 0 1px rgb(236,231,228),0 8px 24px rgba(30,18,12,.05)", transition: "opacity .3s", opacity: on ? 1 : 0.72 }}>
       <div style={{ filter: on ? "none" : "grayscale(1)", transition: "filter .3s" }}>
         <Carousel photos={d.photos} h={compact ? 150 : 210} radius={18}>
-          <span style={{ position: "absolute", left: 10, top: 10, display: "flex", alignItems: "center", gap: 5, height: 28, padding: "0 10px", borderRadius: 9999, background: "rgba(253,252,252,.92)", font: "400 13px/16px var(--font-sans)", color: PURPLE }}>{SPARK("currentColor")}{c.score}% Match</span>
+          <span style={{ position: "absolute", left: 10, top: 10, display: "flex", alignItems: "center", gap: 5, height: 28, padding: "0 10px", borderRadius: 9999, background: "rgba(253,252,252,.92)", font: "400 13px/16px var(--font-sans)", color: PURPLE }}>{pending ? <span className="cc-skel" style={{ width: 70, height: 12, borderRadius: 6 }} /> : <span key="m" style={{ display: "flex", alignItems: "center", gap: 5, animation: "fadeIn .4s ease both" }}>{SPARK("currentColor")}{waited.current ? <CountUp to={c.score} /> : c.score}% Match</span>}</span>
         </Carousel>
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 10, padding: "0 10px" }}>
@@ -101,7 +107,7 @@ export function CompCard({ c, n, of, on, vacant, onToggle, compact }: { c: Comp;
                 <i className={`ph ph-trend-${d.diff < 0 ? "down" : "up"}`} style={{ fontSize: 14, color: MUTED }} />
                 <span style={{ font: `400 ${compact ? 14 : 15}px/20px var(--font-sans)`, color: d.diff > 0 ? ACTIVE : d.diff < 0 ? SOLD : MUTED }}>{d.diff > 0 ? "+" : ""}{d.diff}%</span>
               </span>
-              <button onClick={() => setHist(h => !h)} title="Listing history" style={{ flex: "none", width: 32, height: 32, border: "none", borderRadius: 9999, background: hist ? PURPLE : INK, color: "rgb(253,252,252)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}><i className="ph-bold ph-clock-counter-clockwise" style={{ fontSize: 15 }} /></button>
+              <button onClick={() => setHist(h => !h)} disabled={pending} title="Listing history" style={{ flex: "none", width: 32, height: 32, border: "none", borderRadius: 9999, background: hist ? PURPLE : INK, color: "rgb(253,252,252)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}><i className="ph-bold ph-clock-counter-clockwise" style={{ fontSize: 15 }} /></button>
             </span>
           </div>
           {hist && (
@@ -114,7 +120,7 @@ export function CompCard({ c, n, of, on, vacant, onToggle, compact }: { c: Comp;
           <div style={row}>
             <Cell sm={compact} k="price per ft²" v={c.sqft ? `$${k(c.ppsf)}` : "—"} />
             <Cell sm={compact} k="per ft² lot" v={d.perLot ? `$${k(d.perLot)}` : "—"} />
-            <Cell sm={compact} k="DOM" v={d.dom} />
+            <Cell sm={compact} k="DOM" v={pending ? <span className="cc-skel" style={{ display: "inline-block", width: 28, height: 14, borderRadius: 7, verticalAlign: "-2px" }} /> : d.dom} />
           </div>
           <div style={{ ...row, boxShadow: "none" }}>
             <Cell sm={compact} k="listed on" v={numDate(d.listedOn)} />
@@ -124,13 +130,28 @@ export function CompCard({ c, n, of, on, vacant, onToggle, compact }: { c: Comp;
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 8, paddingTop: 2 }}>
           <StatusBadge status={sold ? "Sold" : "Active"} size={18} />
-          <span style={{ flex: 1, minWidth: 0, font: "700 14px/18px var(--font-sans)", color: INK, whiteSpace: "nowrap" }}>{sold ? "Sold" : "Active"} {n} of {of}</span>
-          <span style={{ font: "700 13px/16px var(--font-sans)", color: INK }}>{on ? "Included" : "Excluded"}</span>
-          <Switch on={on} onClick={onToggle} label={on ? "Exclude this comp" : "Include this comp"} />
+          <span style={{ flex: 1, minWidth: 0, font: "700 14px/18px var(--font-sans)", color: INK, whiteSpace: "nowrap" }}>{sold ? "Sold" : "Active"}{pending ? "" : ` ${n} of ${of}`}</span>
+          {pending ? <span style={{ font: "400 13px/16px var(--font-sans)", color: MUTED }}>Matching…</span> : <>
+            <span style={{ font: "700 13px/16px var(--font-sans)", color: INK, animation: "fadeIn .4s ease both" }}>{on ? "Included" : "Excluded"}</span>
+            <Switch on={on} onClick={onToggle} label={on ? "Exclude this comp" : "Include this comp"} />
+          </>}
         </div>
       </div>
     </div>
   );
+}
+/** Counts a figure up from 0 (match % filling in when the comps job ends). */
+function CountUp({ to, ms = 600 }: { to: number; ms?: number }) {
+  const [v, setV] = useState(to);
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) { first.current = false; setV(0); }
+    let raf = 0; const t0 = performance.now();
+    const tick = (t: number) => { const p = Math.min(1, (t - t0) / ms); setV(Math.round(to * (1 - Math.pow(1 - p, 3)))); if (p < 1) raf = requestAnimationFrame(tick); };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [to, ms]);
+  return <>{v}</>;
 }
 export const chip: React.CSSProperties = { flex: "none", display: "flex", alignItems: "center", gap: 4, height: 28, padding: "0 10px", borderRadius: 9999, boxShadow: "inset 0 0 0 1px rgba(18,18,18,.18)", font: "400 13px/16px var(--font-sans)", color: INK, whiteSpace: "nowrap" };
 

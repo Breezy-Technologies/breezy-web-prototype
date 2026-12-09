@@ -135,6 +135,8 @@ input { font-family: inherit; }
 @keyframes flowRise { from { opacity: 0; transform: translateY(18px) } to { opacity: 1; transform: none } }
 @keyframes stepIn { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
 @keyframes lineShimmer { from { background-position: 120% 0 } to { background-position: -20% 0 } }
+/* A figure the comps job hasn't sent yet (match %, DOM): shimmers in its own place. */
+.cc-skel { display: inline-block; background: linear-gradient(100deg,rgb(236,231,228) 30%,rgb(248,245,243) 50%,rgb(236,231,228) 70%) 0 0/250% 100%; animation: lineShimmer 1.4s linear infinite; }
 @keyframes ub-pulse { 0%, 100% { transform: scale(.72); opacity: .45 } 50% { transform: scale(1.18); opacity: 1 } }
 @keyframes gcFill { from { transform: scaleX(0) } to { transform: scaleX(1) } }
 /* While a report flow is open the workspace (map + map-area panels + its shade)

@@ -44,6 +44,8 @@ export const REVEAL_FIRST = 900, REVEAL_STEP = 380;
  *  expectations: the AI's steps roll in shimmering text alone (THINK), then skeleton
  *  cards join (until LONG_FIRST), then the comps are revealed one by one as before. */
 export const THINK_MS = 2200, LONG_FIRST = 5600;
+/** All candidates checked → the job ends: match % fills in, the dropped ones fold away. */
+export const SETTLE_MS = 1500;
 
 export const compLngLat = (c: Comp): [number, number] => LOTS[c.i].c as [number, number];
 export const compPrice = (c: Comp) => { const d = compDetail(c); return d.sold ?? d.listed; };
@@ -71,35 +73,59 @@ export function useComps(l0: Listing | null, reveal: boolean, F?: Filters) {
   const all = [...sold, ...active];
   const total = all.length;
 
-  // Progressive arrival (no loading screen): `ready` comps are in.
-  const [rv, setRv] = useState({ key, n: reveal ? 0 : Infinity, long: reveal });
+  // The AI comps job (BREEZY-7769, Tao / JD 9 Dec): while it runs, the service only says
+  // which nearby sales it has checked ("8 of 40 nearby sales checked"), each as a partial
+  // row (status, price, $/ft², ft², lot, distance). Match %, DOM, the Included switch, the
+  // final set and the estimate exist only when the job ends. So a run streams every
+  // candidate checked (the final comps and the ones it will drop, in a fixed hashed
+  // order), then settles (match % fills in, the dropped ones fold away), then is done.
+  const dropped = useMemo(() => (manual ? [] : [...pool.sold, ...pool.active].filter(c => !base.sold.some(x => x.i === c.i) && !base.active.some(x => x.i === c.i))), [pool, base, manual]);
+  const stream = useMemo(() => [...base.sold, ...base.active, ...dropped].map(c => ({ c, h: (Math.imul(c.i + 7, 2654435761) >>> 0) % 1000 })).sort((a, b) => a.h - b.h).map(x => x.c), [base, dropped]);
+  const N = stream.length;
+  const step = Math.max(110, Math.min(REVEAL_STEP, 6200 / Math.max(1, N)));
+
+  const [rv, setRv] = useState({ key, n: reveal ? 0 : Infinity, long: reveal, done: !reveal });
   const ready = rv.key === key ? rv.n : reveal ? 0 : Infinity;
   const long = rv.key === key ? rv.long : reveal;
-  useEffect(() => { setRv({ key, n: reveal ? 0 : Infinity, long: reveal }); }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const done = rv.key === key ? rv.done : !reveal;
+  useEffect(() => { setRv({ key, n: reveal ? 0 : Infinity, long: reveal, done: !reveal }); }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   const firstPk = useRef(pk);
   // A narrated first run that hasn't shown a comp yet stays narrated (Find n comps applies
   // the filters in the same press).
-  useEffect(() => { if (firstPk.current === pk) return; firstPk.current = pk; setRv(v => ({ key, n: 0, long: v.key === key && v.n === 0 && v.long })); }, [pk]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (firstPk.current === pk) return; firstPk.current = pk; setRv(v => ({ key, n: 0, long: v.key === key && v.n === 0 && v.long, done: false })); }, [pk]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { firstPk.current = pk; }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (!key || ready >= total) return;
-    const t = setTimeout(() => setRv(v => ({ key, n: (v.key === key ? v.n : 0) + 1, long: v.key === key ? v.long : false })), ready === 0 ? (long ? LONG_FIRST : REVEAL_FIRST) : REVEAL_STEP);
+    if (!key || done) return;
+    // Every candidate checked: the job ends after the settle (match %, fold, estimate).
+    if (ready >= N) { const t = setTimeout(() => setRv(v => ({ ...v, done: true })), N ? SETTLE_MS : 0); return () => clearTimeout(t); }
+    const t = setTimeout(() => setRv(v => ({ key, n: (v.key === key ? v.n : 0) + 1, long: v.key === key ? v.long : false, done: false })), ready === 0 ? (long ? LONG_FIRST : REVEAL_FIRST) : step);
     return () => clearTimeout(t);
-  }, [key, ready, total, long]);
-  const order = all.map(c => c.i);
-  const isReady = (c: Comp) => { const i = order.indexOf(c.i); return i >= 0 && i < ready; };
-  const loading = !!key && ready < total;
+  }, [key, ready, N, long, done, step]);
+  const at = new Map(stream.map((c, j) => [c.i, j]));
+  /** Checked so far (shown as a partial card and pin while the job runs). */
+  const isChecked = (c: Comp) => done || (at.get(c.i) ?? Infinity) < ready;
+  /** A final comp the panel shows: the job has checked it (or it was added by hand). */
+  const isReady = (c: Comp) => done || isChecked(c);
+  const loading = !!key && !done;
+  /** All checked, the job is wrapping up: match % fills in, the dropped ones fold away. */
+  const settling = loading && ready >= N;
   /** This run is the first one on the property: the long, narrated loading. */
   const intro = loading && long;
+  const finalIds = new Set(all.map(c => c.i));
+  /** While running: every candidate checked so far, in arrival order. */
+  const checked = loading ? stream.filter(isChecked) : [];
+  /** Done: the sales the job checked and didn't use (folded under the comps). */
+  const notUsed = done ? dropped.filter(c => !finalIds.has(c.i)) : [];
 
   const isOn = (c: Comp) => !s.excl.has(c.i);
   const toggle = (c: Comp) => set(x => { if (x.excl.has(c.i)) x.excl.delete(c.i); else x.excl.add(c.i); });
   const add = (c: Comp) => set(x => { if (!x.added.some(a => a.i === c.i)) x.added = [...x.added, c]; });
   const candidates = [...pool.sold, ...pool.active].filter(c => !all.some(x => x.i === c.i)).slice(0, manual ? 24 : 8);
 
-  // Averages over the comps that are in and included.
-  const incSold = sold.filter(c => isOn(c) && isReady(c));
-  const incActive = active.filter(c => isOn(c) && isReady(c));
+  // Averages over the included comps, once the job is done: no running estimate (JD: a
+  // running sold $/ft² × ft² wouldn't match the real one and would jump at the end).
+  const incSold = done ? sold.filter(isOn) : [];
+  const incActive = done ? active.filter(isOn) : [];
   const homePsf = avg(incSold.filter(c => c.sqft > 0).map(c => c.ppsf));
   const lotPsf = avg(incSold.map(c => compDetail(c).perLot));
   const vacant = !!l && !(l.sqft > 0);
@@ -123,12 +149,13 @@ export function useComps(l0: Listing | null, reveal: boolean, F?: Filters) {
     setup: manual,
     /** Manual setup done ("Find n comps"): the comps matching the filters and area arrive,
      *  narrated like a first run. */
-    find: () => { set(x => { x.manual = false; x.added = []; }); setRv({ key, n: 0, long: true }); },
+    find: () => { set(x => { x.manual = false; x.added = []; }); setRv({ key, n: 0, long: true, done: false }); },
     /** Radius ↔ Custom: Custom starts drawing; Radius drops the drawn area. */
     setCustom: (on: boolean) => set(x => { x.custom = on; x.area = null; x.added = []; }),
     setArea: (a: CompArea) => set(x => { x.area = a; x.added = []; }), sold, active, all, total, ready, loading, intro, isReady, manual,
+    done, settling, checked, checkedOf: N, isFinal: (c: Comp) => finalIds.has(c.i), notUsed,
     /** Hand the picking to the AI after starting by hand: the comps run with the long intro. */
-    letAiPick: () => { set(x => { x.manual = false; }); setRv({ key, n: 0, long: true }); }, isOn, toggle, add, candidates,
+    letAiPick: () => { set(x => { x.manual = false; }); setRv({ key, n: 0, long: true, done: false }); }, isOn, toggle, add, candidates,
     hideExcl: s.hideExcl, setHideExcl: (v: boolean) => set(x => { x.hideExcl = v; }),
     byLot: s.byLot, setByLot: (v: boolean) => set(x => { x.byLot = v; }),
     radius: s.radius, setRadius: (r: number) => set(x => { x.radius = r; x.added = []; }), soldAllowed: filtersAllowSold(F),

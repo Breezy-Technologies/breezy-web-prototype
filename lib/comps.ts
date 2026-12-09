@@ -62,7 +62,8 @@ function lotPasses(lt: Lot, i: number, F: Filters): boolean {
 }
 
 const cache = new Map<string, { sold: Comp[]; active: Comp[] }>();
-/** Up to 12 sold and 6 active comps; `pool` returns the next candidates too (Add comps). */
+/** Up to 12 sold and 6 active comps; `pool` returns the next candidates too (Add comps) and
+ *  is every sale the AI comps job checks (up to 40, BREEZY-7769). */
 /** `area`: a shape drawn on the map (Custom, lng/lat ring) replaces the radius: comps are
  *  the homes inside it. */
 export type CompArea = [number, number][] | null;
@@ -87,7 +88,7 @@ export function compPool(l: Listing, radius = DEFAULT_RADIUS, F?: Filters, area?
   };
   const all = LOTS.map(rank).filter((c): c is Comp => !!c && c.st !== ("O" as string));
   const best = (st: "S" | "L", n: number) => all.filter(c => c.st === st).sort((a, b) => b.score - a.score).slice(0, n);
-  const out = { sold: best("S", 20), active: best("L", 10) };
+  const out = { sold: best("S", 26), active: best("L", 14) };
   cache.set(key, out);
   return out;
 }

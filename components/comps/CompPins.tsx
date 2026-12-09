@@ -28,7 +28,9 @@ export function CompPins({ cs }: { cs: CompsSession }) {
     map.on("moveend", on);
     return () => { map.off("moveend", on); };
   }, [map]);
-  const list = cs.all.filter(c => cs.isReady(c) && (!cs.hideExcl || cs.isOn(c)));
+  // While the comps job runs, every sale it has checked gets a pin; when it ends the ones it
+  // didn't keep fade out with their cards (BREEZY-7769).
+  const list = cs.loading ? cs.checked : cs.all.filter(c => cs.isReady(c) && (!cs.hideExcl || cs.isOn(c)));
   const folded = useMemo(() => {
     const out = new Set<number>();
     if (!map || !l) return out;
@@ -42,7 +44,7 @@ export function CompPins({ cs }: { cs: CompsSession }) {
       else boxes.push(b);
     }
     return out;
-  }, [map, l, rest, list.length, cs.hideExcl, [...cs.all.map(c => cs.isOn(c) ? 1 : 0)].join("")]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [map, l, rest, list.length, cs.loading, cs.hideExcl, [...cs.all.map(c => cs.isOn(c) ? 1 : 0)].join("")]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!l) return null;
   return (
     <MapOverlay>
@@ -56,9 +58,9 @@ export function CompPins({ cs }: { cs: CompsSession }) {
         </span>
       </div>
       {list.map(c => {
-        const on = cs.isOn(c), lit = cs.hoverC === c.i, dotOnly = folded.has(c.i) && !lit;
+        const on = cs.isOn(c), lit = cs.hoverC === c.i, dotOnly = folded.has(c.i) && !lit, gone = cs.settling && !cs.isFinal(c);
         return (
-          <div key={c.i} ref={anchor(c.i, compLngLat(c))} style={{ ...ANCHOR_STYLE, zIndex: lit ? 57 : dotOnly ? 51 : on ? 54 : 52 }}>
+          <div key={c.i} ref={anchor(c.i, compLngLat(c))} style={{ ...ANCHOR_STYLE, zIndex: lit ? 57 : dotOnly ? 51 : on ? 54 : 52, opacity: gone ? 0 : 1, transition: "opacity .7s ease .5s", pointerEvents: gone ? "none" : undefined }}>
             <button
               onClick={e => { e.stopPropagation(); cs.focus(c.i); }}
               onMouseEnter={() => cs.setHoverC(c.i)} onMouseLeave={() => cs.setHoverC(null)}

@@ -37,7 +37,7 @@ export function CompsEstimate({ cs, l, locked }: { cs: CompsSession; l: Listing;
           : <span style={{ display: "block", width: 210, height: 34, margin: "3px 0 2px", borderRadius: 10, background: "linear-gradient(100deg,rgb(244,241,239) 30%,rgb(250,248,247) 50%,rgb(244,241,239) 70%) 0 0/250% 100%", animation: "lineShimmer 1.4s linear infinite" }} />}
         <span style={{ font: "400 13px/18px var(--font-sans)", color: MUTED, textWrap: "pretty" } as React.CSSProperties}>
           {cs.mine ? "Set by you. Comps and averages stay as they are."
-            : n === 0 ? (cs.loading ? "Estimating from the comps as they come in…" : "Include a sold comp to estimate.")
+            : n === 0 ? (cs.loading ? "Your estimate is ready when the comps are. The quick estimate below is a guide until then." : "Include a sold comp to estimate.")
             : <>{cs.lotMode ? "Lot size" : "Home size"} averages from {n} sold comp{n === 1 ? "" : "s"}: <b style={{ fontWeight: 400, color: INK }}>${k(psf)}/ft² × {k(size)} ft²</b></>}
         </span>
       </div>
