@@ -490,6 +490,7 @@ const field: React.CSSProperties = { height: 44, padding: "0 14px", border: "non
 // ---------- the report preview ----------
 const PAGE_W = 816;
 const ZMIN = 0.4, ZMAX = 2, ZSTEPS = [0.4, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
+const ovFloat: React.CSSProperties = { height: 44, padding: "0 18px", boxShadow: "0 1px 2px rgba(30,18,12,.08),0 8px 28px rgba(30,18,12,.14),0 0 0 .5px rgba(13,12,12,.08)" };
 const ovBtn: React.CSSProperties = { display: "flex", alignItems: "center", gap: 8, height: 40, padding: "0 16px", border: "none", borderRadius: 9999, cursor: "pointer", whiteSpace: "nowrap", font: "700 14px/18px var(--font-sans)" };
 const zBtn = (off: boolean): React.CSSProperties => ({ width: 36, height: 36, display: "flex", alignItems: "center", justifyContent: "center", border: "none", borderRadius: 9999, background: "none", color: INK, cursor: off ? "default" : "pointer", opacity: off ? 0.3 : 1 });
 function Preview({ cs, l, st, S, fig, step, pulse, refresh, user, onRefresh, onDownload }: { cs: CompsSession; l: Listing; st: ExportState; S: Specs; fig: Fig; step: number; pulse: { id: string; t: number } | null; refresh: number; user: string; onRefresh: () => void; onDownload: () => void }) {
@@ -655,9 +656,10 @@ function Preview({ cs, l, st, S, fig, step, pulse, refresh, user, onRefresh, onD
       </div>
     </div>
       {/* Over the preview: Refresh + Download centred at the bottom, zoom bottom right */}
-      <div style={{ position: "absolute", left: "50%", bottom: 20, transform: "translateX(-50%)", zIndex: 2, display: "flex", alignItems: "center", gap: 4, padding: 4, borderRadius: 9999, background: "rgba(255,255,255,.92)", backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)", boxShadow: "0 1px 2px rgba(30,18,12,.08),0 8px 28px rgba(30,18,12,.14),0 0 0 .5px rgba(13,12,12,.08)" }}>
-        <button className="cx-ghost" onClick={onRefresh} style={{ ...ovBtn, background: "none", color: INK }}><i className="ph-bold ph-arrow-clockwise" style={{ fontSize: 16 }} />Refresh</button>
-        <button onClick={onDownload} style={{ ...ovBtn, background: INK, color: PAPER }}><i className="ph-bold ph-download-simple" style={{ fontSize: 16 }} />Download report</button>
+      {/* Two separate floating buttons, not one island (14 Dec review) */}
+      <div style={{ position: "absolute", left: "50%", bottom: 24, transform: "translateX(-50%)", zIndex: 2, display: "flex", alignItems: "center", gap: 12 }}>
+        <button onClick={onRefresh} style={{ ...ovBtn, ...ovFloat, background: "rgba(255,255,255,.92)", backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)", color: INK }}><i className="ph-bold ph-arrow-clockwise" style={{ fontSize: 16 }} />Refresh</button>
+        <button onClick={onDownload} style={{ ...ovBtn, ...ovFloat, background: INK, color: PAPER }}><i className="ph-bold ph-download-simple" style={{ fontSize: 16 }} />Download report</button>
       </div>
       <div style={{ position: "absolute", right: 20, bottom: 20, zIndex: 2, display: "flex", alignItems: "center", gap: 2, padding: 4, borderRadius: 9999, background: "rgba(255,255,255,.92)", backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)", boxShadow: "0 1px 2px rgba(30,18,12,.08),0 8px 28px rgba(30,18,12,.14),0 0 0 .5px rgba(13,12,12,.08)" }}>
         <button className="cx-ghost" aria-label="Zoom out" title="Zoom out" disabled={scale <= ZMIN + 0.001} onClick={() => zoomBy(-1)} style={zBtn(scale <= ZMIN + 0.001)}><i className="ph-bold ph-minus" style={{ fontSize: 14 }} /></button>
