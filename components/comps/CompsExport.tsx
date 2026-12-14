@@ -110,8 +110,8 @@ export function CompsExport({ cs, l, navW, user, onClose, onToast, onSaved }: {
           </button>
           <Stepper steps={steps} cur={step} onPick={setStep} />
           <div style={{ justifySelf: "end", display: "flex", gap: 8 }}>
-            <button className="cx-soft" onClick={() => { onSaved(); onToast("Draft saved to Reports", "positive"); }} style={btn("soft")}>Save</button>
-            <button onClick={() => (last ? download() : setStep(step + 1))} style={btn("dark")}>{last ? "Download report" : "Continue"}</button>
+            <button className="cx-soft" onClick={() => { onSaved(); onToast("Draft saved to Reports", "positive"); }} style={{ ...btn("soft"), display: "flex", alignItems: "center", gap: 8 }}><i className="ph-bold ph-floppy-disk" style={{ fontSize: 16 }} />Save</button>
+            {!last && <button onClick={() => setStep(step + 1)} style={{ ...btn("dark"), display: "flex", alignItems: "center", gap: 8 }}>Continue<i className="ph-bold ph-arrow-right" style={{ fontSize: 16 }} /></button>}
           </div>
         </div>
 
@@ -126,14 +126,9 @@ export function CompsExport({ cs, l, navW, user, onClose, onToast, onSaved }: {
             </div>
           </div>
           {/* Right: the report */}
-          <Preview cs={cs} l={l} st={st} S={S} fig={fig} step={step} pulse={pulse} refresh={refresh} user={user} />
+          <Preview cs={cs} l={l} st={st} S={S} fig={fig} step={step} pulse={pulse} refresh={refresh} user={user} onRefresh={() => setRefresh(r => r + 1)} onDownload={download} />
         </div>
 
-        <div style={{ flex: "none", display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 10, height: 76, padding: "0 20px", boxShadow: "inset 0 1px 0 rgba(13,12,12,.08)", background: "rgb(250,249,248)" }}>
-          <span style={{ flex: 1, font: "400 13px/18px var(--font-sans)", color: MUTED }}>Changes are kept for this property. Comps you exclude on the map stay out of the report.</span>
-          <button className="cx-ghost" onClick={() => setRefresh(r => r + 1)} style={{ ...btn("ghost"), display: "flex", alignItems: "center", gap: 8 }}><i className="ph-bold ph-arrow-clockwise" style={{ fontSize: 16 }} />Refresh</button>
-          <button className="cx-soft" onClick={download} style={{ ...btn("soft"), display: "flex", alignItems: "center", gap: 8 }}><i className="ph-bold ph-download-simple" style={{ fontSize: 16 }} />Download report</button>
-        </div>
       </div>
     </>,
     document.body,
@@ -494,14 +489,25 @@ const field: React.CSSProperties = { height: 44, padding: "0 14px", border: "non
 
 // ---------- the report preview ----------
 const PAGE_W = 816;
-function Preview({ cs, l, st, S, fig, step, pulse, refresh, user }: { cs: CompsSession; l: Listing; st: ExportState; S: Specs; fig: Fig; step: number; pulse: { id: string; t: number } | null; refresh: number; user: string }) {
+const ZMIN = 0.4, ZMAX = 2, ZSTEPS = [0.4, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
+const ovBtn: React.CSSProperties = { display: "flex", alignItems: "center", gap: 8, height: 40, padding: "0 16px", border: "none", borderRadius: 9999, cursor: "pointer", whiteSpace: "nowrap", font: "700 14px/18px var(--font-sans)" };
+const zBtn = (off: boolean): React.CSSProperties => ({ width: 36, height: 36, display: "flex", alignItems: "center", justifyContent: "center", border: "none", borderRadius: 9999, background: "none", color: INK, cursor: off ? "default" : "pointer", opacity: off ? 0.3 : 1 });
+function Preview({ cs, l, st, S, fig, step, pulse, refresh, user, onRefresh, onDownload }: { cs: CompsSession; l: Listing; st: ExportState; S: Specs; fig: Fig; step: number; pulse: { id: string; t: number } | null; refresh: number; user: string; onRefresh: () => void; onDownload: () => void }) {
   const wrap = useRef<HTMLDivElement>(null);
   const page = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState(0.8);
+  // Fit to width by default; the zoom controls (bottom right) override it, the % button goes back to fit.
+  const [fit, setFit] = useState(0.8);
+  const [zoom, setZoom] = useState<number | null>(null);
+  const scale = zoom ?? fit;
+  const zoomBy = (dir: 1 | -1) => setZoom(z => {
+    const cur = z ?? fit;
+    const next = dir > 0 ? ZSTEPS.find(s => s > cur + 0.001) : [...ZSTEPS].reverse().find(s => s < cur - 0.001);
+    return next ?? cur;
+  });
   const [h, setH] = useState(1000);
   useLayoutEffect(() => {
     const el = wrap.current, pg = page.current; if (!el || !pg) return;
-    const ro = new ResizeObserver(() => { setScale(Math.min(1, (el.clientWidth - 96) / PAGE_W)); setH(pg.offsetHeight); });
+    const ro = new ResizeObserver(() => { setFit(Math.min(1, (el.clientWidth - 96) / PAGE_W)); setH(pg.offsetHeight); });
     ro.observe(el); ro.observe(pg);
     return () => ro.disconnect();
   }, []);
@@ -532,7 +538,8 @@ function Preview({ cs, l, st, S, fig, step, pulse, refresh, user }: { cs: CompsS
   }, [cs.incSold, cs.homePsf]);
 
   return (
-    <div ref={wrap} style={{ flex: 1, minWidth: 0, overflowY: "auto", overflowX: "hidden", background: "rgb(250,249,248) radial-gradient(rgba(13,12,12,.13) 1px,transparent 1.2px) 0 0/14px 14px", padding: "48px 0", scrollbarWidth: "thin" }}>
+    <div style={{ flex: 1, minWidth: 0, position: "relative", display: "flex" }}>
+    <div ref={wrap} style={{ flex: 1, minWidth: 0, overflow: "auto", background: "rgb(250,249,248) radial-gradient(rgba(13,12,12,.13) 1px,transparent 1.2px) 0 0/14px 14px", padding: "48px 48px 104px", scrollbarWidth: "thin" }}>
       <div style={{ width: PAGE_W * scale, height: h * scale, margin: "0 auto", position: "relative" }}>
         <div id="cx-print" ref={page} style={{ position: "absolute", left: 0, top: 0, width: PAGE_W, transform: `scale(${scale})`, transformOrigin: "0 0", background: "rgb(255,255,255)", boxShadow: "0 1px 2px rgba(30,18,12,.06),0 12px 40px rgba(30,18,12,.10)", color: INK, fontFamily: "var(--font-sans)" }}>
           {shim && <div style={{ position: "absolute", inset: 0, zIndex: 3, background: "linear-gradient(100deg,rgba(255,255,255,0) 30%,rgba(196,170,235,.35) 50%,rgba(255,255,255,0) 70%) 0 0/250% 100%", animation: "cxShim 1.1s linear both", pointerEvents: "none" }} />}
@@ -645,6 +652,17 @@ function Preview({ cs, l, st, S, fig, step, pulse, refresh, user }: { cs: CompsS
             </div>
           ) : <div style={{ height: 48 }} />}
         </div>
+      </div>
+    </div>
+      {/* Over the preview: Refresh + Download centred at the bottom, zoom bottom right */}
+      <div style={{ position: "absolute", left: "50%", bottom: 20, transform: "translateX(-50%)", zIndex: 2, display: "flex", alignItems: "center", gap: 4, padding: 4, borderRadius: 9999, background: "rgba(255,255,255,.92)", backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)", boxShadow: "0 1px 2px rgba(30,18,12,.08),0 8px 28px rgba(30,18,12,.14),0 0 0 .5px rgba(13,12,12,.08)" }}>
+        <button className="cx-ghost" onClick={onRefresh} style={{ ...ovBtn, background: "none", color: INK }}><i className="ph-bold ph-arrow-clockwise" style={{ fontSize: 16 }} />Refresh</button>
+        <button onClick={onDownload} style={{ ...ovBtn, background: INK, color: PAPER }}><i className="ph-bold ph-download-simple" style={{ fontSize: 16 }} />Download report</button>
+      </div>
+      <div style={{ position: "absolute", right: 20, bottom: 20, zIndex: 2, display: "flex", alignItems: "center", gap: 2, padding: 4, borderRadius: 9999, background: "rgba(255,255,255,.92)", backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)", boxShadow: "0 1px 2px rgba(30,18,12,.08),0 8px 28px rgba(30,18,12,.14),0 0 0 .5px rgba(13,12,12,.08)" }}>
+        <button className="cx-ghost" aria-label="Zoom out" title="Zoom out" disabled={scale <= ZMIN + 0.001} onClick={() => zoomBy(-1)} style={zBtn(scale <= ZMIN + 0.001)}><i className="ph-bold ph-minus" style={{ fontSize: 14 }} /></button>
+        <button className="cx-ghost" title={zoom == null ? "Fit to width" : "Fit to width"} onClick={() => setZoom(null)} style={{ ...zBtn(false), width: "auto", minWidth: 52, padding: "0 8px", font: "700 13px/16px var(--font-sans)", fontVariantNumeric: "tabular-nums" }}>{Math.round(scale * 100)}%</button>
+        <button className="cx-ghost" aria-label="Zoom in" title="Zoom in" disabled={scale >= ZMAX - 0.001} onClick={() => zoomBy(1)} style={zBtn(scale >= ZMAX - 0.001)}><i className="ph-bold ph-plus" style={{ fontSize: 14 }} /></button>
       </div>
     </div>
   );
