@@ -13,6 +13,7 @@
 // Comps are real lots (lib/comps.ts); list prices, dates, days on market and
 // garages are seeded (compDetail).
 import { StatusBadge } from "../StatusBadge";
+import { CompIsolate, CompSubject, MatchPill } from "../comps/CompWhy";
 import { STATUS_STYLE } from "@/lib/status";
 import { useWheelSwipe } from "../useWheelSwipe";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -71,8 +72,11 @@ function Cell({ k: label, v, strong, tone, sm }: { k: string; v: React.ReactNode
 /** `pending`: the AI comps job is still running (BREEZY-7769): the card has the partial
  *  row (status, prices, $/ft², ft², lot, distance); match %, DOM and the Included switch
  *  only come with the finished job, so they shimmer in place (no layout jump). */
-export function CompCard({ c, n, of, on, vacant, onToggle, compact, pending }: { c: Comp; n: number; of: number; on: boolean; vacant: boolean; onToggle: () => void; compact?: boolean; pending?: boolean }) {
+export function CompCard({ c, n, of, on, vacant, onToggle, compact, pending, isolated }: { c: Comp; n: number; of: number; on: boolean; vacant: boolean; onToggle: () => void; compact?: boolean; pending?: boolean; isolated?: boolean }) {
   const d = compDetail(c);
+  // AI reasons (16 Dec): the match % only; hover it for why, click it to isolate the card
+  // beside its full Comp analysis (components/comps/CompWhy.tsx).
+  const [iso, setIso] = useState(false);
   const [hist, setHist] = useState(false);
   const sold = c.st === "S";
   // Only a card that was waiting on the job counts its match % up; a report reopened whole doesn't.
@@ -83,7 +87,11 @@ export function CompCard({ c, n, of, on, vacant, onToggle, compact, pending }: {
     <div style={{ display: "flex", flexDirection: "column", gap: 12, padding: "6px 6px 14px", borderRadius: 24, background: "rgb(253,252,252)", boxShadow: "inset 0 0 0 1px rgb(236,231,228),0 8px 24px rgba(30,18,12,.05)", transition: "opacity .3s", opacity: on ? 1 : 0.72 }}>
       <div style={{ filter: on ? "none" : "grayscale(1)", transition: "filter .3s" }}>
         <Carousel photos={d.photos} h={compact ? 150 : 210} radius={18}>
-          <span style={{ position: "absolute", left: 10, top: 10, display: "flex", alignItems: "center", gap: 5, height: 28, padding: "0 10px", borderRadius: 9999, background: "rgba(253,252,252,.92)", font: "400 13px/16px var(--font-sans)", color: PURPLE }}>{pending ? <span className="cc-skel" style={{ width: 70, height: 12, borderRadius: 6 }} /> : <span key="m" style={{ display: "flex", alignItems: "center", gap: 5, animation: "fadeIn .4s ease both" }}>{SPARK("currentColor")}{waited.current ? <CountUp to={c.score} /> : c.score}% Match</span>}</span>
+          {(() => {
+            const pill: React.CSSProperties = { position: "absolute", left: 10, top: 10, zIndex: 2, display: "flex", alignItems: "center", gap: 5, height: 28, padding: "0 10px", borderRadius: 9999, background: "rgba(253,252,252,.92)", font: "400 13px/16px var(--font-sans)", color: PURPLE };
+            if (pending) return <span style={pill}><span className="cc-skel" style={{ width: 70, height: 12, borderRadius: 6 }} /></span>;
+            return <MatchPill c={c} style={pill} still={isolated} onOpen={() => setIso(true)}><span key="m" style={{ display: "flex", alignItems: "center", gap: 5, animation: "fadeIn .4s ease both" }}>{SPARK("currentColor")}{waited.current ? <CountUp to={c.score} /> : c.score}% Match</span></MatchPill>;
+          })()}
         </Carousel>
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 10, padding: "0 10px" }}>
@@ -137,6 +145,7 @@ export function CompCard({ c, n, of, on, vacant, onToggle, compact, pending }: {
           </>}
         </div>
       </div>
+      {iso && <CompIsolate c={c} onClose={() => setIso(false)} card={<CompCard c={c} n={n} of={of} on={on} vacant={vacant} onToggle={onToggle} isolated />} />}
     </div>
   );
 }
@@ -305,7 +314,7 @@ export function CompsReport({ l, reveal = false }: { l: Listing; reveal?: boolea
   };
   const thumb = staticMap(64, 64, false), bigMap = staticMap(640, 400, true);
 
-  return (
+  return (<CompSubject.Provider value={{ sqft: l.sqft, beds: l.beds, baths: l.baths, lotFt: Math.round(l.lotAc * 43560) }}>
     <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", animation: "flowRise .6s cubic-bezier(.2,.8,.2,1) both" }}>
       <style>{`.cr-nav{opacity:0;transition:opacity .15s}.cr-photo:hover .cr-nav{opacity:1}.cr-act:hover{background:rgb(228,225,223)!important}
 @keyframes crIn{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}.cr-in{animation:crIn .55s cubic-bezier(.2,.8,.2,1) both}
@@ -426,7 +435,7 @@ export function CompsReport({ l, reveal = false }: { l: Listing; reveal?: boolea
       )}
       {estOpen && <EstimateModal start={mine ?? Math.round((homePrice || l.qe.value) / 1000) * 1000} lo={Math.round(l.qe.lo * 0.8 / 1000) * 1000} hi={Math.round(l.qe.hi * 1.25 / 1000) * 1000} onClose={() => setEstOpen(false)} onSave={v => { myEstimates.set(key, v); setMine(v); setEstOpen(false); }} />}
     </div>
-  );
+  </CompSubject.Provider>);
 }
 const LOT = (c: Comp) => { const lt = compLatLng(c); return `${lt[0]},${lt[1]}`; };
 const compLatLng = (c: Comp) => LOTS[c.i].c;

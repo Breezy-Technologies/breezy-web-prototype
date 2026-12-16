@@ -14,6 +14,7 @@ import { useEffect, useRef, useState } from "react";
 import { fullPrice, shortPrice } from "@/lib/fake";
 import type { Comp } from "@/lib/comps";
 import { LockVeil } from "../billing/Paywall";
+import { CompSubject } from "./CompWhy";
 import { ACTIVE, Analytics, CompCard, GREEN, INK, MUTED, Modal, SOLD, Table } from "../report/CompsReport";
 import { THINK_MS, type CompsSession } from "./useComps";
 
@@ -61,7 +62,7 @@ export function CompsSide({ cs, width, cols, out, onClose, onEstimate, onAddSold
   const shown = (list: Comp[]) => list.map((c, j) => ({ c, n: j + 1, of: list.length })).filter(x => (!hideExcl || isOn(x.c)) && isReady(x.c));
   const seg: [View, string, string][] = [["cards", "Cards", "squares-four"], ["table", "Table", "table"], ["analytics", "Analytics", "chart-bar"]];
 
-  return (
+  return (<CompSubject.Provider value={cs.l ? { sqft: cs.l.sqft, beds: cs.l.beds, baths: cs.l.baths, lotFt: Math.round(cs.l.lotAc * 43560) } : null}>
     <div style={{ position: "relative", width, height: "100%", display: "flex", flexDirection: "column", overflow: "hidden", borderRadius: 24, background: "var(--paper)", boxShadow: "inset 0 0 0 1px rgb(245,240,238),0 14px 36px rgba(40,26,20,.14)", pointerEvents: "auto",
       animation: out ? "csSideOut .38s cubic-bezier(.4,0,.6,1) both" : "csSideIn .62s cubic-bezier(.2,.8,.2,1) .2s both" }}>
       <style>{`@keyframes csSideIn{from{opacity:.4;transform:translateX(calc(100% + 24px))}to{opacity:1;transform:none}}
@@ -235,7 +236,7 @@ export function CompsSide({ cs, width, cols, out, onClose, onEstimate, onAddSold
         </Modal>
       )}
     </div>
-  );
+  </CompSubject.Provider>);
 }
 
 /** The job's progress while it runs (BREEZY-7769): it only knows how many nearby sales it
