@@ -11,6 +11,7 @@ import type { Listing } from "@/lib/fake";
 import { useWheelSwipe } from "../useWheelSwipe";
 import { GREEN, INK, MUTED } from "../report/CompsReport";
 import type { CompsSession } from "./useComps";
+import { SubjectReason } from "./CompWhy";
 
 export const MINI_W = 360;
 
@@ -61,6 +62,10 @@ export function SubjectMini({ l, cs, onExpand, onClose, setup }: { l: Listing; c
             </span>
             <span style={{ font: "400 22px/28px var(--font-sans)", letterSpacing: "-.4px", color: GREEN }}>{est > 0 ? fullPrice(est) : "…"}</span>
           </span>
+        )}
+        {!setup && cs && !cs.loading && cs.incSold.length > 0 && (
+          <SubjectReason s={{ built: l.built, sqft: s.sqft, beds: s.beds, baths: s.baths, lotFt: Math.round(s.lotAc * 43560), ub: l.ub, addr: l.addr }}
+            n={cs.incSold.length} ppsf={Math.round(cs.lotMode ? cs.lotPsf : cs.homePsf)} lot={cs.lotMode} />
         )}
       </div>
     </div>

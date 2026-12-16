@@ -1,4 +1,5 @@
 "use client";
+import { SubjectReason } from "./CompWhy";
 // Comps interaction 2.0, left side: while comps are open, the detail panel's quick
 // estimate card becomes the comps estimate (the Home price card of the comps review
 // screen): Home price ↔ Lot price, worked out from the included comps as they
@@ -41,6 +42,7 @@ export function CompsEstimate({ cs, l, locked }: { cs: CompsSession; l: Listing;
             : <>{cs.lotMode ? "Lot size" : "Home size"} averages from {n} sold comp{n === 1 ? "" : "s"}: <b style={{ fontWeight: 400, color: INK }}>${k(psf)}/ft² × {k(size)} ft²</b></>}
         </span>
       </div>
+      {!locked && !cs.loading && n > 0 && <SubjectReason s={{ built: l.built, sqft: cs.subject?.sqft ?? l.sqft, beds: cs.subject?.beds ?? l.beds, baths: cs.subject?.baths ?? l.baths, lotFt: cs.lotFt, ub: l.ub, addr: l.addr }} n={n} ppsf={Math.round(psf)} lot={cs.lotMode} />}
       <div style={{ display: "flex", alignItems: "center", gap: 10, paddingTop: 10, boxShadow: "inset 0 1px 0 rgba(13,12,12,.08)" }}>
         <span style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 5, font: "400 13px/18px var(--font-sans)", color: MUTED, whiteSpace: "nowrap" }}>
           <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" style={{ flex: "none" }}><path d="M13.5 2 4 13.5h6.5L9.5 22 20 9.5h-6.5z" /></svg>

@@ -116,7 +116,7 @@ export function CompsSide({ cs, width, cols, out, onClose, onEstimate, onAddSold
       <div style={{ position: "relative", flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
       {/* No plan: the veil waits for the first cards, so the narrated loading still plays. */}
       {locked && !(cs.intro && ready === 0) && <LockVeil access="plan" feature="comps" clear={300} card={Math.min(440, width - 24)} onUnlock={() => {}} onToast={onToast} />}
-      <div ref={scroller} style={{ flex: 1, minHeight: 0, overflowY: "auto", display: "flex", flexDirection: "column", gap: 18, padding: "16px 14px 28px", scrollbarWidth: "thin" }}>
+      <div ref={scroller} data-cards style={{ flex: 1, minHeight: 0, overflowY: "auto", display: "flex", flexDirection: "column", gap: 18, padding: "16px 14px 28px", scrollbarWidth: "thin" }}>
         {(!cs.soldAllowed || filtered > 0) && (
           <div style={{ flex: "none", display: "flex", alignItems: "center", gap: 10, padding: "10px 12px 10px 14px", borderRadius: 14, background: cs.soldAllowed ? "rgb(246,245,244)" : "rgb(252,243,236)", font: "400 13px/18px var(--font-sans)", color: INK }}>
             <i className={`ph ph-${cs.soldAllowed ? "funnel-simple" : "warning-circle"}`} style={{ fontSize: 17, color: cs.soldAllowed ? MUTED : "rgb(176,98,52)" }} />
@@ -187,13 +187,13 @@ export function CompsSide({ cs, width, cols, out, onClose, onEstimate, onAddSold
                 <span style={{ flex: 1, height: 1, background: "rgba(13,12,12,.1)" }} />
               </div>
               <div style={{ display: "grid", gridTemplateColumns: `repeat(${cols},minmax(0,1fr))`, gap: 12 }}>
-                {shown(list).map(({ c, n, of }) => {
+                {shown(list).map(({ c, n, of }, j) => {
                   const lit = cs.hoverC === c.i || flash === c.i;
                   return (
                     <div key={c.i} ref={el => { if (el) cards.current.set(c.i, el); else cards.current.delete(c.i); }} className="cs-in"
                       onMouseEnter={() => cs.setHoverC(c.i)} onMouseLeave={() => cs.setHoverC(null)}
                       style={{ borderRadius: 24, transition: "box-shadow .2s", boxShadow: lit ? `0 0 0 2px ${INK}` : "none" }}>
-                      <CompCard compact c={c} n={n} of={of} on={isOn(c)} vacant={cs.vacant} onToggle={() => cs.toggle(c)} />
+                      <CompCard compact c={c} n={n} of={of} on={isOn(c)} vacant={cs.vacant} onToggle={() => cs.toggle(c)} hint={j === 0 && list === sold} />
                     </div>
                   );
                 })}

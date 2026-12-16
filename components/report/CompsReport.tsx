@@ -72,7 +72,7 @@ function Cell({ k: label, v, strong, tone, sm }: { k: string; v: React.ReactNode
 /** `pending`: the AI comps job is still running (BREEZY-7769): the card has the partial
  *  row (status, prices, $/ft², ft², lot, distance); match %, DOM and the Included switch
  *  only come with the finished job, so they shimmer in place (no layout jump). */
-export function CompCard({ c, n, of, on, vacant, onToggle, compact, pending, isolated }: { c: Comp; n: number; of: number; on: boolean; vacant: boolean; onToggle: () => void; compact?: boolean; pending?: boolean; isolated?: boolean }) {
+export function CompCard({ c, n, of, on, vacant, onToggle, compact, pending, isolated, hint }: { c: Comp; n: number; of: number; on: boolean; vacant: boolean; onToggle: () => void; compact?: boolean; pending?: boolean; isolated?: boolean; hint?: boolean }) {
   const d = compDetail(c);
   // AI reasons (16 Dec): the match % only; hover it for why, click it to isolate the card
   // beside its full Comp analysis (components/comps/CompWhy.tsx).
@@ -90,7 +90,7 @@ export function CompCard({ c, n, of, on, vacant, onToggle, compact, pending, iso
           {(() => {
             const pill: React.CSSProperties = { position: "absolute", left: 10, top: 10, zIndex: 2, display: "flex", alignItems: "center", gap: 5, height: 28, padding: "0 10px", borderRadius: 9999, background: "rgba(253,252,252,.92)", font: "400 13px/16px var(--font-sans)", color: PURPLE };
             if (pending) return <span style={pill}><span className="cc-skel" style={{ width: 70, height: 12, borderRadius: 6 }} /></span>;
-            return <MatchPill c={c} style={pill} still={isolated} onOpen={() => setIso(true)}><span key="m" style={{ display: "flex", alignItems: "center", gap: 5, animation: "fadeIn .4s ease both" }}>{SPARK("currentColor")}{waited.current ? <CountUp to={c.score} /> : c.score}% Match</span></MatchPill>;
+            return <MatchPill c={c} style={pill} still={isolated} hint={hint} onOpen={() => setIso(true)}><span key="m" style={{ display: "flex", alignItems: "center", gap: 5, animation: "fadeIn .4s ease both" }}>{SPARK("currentColor")}{waited.current ? <CountUp to={c.score} /> : c.score}% Match</span></MatchPill>;
           })()}
         </Carousel>
       </div>

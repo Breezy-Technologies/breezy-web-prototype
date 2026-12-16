@@ -78,3 +78,25 @@ export function compWhy(c: Comp, s: Subject): CompWhy {
   cache.set(key, out);
   return out;
 }
+
+// The subject's own AI read (16 Dec toolbar comment, William: "in the case of the subject
+// property, we can simply have the reason being exposed", up to 3 lines with an ellipsis and
+// See more). What the comps job would say about the home it prices: condition, size, lot and
+// how the estimate was formed. Seeded per property. TODO(backend): the comps job's summary.
+export type SubjectRead = { built: number; sqft: number; beds: number; baths: number; lotFt: number; ub: number; addr: string };
+export function subjectWhy(s: SubjectRead, comps: { n: number; ppsf: number; lot?: boolean }): string {
+  const R = rng(hashStr("subj:" + s.addr));
+  const vacant = !(s.sqft > 0);
+  const era = s.built ? (s.built < 1940 ? "pre-war" : s.built < 1970 ? "mid-century" : s.built < 2000 ? "late-century" : "newer") : "";
+  const reno = s.built >= 2000 || R() < 0.35;
+  const lotLine = s.lotFt > 7500 ? "a generous lot for the area" : s.lotFt > 5000 ? "a typical lot for the area" : "a compact lot";
+  const how = comps.n > 0 ? `Breezy priced it from ${comps.n} sold comp${comps.n === 1 ? "" : "s"} averaging $${k(comps.ppsf)}/ft²${comps.lot ? " of lot" : ""}, weighting the closest, most similar and most recent sales.` : "";
+  if (vacant) return [`A vacant ${k(s.lotFt)} ft² lot, so it's priced on land value rather than a home.`, how].filter(Boolean).join(" ");
+  return [
+    `This ${era ? era + " " : ""}${s.beds}-bed, ${s.baths}-bath home${s.built ? ` (built ${s.built})` : ""} has ${k(s.sqft)} ft² on ${lotLine} (${k(s.lotFt)} ft²).`,
+    reno ? pick(R, ["The listing photos show an updated kitchen and baths, so it's priced against renovated sales rather than fixers.", "It reads as move-in ready from the photos: modern finishes, though not premium."])
+      : pick(R, ["The listing photos show original finishes in places, so it's priced between fixers and renovated sales.", "From the photos it's livable but dated, which keeps it below the renovated sales nearby."]),
+    how,
+    s.ub >= 35 ? `There's room to build: about ${s.ub}% of what zoning allows is unused, which buyers may pay for.` : "",
+  ].filter(Boolean).join(" ");
+}

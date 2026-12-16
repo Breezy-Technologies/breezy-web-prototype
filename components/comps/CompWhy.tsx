@@ -9,7 +9,7 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { type Comp } from "@/lib/comps";
-import { type CompWhy as Why, type Subject, compWhy } from "@/lib/compReasons";
+import { type CompWhy as Why, type Subject, type SubjectRead, compWhy, subjectWhy } from "@/lib/compReasons";
 
 const INK = "rgb(18,18,18)", MUTED = "rgb(98,90,89)", PURPLE = "rgb(108,72,180)", PAPER = "rgb(253,252,252)";
 const PLUS = "rgb(13,110,72)", MINUS = "rgb(166,74,52)";
@@ -41,7 +41,14 @@ export function FactorChip({ f, sm }: { f: Why["factors"][number]; sm?: boolean 
 }
 
 /** The match % pill on the comp card's photo. `children` is its label ("✦ 66% Match"). */
-export function MatchPill({ c, style, children, onOpen, still }: { c: Comp; style: React.CSSProperties; children: React.ReactNode; onOpen: () => void; still?: boolean }) {
+// The first-run hint (16 Dec toolbar comment, William: tell users they can find out more):
+// once per session, the first comp card's match % carries a dark callout, gone on Got it,
+// on hover or on a click of any match.
+const HINT_KEY = "bz-why-hint";
+const hintSeen = () => { try { return sessionStorage.getItem(HINT_KEY) === "1"; } catch { return false; } };
+const hintDone = () => { try { sessionStorage.setItem(HINT_KEY, "1"); } catch {} window.dispatchEvent(new Event(HINT_KEY)); };
+
+export function MatchPill({ c, style, children, onOpen, still, hint }: { c: Comp; style: React.CSSProperties; children: React.ReactNode; onOpen: () => void; still?: boolean; hint?: boolean }) {
   useCss();
   const why = useWhy(c);
   const ref = useRef<HTMLButtonElement>(null);
@@ -50,17 +57,48 @@ export function MatchPill({ c, style, children, onOpen, still }: { c: Comp; styl
   const show = () => { clearTimeout(t.current); t.current = setTimeout(() => setTip(true), 160); };
   const hide = () => { clearTimeout(t.current); t.current = setTimeout(() => setTip(false), 140); };
   useEffect(() => () => clearTimeout(t.current), []);
+  const [coach, setCoach] = useState(false);
+  useEffect(() => {
+    if (!hint || hintSeen()) return;
+    const a = setTimeout(() => setCoach(true), 700);
+    const off = () => setCoach(false);
+    window.addEventListener(HINT_KEY, off);
+    return () => { clearTimeout(a); window.removeEventListener(HINT_KEY, off); };
+  }, [hint]);
   if (still) return <span style={style}>{children}</span>;
   return (
     <>
-      <button ref={ref} className="cw-pill" data-on={tip} aria-label={`${c.score}% match: see why`} aria-haspopup="dialog"
-        onPointerDown={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); clearTimeout(t.current); setTip(false); onOpen(); }}
-        onMouseEnter={show} onMouseLeave={hide} onFocus={() => setTip(true)} onBlur={() => setTip(false)} style={style}>
+      <button ref={ref} className="cw-pill" data-on={tip} aria-label={`${c.score}% match: see why`} title={tip || coach ? undefined : `See why it's ${/^(8|11|18)/.test(String(c.score)) ? "an" : "a"} ${c.score}% match`} aria-haspopup="dialog"
+        onPointerDown={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); clearTimeout(t.current); setTip(false); hintDone(); onOpen(); }}
+        onMouseEnter={() => { if (coach) hintDone(); show(); }} onMouseLeave={hide} onFocus={() => setTip(true)} onBlur={() => setTip(false)} style={style}>
         {children}<i className="ph-bold ph-caret-down" style={{ fontSize: 10, marginLeft: -1, opacity: .7 }} />
       </button>
       {tip && <WhyTip anchor={ref.current} why={why} score={c.score} onEnter={() => clearTimeout(t.current)} onLeave={hide} />}
+      {coach && !tip && <Coach anchor={ref.current} onDone={hintDone} />}
     </>
   );
+}
+
+/** The one-time hint under the first card's match %: dark, with a pointer up to the pill. */
+function Coach({ anchor, onDone }: { anchor: HTMLElement | null; onDone: () => void }) {
+  const [pos, setPos] = useState<{ x: number; y: number; hide: boolean } | null>(null);
+  useEffect(() => {
+    if (!anchor) return;
+    let raf = 0;
+    const place = () => { const a = anchor.getBoundingClientRect(); const box = anchor.closest("[data-cards]")?.getBoundingClientRect();
+      setPos({ x: Math.max(12, Math.min(a.left - 6, window.innerWidth - 292)), y: a.bottom + 10, hide: !!box && (a.top < box.top || a.bottom > box.bottom) }); raf = requestAnimationFrame(place); };
+    place();
+    return () => cancelAnimationFrame(raf);
+  }, [anchor]);
+  if (!pos || pos.hide) return null;
+  return createPortal(
+    <div role="status" className="cw-anim" style={{ position: "fixed", left: pos.x, top: pos.y, zIndex: 440, width: 280, display: "flex", flexDirection: "column", gap: 8, padding: "12px 14px",
+      borderRadius: 14, background: INK, color: PAPER, boxShadow: "0 12px 32px rgba(0,0,0,.28)", animation: "cw-pop .2s ease both" }}>
+      <span aria-hidden style={{ position: "absolute", left: 22, top: -6, width: 12, height: 12, background: INK, transform: "rotate(45deg)", borderRadius: 2 }} />
+      <span style={{ display: "flex", alignItems: "center", gap: 6, font: "700 14px/18px var(--font-sans)" }}><i className="ph-fill ph-sparkle" style={{ fontSize: 13, color: "rgb(196,170,240)" }} />Why is it a match?</span>
+      <span style={{ font: "400 13px/18px var(--font-sans)", color: "rgba(253,252,252,.82)" }}>Hover the match % for Breezy AI's reasons, or click it for the full analysis.</span>
+      <button onClick={onDone} style={{ alignSelf: "flex-end", height: 30, padding: "0 14px", border: "none", borderRadius: 999, background: PAPER, color: INK, font: "700 13px/16px var(--font-sans)", cursor: "pointer" }}>Got it</button>
+    </div>, document.body);
 }
 
 /** Hover popover: the headline, two lines of the write-up, the top factors. */
@@ -151,4 +189,22 @@ export function CompIsolate({ c, card, onClose }: { c: Comp; card: React.ReactNo
         </div>
       </div>
     </div>, document.body);
+}
+
+/** The subject property's own AI read (16 Dec toolbar comment): up to 3 lines with an
+ *  ellipsis, then See more / See less. Shown with the comps estimate once the comps are in. */
+export function SubjectReason({ s, n, ppsf, lot }: { s: SubjectRead; n: number; ppsf: number; lot?: boolean }) {
+  const text = subjectWhy(s, { n, ppsf, lot });
+  const [open, setOpen] = useState(false);
+  const [clamped, setClamped] = useState(false);
+  const ref = useRef<HTMLParagraphElement>(null);
+  useLayoutEffect(() => { const el = ref.current; if (el && !open) setClamped(el.scrollHeight > el.clientHeight + 1); }, [text, open]);
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 4, animation: "fadeIn .35s ease both" }}>
+      <span style={{ display: "flex", alignItems: "center", gap: 5, font: "700 12px/16px var(--font-sans)", color: PURPLE }}><i className="ph-fill ph-sparkle" style={{ fontSize: 12 }} />Breezy AI on this home</span>
+      <p ref={ref} style={{ margin: 0, font: "400 13px/19px var(--font-sans)", color: INK, ...(open ? {} : { display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" }) } as React.CSSProperties}>{text}</p>
+      {(clamped || open) && <button onClick={() => setOpen(o => !o)} aria-expanded={open}
+        style={{ alignSelf: "flex-start", padding: 0, border: "none", background: "none", cursor: "pointer", font: "700 13px/18px var(--font-sans)", color: INK, textDecoration: "underline", textUnderlineOffset: 3 }}>{open ? "See less" : "See more"}</button>}
+    </div>
+  );
 }
