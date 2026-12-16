@@ -34,6 +34,15 @@ export const PRICING = {
     seats: 1,
     footnote: "2027 offer. Terms may change.",
   },
+  /** The regular paywall (17 Dec, matched to the mobile "Try Agents Pro for free" sheet,
+   *  Figma Project Nimbus (Core) 9750:46452): Monthly or Yearly, the trial first. */
+  paywall: {
+    monthly: usd(39),
+    yearlyPerMonth: usd(32),
+    yearlyTotal: usd(384),
+    trialDays: 14,
+    default: "monthly" as "monthly" | "yearly",
+  },
   /** Monthly allowances; reset on the renewal date. */
   allowance: { maxBuild: 5, roi: 5, contacts: 25 } satisfies Record<Metered, number>,
   /** What the plan includes, in the order the offer card lists it. */

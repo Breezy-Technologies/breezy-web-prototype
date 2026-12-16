@@ -79,25 +79,46 @@ export function MatchPill({ c, style, children, onOpen, still, hint }: { c: Comp
   );
 }
 
-/** The one-time hint under the first card's match %: dark, with a pointer up to the pill. */
+/** The one-time hint (16 Dec toolbar comments): the same spotlight as Make Breezy yours'
+ *  guide (components/home/GetStarted.tsx Coach): the page dims, the first card's match %
+ *  is ringed (white ring + soft halo), a white callout sits under it. The pill still takes
+ *  hover and click through the hole; a click anywhere else, Got it or Escape dismisses. */
 function Coach({ anchor, onDone }: { anchor: HTMLElement | null; onDone: () => void }) {
-  const [pos, setPos] = useState<{ x: number; y: number; hide: boolean } | null>(null);
+  const [b, setB] = useState<{ x: number; y: number; w: number; h: number; hide: boolean } | null>(null);
   useEffect(() => {
     if (!anchor) return;
     let raf = 0;
     const place = () => { const a = anchor.getBoundingClientRect(); const box = anchor.closest("[data-cards]")?.getBoundingClientRect();
-      setPos({ x: Math.max(12, Math.min(a.left - 6, window.innerWidth - 292)), y: a.bottom + 10, hide: !!box && (a.top < box.top || a.bottom > box.bottom) }); raf = requestAnimationFrame(place); };
+      setB({ x: a.left - 4, y: a.top - 4, w: a.width + 8, h: a.height + 8, hide: !!box && (a.top < box.top || a.bottom > box.bottom) }); raf = requestAnimationFrame(place); };
     place();
-    return () => cancelAnimationFrame(raf);
-  }, [anchor]);
-  if (!pos || pos.hide) return null;
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape") onDone(); };
+    window.addEventListener("keydown", k);
+    return () => { cancelAnimationFrame(raf); window.removeEventListener("keydown", k); };
+  }, [anchor, onDone]);
+  if (!b || b.hide) return null;
+  // The four clear panels round the hole catch the clicks that dismiss; the dim is the ring's
+  // giant shadow, so the hole keeps the pill's rounded shape (as the guide's).
+  const shield = (st: React.CSSProperties) => <div className="cw-anim" onClick={onDone} onWheel={onDone} style={{ position: "fixed", pointerEvents: "auto", ...st }} />;
+  const cx = Math.max(12, Math.min(b.x - 8, window.innerWidth - 312));
   return createPortal(
-    <div role="status" className="cw-anim" style={{ position: "fixed", left: pos.x, top: pos.y, zIndex: 440, width: 280, display: "flex", flexDirection: "column", gap: 8, padding: "12px 14px",
-      borderRadius: 14, background: INK, color: PAPER, boxShadow: "0 12px 32px rgba(0,0,0,.28)", animation: "cw-pop .2s ease both" }}>
-      <span aria-hidden style={{ position: "absolute", left: 22, top: -6, width: 12, height: 12, background: INK, transform: "rotate(45deg)", borderRadius: 2 }} />
-      <span style={{ display: "flex", alignItems: "center", gap: 6, font: "700 14px/18px var(--font-sans)" }}><i className="ph-fill ph-sparkle" style={{ fontSize: 13, color: "rgb(196,170,240)" }} />Why is it a match?</span>
-      <span style={{ font: "400 13px/18px var(--font-sans)", color: "rgba(253,252,252,.82)" }}>Hover the match % for Breezy AI's reasons, or click it for the full analysis.</span>
-      <button onClick={onDone} style={{ alignSelf: "flex-end", height: 30, padding: "0 14px", border: "none", borderRadius: 999, background: PAPER, color: INK, font: "700 13px/16px var(--font-sans)", cursor: "pointer" }}>Got it</button>
+    <div style={{ position: "fixed", inset: 0, zIndex: 900, pointerEvents: "none" }}>
+      <div className="cw-anim" style={{ position: "fixed", left: b.x, top: b.y, width: b.w, height: b.h, borderRadius: 999, boxShadow: "0 0 0 2px rgb(253,252,252),0 0 0 7px rgba(253,252,252,.22),0 0 0 300vmax rgba(18,15,14,.52)", animation: "cw-dim .25s ease both" }} />
+      {shield({ left: 0, top: 0, right: 0, height: Math.max(0, b.y) })}
+      {shield({ left: 0, top: b.y + b.h, right: 0, bottom: 0 })}
+      {shield({ left: 0, top: b.y, width: Math.max(0, b.x), height: b.h })}
+      {shield({ left: b.x + b.w, top: b.y, right: 0, height: b.h })}
+      <div role="dialog" aria-label="Why is it a match?" className="cw-anim" style={{ position: "fixed", left: cx, top: b.y + b.h + 14, width: 300, boxSizing: "border-box", padding: 16, borderRadius: 16, background: PAPER, boxShadow: "0 12px 32px rgba(0,0,0,.24)", pointerEvents: "auto", animation: "cw-pop .25s ease both" }}>
+        <span aria-hidden style={{ position: "absolute", left: Math.max(16, b.x - cx + 18), top: -6, width: 12, height: 12, background: PAPER, transform: "rotate(45deg)", borderRadius: 2 }} />
+        <span style={{ position: "relative", display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
+          <span style={{ width: 22, height: 22, borderRadius: 7, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(108,72,180,.12)", color: PURPLE }}><i className="ph-fill ph-sparkle" style={{ fontSize: 13 }} /></span>
+          <span style={{ font: "700 12px/16px var(--font-sans)", color: MUTED }}>Breezy AI</span>
+        </span>
+        <span style={{ display: "block", font: "700 15px/20px var(--font-sans)", color: INK }}>Why is it a match?</span>
+        <span style={{ display: "block", marginTop: 4, font: "400 13px/19px var(--font-sans)", color: "rgb(77,71,69)" }}>Hover the match % for Breezy AI's reasons, or click it for the full analysis.</span>
+        <span style={{ display: "flex", justifyContent: "flex-end", marginTop: 14 }}>
+          <button onClick={onDone} className="btn-dark" style={{ height: 32, padding: "0 14px", fontSize: 13 }}>Got it</button>
+        </span>
+      </div>
     </div>, document.body);
 }
 

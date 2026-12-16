@@ -31,14 +31,14 @@ export const avg = (a: number[]) => { const b = a.filter(v => v > 0); return b.l
 // Estimates the user set, per property, for the session.
 export const myEstimates = new Map<string, number>();
 
-export function Carousel({ photos, h, radius, children, onClickPhoto }: { photos: string[]; h: number | string; radius: number; children?: React.ReactNode; onClickPhoto?: () => void }) {
+export function Carousel({ photos, h, radius, children, onClickPhoto, ratio }: { photos: string[]; h: number | string; radius: number; children?: React.ReactNode; onClickPhoto?: () => void; ratio?: string }) {
   const [i, setI] = useState(0);
   const n = photos.length;
   const go = (d: number) => (e: React.MouseEvent) => { e.stopPropagation(); setI(v => (v + d + n) % n); };
   const box = useRef<HTMLDivElement>(null);
   useWheelSwipe(box, d => n > 1 && setI(v => (v + d + n) % n));
   return (
-    <div ref={box} className="cr-photo" onClick={onClickPhoto} style={{ position: "relative", height: h, borderRadius: radius, overflow: "hidden", background: `rgb(241,231,228) url('${photos[i]}') center/cover no-repeat` }}>
+    <div ref={box} className="cr-photo" onClick={onClickPhoto} style={{ position: "relative", ...(ratio ? { aspectRatio: ratio, width: "100%" } : { height: h }), borderRadius: radius, overflow: "hidden", background: `rgb(241,231,228) url('${photos[i]}') center/cover no-repeat` }}>
       {n > 1 && <>
         <button className="cr-nav" onClick={go(-1)} aria-label="Previous photo" style={{ ...navBtn, left: 10 }}><i className="ph-bold ph-caret-left" /></button>
         <button className="cr-nav" onClick={go(1)} aria-label="Next photo" style={{ ...navBtn, right: 10 }}><i className="ph-bold ph-caret-right" /></button>
@@ -86,7 +86,7 @@ export function CompCard({ c, n, of, on, vacant, onToggle, compact, pending, iso
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12, padding: "6px 6px 14px", borderRadius: 24, background: "rgb(253,252,252)", boxShadow: "inset 0 0 0 1px rgb(236,231,228),0 8px 24px rgba(30,18,12,.05)", transition: "opacity .3s", opacity: on ? 1 : 0.72 }}>
       <div style={{ filter: on ? "none" : "grayscale(1)", transition: "filter .3s" }}>
-        <Carousel photos={d.photos} h={compact ? 150 : 210} radius={18}>
+        <Carousel photos={d.photos} h={compact ? 150 : 210} ratio="16 / 9" radius={18}>
           {(() => {
             const pill: React.CSSProperties = { position: "absolute", left: 10, top: 10, zIndex: 2, display: "flex", alignItems: "center", gap: 5, height: 28, padding: "0 10px", borderRadius: 9999, background: "rgba(253,252,252,.92)", font: "400 13px/16px var(--font-sans)", color: PURPLE };
             if (pending) return <span style={pill}><span className="cc-skel" style={{ width: 70, height: 12, borderRadius: 6 }} /></span>;

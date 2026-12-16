@@ -103,73 +103,107 @@ const FEATURES: { f: Feature | null; icon: string; t: string; d: string }[] = [
   { f: "news", icon: "newspaper", t: "Inman News", d: "The real-estate news agents read, included" },
 ];
 const LOCKED: Record<Feature, string> = { maxBuild: "Max Build reports are", roi: "ROI reports are", contacts: "Owner contacts are", comps: "Comps are", assistant: "The AI assistant is", alerts: "Market Radar alerts are", news: "Inman News is" };
-function OfferSheet({ onClose, onDone, feature, title, kicker }: { onClose: () => void; onDone: () => void; feature?: Feature; title?: string; kicker?: string }) {
+// The regular paywall (17 Dec, William: match the mobile "Try Agents Pro for free" sheet,
+// Figma Project Nimbus (Core) 9750:46452, in a web layout). Left: the title and the five
+// features with the mobile's isometric icons and allowance tags (the one that brought you
+// here is lit). Right: Yearly / Monthly cards, the main action, how it's billed, Restore
+// purchase and Redeem promo code. Figures from PRICING.paywall.
+const MOBILE_FEATURES: { f: Feature[]; img: string; t: string; d: string; tag?: string }[] = [
+  { f: ["comps"], img: "/paywall/comps.png", t: "Unlimited comps", d: "Run a comp on any property" },
+  { f: ["maxBuild", "roi"], img: "/paywall/reports.png", t: "Underbuilt & ROI Reports", d: "Find out what any lot could become and what it could be worth", tag: `${PRICING.allowance.roi}/month` },
+  { f: ["contacts"], img: "/paywall/contacts.png", t: "Owner contact details", d: "Get in touch with potential clients", tag: `${PRICING.allowance.contacts}/month` },
+  { f: ["alerts"], img: "/paywall/alerts.png", t: "Market Radar alerts", d: "See new opportunities first" },
+  { f: ["assistant"], img: "/paywall/assistant.png", t: "AI Assistant & notes", d: "Ask anything about a property or your market." },
+];
+function OfferSheet({ onClose, onDone, feature, title, kicker, onToast, preview }: { onClose: () => void; onDone: () => void; feature?: Feature; title?: string; kicker?: string; onToast?: (t: string, tone?: "positive" | "neutral" | "negative") => void; preview?: boolean }) {
   const s = useBilling();
+  const W = PRICING.paywall;
   const win = s.status === "none" ? winOffer(s.segment) : null;
   const trialAgain = s.status === "none" && s.segment === "new2";
+  // The Dev menu preview shows the new-user version, as the mobile sheet: the trial first.
+  const trial = !!(win || trialAgain || preview);
+  const days = win ? win.trialDays : W.trialDays;
+  const [plan, setPlan] = useState<"monthly" | "yearly">(W.default);
   const [busy, setBusy] = useState(false);
-  const go = () => { setBusy(true); setTimeout(() => { if (win || trialAgain) billing.startTrial(); else billing.startPlan(); setBusy(false); onDone(); }, 700); };
-  const days = win ? win.trialDays : s.trialVariant;
-  const head = title ?? (win || trialAgain ? `Your ${days}-day free trial of ${P.name}` : s.status === "expired" ? `Keep going with ${P.name}` : `Start ${P.name}`);
-  const sub = win || trialAgain
-    ? `Enjoy the best of Breezy for ${days} days. During this time you'll have every ${P.name} feature.`
-    : `${s.status === "expired" ? "Your free trial has ended. " : ""}Everything you need to find, price and win listings, in one plan.`;
-  const cta = win || trialAgain ? "Start free trial" : `Start ${P.name}`;
+  const go = () => { setBusy(true); setTimeout(() => { if (trial) billing.startTrial(); else billing.startPlan(); setBusy(false); onDone(); }, 700); };
+  const head = title ?? (trial ? `Try ${P.name} for free` : s.status === "expired" ? `Keep going with ${P.name}` : `Start ${P.name}`);
+  const save = Math.round((1 - W.yearlyPerMonth.amount / W.monthly.amount) * 100);
+  const billed = plan === "yearly" ? `Billed as ${money(W.yearlyTotal)}/year.` : `Billed as ${money(W.monthly)}/month.`;
+  const toast = (t: string) => onToast?.(t, "neutral");
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); onClose(); } };
     window.addEventListener("keydown", k, true);
     return () => window.removeEventListener("keydown", k, true);
   }, [onClose]);
+  const card = (id: "yearly" | "monthly") => {
+    const on = plan === id;
+    return (
+      <button key={id} role="radio" aria-checked={on} onClick={() => setPlan(id)}
+        style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 14, padding: "14px 14px 16px", border: "none", borderRadius: 16, cursor: "pointer", textAlign: "left",
+          background: on ? "rgb(244,231,227)" : "rgb(255,255,255)", boxShadow: on ? "inset 0 0 0 1.5px rgb(196,150,136)" : "inset 0 0 0 1px rgba(18,18,18,.12)", transition: "background .15s, box-shadow .15s" }}>
+        <span style={{ alignSelf: "stretch", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, minHeight: 24 }}>
+          <span style={{ font: "400 15px/20px var(--font-sans)", color: INK }}>{id === "yearly" ? "Yearly" : "Monthly"}</span>
+          {id === "yearly" && save > 0 && <span style={{ height: 24, padding: "0 10px", whiteSpace: "nowrap", flex: "none", display: "flex", alignItems: "center", borderRadius: 9999, background: "rgb(175,127,113)", font: "700 12px/16px var(--font-sans)", color: PAPER }}>Save {save}%</span>}
+        </span>
+        <span style={{ display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
+          <span style={{ font: "700 20px/24px var(--font-sans)", color: INK }}>{money(id === "yearly" ? W.yearlyPerMonth : W.monthly)}</span>
+          {id === "yearly" && <s style={{ font: "400 15px/20px var(--font-sans)", color: "rgb(150,140,136)" }}>{money(W.monthly)}</s>}
+        </span>
+      </button>
+    );
+  };
   return createPortal(
     <div onClick={onClose} style={{ position: "fixed", inset: 0, zIndex: 420, background: "rgba(23,17,16,.32)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16, animation: "fadeIn .2s ease both" }}>
       <div role="dialog" aria-label={head} onClick={e => e.stopPropagation()} className="no-scrollbar"
-        style={{ position: "relative", width: 920, maxWidth: "100%", maxHeight: "calc(100vh - 32px)", overflowY: "auto", display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(340px,1fr))", borderRadius: 28, background: PAPER, boxShadow: "0 24px 60px rgba(30,18,12,.24)", animation: "riseIn .26s cubic-bezier(.2,.8,.2,1) both" }}>
-        {/* Left: the offer */}
-        <div style={{ display: "flex", flexDirection: "column", gap: 18, padding: "40px 40px 32px" }}>
+        style={{ position: "relative", width: 880, maxWidth: "100%", maxHeight: "calc(100vh - 32px)", overflowY: "auto", display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(380px,1fr))", borderRadius: 28, background: PAPER, boxShadow: "0 24px 70px rgba(30,18,12,.28)", animation: "flowRise .45s cubic-bezier(.2,.8,.2,1) both" }}>
+        <button onClick={onClose} aria-label="Close" style={{ position: "absolute", right: 14, top: 14, zIndex: 1, width: 36, height: 36, border: "none", borderRadius: 9999, background: "rgb(241,239,238)", color: INK, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}><i className="ph-bold ph-x" /></button>
+        {/* Left: the title and what's included, as on mobile */}
+        <div style={{ display: "flex", flexDirection: "column", gap: 22, padding: "40px 40px 36px" }}>
           {(kicker || feature) && (
             <span style={{ display: "flex", alignItems: "center", gap: 8, font: "400 14px/20px var(--font-sans)", color: MUTED }}>
               {kicker ? kicker : <><Lock size={14} color={MUTED} />{LOCKED[feature!]} part of {P.name}</>}
             </span>
           )}
-          <span style={{ font: "400 40px/1.08 var(--font-sans)", letterSpacing: "-1.2px", color: INK, textWrap: "balance" } as React.CSSProperties}>{head}</span>
-          <span style={{ font: "400 16px/23px var(--font-sans)", color: MUTED, textWrap: "pretty" } as React.CSSProperties}>{sub}</span>
-          {(win || trialAgain) && <TrialTimeline days={days} card={!!win} back={!!win} />}
-          {!(win || trialAgain) && <div style={{ display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap", marginTop: 4 }}>
-            <span style={{ font: "400 30px/1 var(--font-sans)", letterSpacing: "-.8px", color: INK }}>{money(P.price)}</span>
-            <span style={{ font: "400 15px/20px var(--font-sans)", color: MUTED }}>/{P.period}{win || trialAgain ? " after the trial" : ""}</span>
-            <s style={{ font: "400 15px/20px var(--font-sans)", color: "rgb(150,140,136)" }}>{money(P.was, P.period)}</s>
-            <span style={{ alignSelf: "center", height: 22, padding: "0 8px", display: "flex", alignItems: "center", borderRadius: 9999, background: "rgb(255,209,41)", font: "700 11px/14px var(--font-sans)", color: INK }}>{P.badge}</span>
-          </div>}
-          <span style={{ flex: 1, minHeight: 8 }} />
-          <button onClick={go} disabled={busy} style={{ ...btnPrimary, alignSelf: "stretch", height: 52 }}>
-            {busy && <i className="ph-bold ph-circle-notch" style={{ animation: "spin .8s linear infinite" }} />}{busy ? "Starting" : cta}
-          </button>
-          <span style={{ font: "400 12px/17px var(--font-sans)", color: MUTED, textAlign: "center" }}>
-            {win ? `Card required. Then ${money(P.price, P.period)}. ` : trialAgain ? "No card needed. " : ""}{P.seats} user · cancel anytime · {P.footnote}
-          </span>
+          <span style={{ font: "300 34px/1.12 var(--font-sans)", letterSpacing: "-.8px", color: INK, textWrap: "balance" } as React.CSSProperties}>{head}</span>
+          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            {MOBILE_FEATURES.map(x => {
+              const lit = !!feature && x.f.includes(feature);
+              return (
+                <div key={x.t} style={{ display: "flex", alignItems: "center", gap: 16, padding: "8px 10px", margin: "0 -10px", borderRadius: 16, background: lit ? "rgb(248,240,237)" : "none", boxShadow: lit ? "inset 0 0 0 1px rgba(175,127,113,.35)" : "none" }}>
+                  <img src={x.img} alt="" width={48} height={48} style={{ flex: "none", width: 48, height: 48, objectFit: "contain" }} />
+                  <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
+                    <span style={{ display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
+                      <span style={{ font: "700 16px/20px var(--font-sans)", color: INK }}>{x.t}</span>
+                      {x.tag && <span style={{ font: "700 13px/16px var(--font-sans)", color: "rgb(160,72,52)" }}>{x.tag}</span>}
+                    </span>
+                    <span style={{ font: "400 14px/19px var(--font-sans)", color: MUTED }}>{x.d}</span>
+                  </span>
+                </div>
+              );
+            })}
+          </div>
         </div>
-        {/* Right: what's included */}
-        <div style={{ position: "relative", display: "flex", flexDirection: "column", justifyContent: "center", gap: 6, padding: "36px 32px", background: "linear-gradient(180deg,rgb(66,61,59) 0%,rgb(30,27,26) 100%)", color: PAPER }}>
-          <button onClick={onClose} aria-label="Close" style={{ position: "absolute", right: 14, top: 14, width: 36, height: 36, border: "none", borderRadius: 9999, background: "rgba(253,252,252,.1)", color: PAPER, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}><i className="ph-bold ph-x" /></button>
-          <span style={{ font: "700 12px/16px var(--font-sans)", letterSpacing: ".06em", textTransform: "uppercase", color: "rgba(253,252,252,.55)", padding: "0 12px 6px" }}>Included in {P.name}</span>
-          {FEATURES.map(x => {
-            const lit = !!feature && x.f === feature;
-            return (
-              <div key={x.t} style={{ display: "flex", alignItems: "flex-start", gap: 12, padding: "10px 12px", borderRadius: 14, background: lit ? "rgba(253,252,252,.1)" : "none", boxShadow: lit ? "inset 0 0 0 1px rgba(255,209,41,.45)" : "none" }}>
-                <i className={`ph${lit ? "-bold" : ""} ph-${x.icon}`} style={{ flex: "none", marginTop: 1, fontSize: 20, color: lit ? "rgb(255,209,41)" : PAPER }} />
-                <span style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                  <span style={{ font: "700 15px/20px var(--font-sans)", color: PAPER }}>{x.t}</span>
-                  <span style={{ font: "400 13px/18px var(--font-sans)", color: "rgba(253,252,252,.66)" }}>{x.d}</span>
-                </span>
-              </div>
-            );
-          })}
+        {/* Right: the plan, the action, how it's billed */}
+        <div style={{ display: "flex", flexDirection: "column", justifyContent: "center", gap: 14, padding: "40px 36px 32px", background: "rgb(248,246,245)" }}>
+          <span style={{ font: "700 12px/16px var(--font-sans)", letterSpacing: ".06em", textTransform: "uppercase", color: MUTED }}>Choose your plan</span>
+          <div role="radiogroup" aria-label="Billing period" style={{ display: "flex", gap: 10 }}>{card("yearly")}{card("monthly")}</div>
+          <button onClick={go} disabled={busy} style={{ ...btnPrimary, alignSelf: "stretch", height: 54, marginTop: 10, fontSize: 16 }}>
+            {busy && <i className="ph-bold ph-circle-notch" style={{ animation: "spin .8s linear infinite" }} />}{busy ? "Starting" : trial ? `Start ${days}-day free trial` : `Start ${P.name}`}
+          </button>
+          <span style={{ font: "400 13px/18px var(--font-sans)", color: INK, textAlign: "center" }}>
+            {trial ? `${days} days free, then ${plan === "yearly" ? `${money(W.yearlyTotal)}/year` : `${money(W.monthly)}/month`}. ` : billed + " "}Cancel anytime.{win ? " Card required." : ""}
+          </span>
+          <span style={{ display: "flex", justifyContent: "center", gap: 24, marginTop: 6 }}>
+            <button onClick={() => toast("Restore purchase: checks your App Store / Stripe purchases")} style={linkBtnSm}>Restore purchase</button>
+            <button onClick={() => toast("Redeem promo code: opens the code field")} style={linkBtnSm}>Redeem promo code</button>
+          </span>
         </div>
       </div>
     </div>,
     document.body,
   );
 }
+const linkBtnSm: React.CSSProperties = { padding: 0, border: "none", background: "none", cursor: "pointer", font: "700 13px/18px var(--font-sans)", color: INK };
 
 /* ---------- Trial timeline (18 Nov review, after the NYT trial screen) ----------
    On every "Start free trial" path: what happens and when, so the end of the trial
@@ -400,7 +434,7 @@ function WinBack({ onClose, onToast }: { onClose: () => void; onToast: Toast }) 
       <button onClick={onClose} style={btnPrimary}>Got it</button>
     </Sheet>
   );
-  return <OfferSheet kicker="Welcome back to Breezy" title={win ? `Your next ${win.trialDays} days are on us` : `Try ${P.name}`} onClose={onClose} onDone={() => { onToast(`Your ${win?.trialDays ?? s.trialVariant}-day trial has started`, "positive"); onClose(); }} />;
+  return <OfferSheet onToast={onToast} kicker="Welcome back to Breezy" title={win ? `Your next ${win.trialDays} days are on us` : `Try ${P.name}`} onClose={onClose} onDone={() => { onToast(`Your ${win?.trialDays ?? s.trialVariant}-day trial has started`, "positive"); onClose(); }} />;
 }
 
 /* ---------- Inman News (included with the plan) ---------- */
@@ -471,14 +505,14 @@ export function BillingHost({ onToast }: { onToast: Toast }) {
     const win = s.status === "none" ? winOffer(s.segment) : null;
     const trial = !!r.preview || !!win || (s.status === "none" && s.segment === "new2");
     if (version === "holiday") return <HolidayPaywall trial={trial} days={win ? win.trialDays : s.trialVariant} preview={r.preview} onClose={close} onDone={pv} />;
-    return <OfferSheet feature={r.feature} kicker={r.kicker} onClose={close} onDone={r.preview ? () => { onToast("Preview: nothing was started", "neutral"); close(); } : onDone} />;
+    return <OfferSheet onToast={onToast} preview={r.preview} feature={r.feature} kicker={r.kicker} onClose={close} onDone={r.preview ? () => { onToast("Preview: nothing was started", "neutral"); close(); } : onDone} />;
   }
   return <UpsellSheet feature={r.feature} then={r.then} onClose={close} onToast={onToast} />;
 }
 function UpsellSheet({ feature, then, onClose, onToast }: { feature: Metered; then?: () => void; onClose: () => void; onToast: Toast }) {
   const { access, s } = useEntitlements();
   const a = access(feature);
-  if (a === "plan") return <OfferSheet feature={feature} onClose={onClose} onDone={() => { onToast(`${P.name} started`, "positive"); onClose(); }} />;
+  if (a === "plan") return <OfferSheet onToast={onToast} feature={feature} onClose={onClose} onDone={() => { onToast(`${P.name} started`, "positive"); onClose(); }} />;
   return (
     <Sheet onClose={onClose} label={`Buy ${LONG[feature]}`} width={520}>
       <div style={{ display: "flex", alignItems: "flex-start", gap: 12, paddingRight: 40 }}>

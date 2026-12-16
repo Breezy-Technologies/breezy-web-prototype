@@ -68,7 +68,7 @@ export function CompPins({ cs }: { cs: CompsSession }) {
               style={{ position: "absolute", left: 0, top: 0, transform: "translate(-50%,-50%)", display: "flex", alignItems: "center", justifyContent: "center", gap: 6, ...(dotOnly ? { width: 20, height: 20, padding: 0 } : { height: 32, padding: "0 12px 0 8px" }), border: "none", borderRadius: 9999, cursor: "pointer", pointerEvents: "auto", whiteSpace: "nowrap", boxShadow: DROP,
                 background: lit ? INK : "var(--paper)", opacity: on || lit ? 1 : 0.7, transition: "background .15s,opacity .2s", animation: "cpPop .45s cubic-bezier(.2,.8,.2,1) both" }}>
               <StatusBadge status={c.st === "S" ? "Sold" : "Active"} muted={!on} ring={lit} />
-              {!dotOnly && <span style={{ font: "700 13px/1 var(--font-sans)", animation: "fadeIn .2s ease both", color: lit ? "rgb(253,252,252)" : on ? INK : "rgb(129,117,111)", textDecoration: on ? "none" : "line-through" }}>{shortPrice(compPrice(c))}</span>}
+              {!dotOnly && <span style={{ font: "700 13px/1 var(--font-sans)", animation: "fadeIn .2s ease both", color: lit ? "rgb(253,252,252)" : on ? INK : "rgb(129,117,111)", textDecoration: "none" }}>{shortPrice(compPrice(c))}</span>}
             </button>
           </div>
         );
