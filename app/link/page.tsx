@@ -21,7 +21,7 @@ import { shortPrice } from "@/lib/fake";
 
 const INK = "rgb(18,18,18)", MUTED = "rgb(98,90,89)", PAPER = "rgb(253,252,252)";
 // Sampled from the Figma screens.
-const ROSE = "rgb(227,210,205)", CARD = "rgb(242,239,237)", SOFT = "rgb(232,230,229)", CHIP = "rgb(219,216,215)";
+const ROSE = "rgb(227,210,205)", SAND = "rgb(244,238,234)", CARD = "rgb(242,239,237)", SOFT = "rgb(232,230,229)", CHIP = "rgb(219,216,215)";
 type Step = "start" | "list" | "nudge" | "later" | "howto" | "desktop" | "email" | "sent" | "camera" | "confirm" | "faceid" | "done" | "declined" | "expired";
 type PS = ReturnType<typeof phoneSession>;
 
@@ -95,20 +95,19 @@ export default function LinkPage() {
     <Shell bg="rgb(15,15,15)">
       <Camera dim={step !== "camera"} found={step !== "camera"} onClose={() => setStep(from === "settings" ? "desktop" : from ? "howto" : "camera")} />
       {step !== "camera" && (
-        <Sheet bg={ROSE}>
-          <h2 style={{ margin: "4px 0 16px", font: "300 22px/28px var(--font-sans)", color: INK, textAlign: "center" }}>Log in on your computer?</h2>
-          <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 16px", borderRadius: 16, background: CARD }}>
+        <Sheet bg={PAPER}>
+          {/* Figma "Breezy Product & Marketing Campaigns" 43:14558 (17 Dec). */}
+          <h2 style={{ margin: "6px 0 6px", font: "300 24px/30px var(--font-sans)", color: INK, textAlign: "center" }}>Log in on your computer?</h2>
+          <p style={{ margin: "0 0 14px", font: "400 12px/16px var(--font-sans)", color: MUTED, textAlign: "center" }}>Only continue if you&apos;re in front of this computer.</p>
+          <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "14px 16px", borderRadius: 18, background: SAND }}>
             <span style={{ flex: "none", width: 40, height: 40, borderRadius: 9999, background: CHIP, display: "flex", alignItems: "center", justifyContent: "center" }}><i className="ph ph-laptop" style={{ fontSize: 20, color: INK }} /></span>
-            <span style={{ display: "flex", flexDirection: "column" }}>
-              <span style={{ font: "400 15px/20px var(--font-sans)", color: INK }}>{device}</span>
+            <span style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+              <span style={{ font: "400 16px/20px var(--font-sans)", color: INK }}>{device}</span>
               <span style={{ font: "400 12px/16px var(--font-sans)", color: MUTED }}>Los Angeles, CA · Just now</span>
             </span>
           </div>
-          <p style={{ margin: "14px 8px 16px", font: "400 12px/16px var(--font-sans)", color: MUTED, textAlign: "center", textWrap: "pretty" } as React.CSSProperties}>
-            Only continue if you&apos;re in front of this computer. Breezy opens right where you left off on your phone.
-          </p>
-          <button onClick={logIn} disabled={step === "faceid" || !current()} className="btn-dark" style={{ height: 48, width: "100%" }}>{step === "faceid" ? <FaceId /> : "Log in"}</button>
-          <button onClick={notMe} disabled={step === "faceid"} style={{ height: 48, width: "100%", border: "none", background: "none", font: "700 15px/20px var(--font-sans)", color: INK, cursor: "pointer" }}>Not me</button>
+          <button onClick={logIn} disabled={step === "faceid" || !current()} className="btn-dark" style={{ height: 48, width: "100%", marginTop: 32, fontSize: 15 }}>{step === "faceid" ? <FaceId /> : "Log in"}</button>
+          <button onClick={notMe} disabled={step === "faceid"} style={{ marginTop: 8, height: 48, width: "100%", border: "none", borderRadius: 9999, background: SOFT, font: "700 15px/20px var(--font-sans)", color: INK, cursor: "pointer" }}>It&apos;s not me</button>
         </Sheet>
       )}
     </Shell>
@@ -153,21 +152,23 @@ export default function LinkPage() {
       {sheet && <Scrim onClick={() => setStep(step === "howto" && from === "checklist" ? "list" : "later")} />}
       {sheet === "nudge" && nudge && (
         <Sheet bg={PAPER}>
-          <Monitor />
-          <h2 style={{ margin: "14px 0 8px", font: "300 22px/28px var(--font-sans)", color: INK, textAlign: "center" }}>{nudge.title}</h2>
-          <p style={{ margin: "0 4px 18px", font: "400 14px/20px var(--font-sans)", color: "rgb(77,71,69)", textAlign: "center", textWrap: "pretty" } as React.CSSProperties}>{nudge.body}</p>
-          <button onClick={() => setStep("howto")} className="btn-dark" style={{ height: 40, width: "100%" }}>Show me how</button>
-          <button onClick={() => setStep("later")} style={{ marginTop: 8, height: 40, width: "100%", border: "none", borderRadius: 9999, background: SOFT, font: "700 14px/20px var(--font-sans)", color: INK, cursor: "pointer" }}>Not now</button>
+          {/* Figma 43:14504 "A9 · Web handover nudge" (17 Dec). */}
+          <img src="/handoff/monitor.png" alt="" width={102} height={92} style={{ alignSelf: "center", width: 102, height: 92, marginTop: 6 }} />
+          <h2 style={{ margin: "14px 0 8px", font: "300 24px/30px var(--font-sans)", color: INK, textAlign: "center" }}>{nudge.title}</h2>
+          <p style={{ margin: "0 12px 24px", font: "400 15px/22px var(--font-sans)", color: "rgb(77,71,69)", textAlign: "center", textWrap: "pretty" } as React.CSSProperties}>{nudge.body}</p>
+          <button onClick={() => setStep("howto")} className="btn-dark" style={{ height: 44, width: "100%", fontSize: 15 }}>Show me how</button>
+          <button onClick={() => setStep("later")} style={{ marginTop: 8, height: 40, width: "100%", border: "none", borderRadius: 9999, background: SOFT, font: "700 14px/20px var(--font-sans)", color: INK, cursor: "pointer" }}>Remind me later</button>
         </Sheet>
       )}
       {sheet === "howto" && (
         <Sheet bg={PAPER}>
-          <h2 style={{ margin: "4px 0 14px", font: "300 20px/26px var(--font-sans)", color: INK, textAlign: "center" }}>How to log in on desktop</h2>
-          <ol style={{ margin: "0 0 16px", padding: "12px 14px 12px 32px", borderRadius: 14, background: CARD, display: "flex", flexDirection: "column", gap: 6, font: "400 13px/18px var(--font-sans)", color: "rgb(77,71,69)" }}>
-            <li>On your computer, go to <b style={{ color: INK }}>breezy.ai/login</b></li>
-            <li>Scan the QR code there with your camera or tap <b style={{ color: INK }}>Scan code</b> below</li>
+          {/* Figma 43:14515 (17 Dec). */}
+          <h2 style={{ margin: "10px 0 16px", font: "300 24px/30px var(--font-sans)", color: INK, textAlign: "center" }}>How to log in on desktop</h2>
+          <ol style={{ listStyle: "none", margin: "0 0 26px", padding: 16, borderRadius: 18, background: SAND, display: "flex", flexDirection: "column", gap: 8, font: "400 15px/21px var(--font-sans)", color: "rgb(54,48,46)" }}>
+            <li style={{ display: "flex", gap: 8 }}><span style={{ flex: "none", width: 18 }}>1.</span><span>On your computer, go to <b style={{ color: INK }}>breezy.com/login</b></span></li>
+            <li style={{ display: "flex", gap: 8 }}><span style={{ flex: "none", width: 18 }}>2.</span><span>Scan the QR code there with your camera or tap <b style={{ color: INK }}>Scan code</b> below</span></li>
           </ol>
-          <button onClick={() => setStep("camera")} className="btn-dark" style={{ height: 40, width: "100%" }}><i className="ph-bold ph-qr-code" />Scan code</button>
+          <button onClick={() => setStep("camera")} className="btn-dark" style={{ height: 44, width: "100%", fontSize: 15 }}><i className="ph-bold ph-qr-code" />Scan code</button>
         </Sheet>
       )}
       {/* "Not now" in the demo: the nudge can be brought back. */}
@@ -328,22 +329,23 @@ const Dot = ({ c }: { c: string }) => <span style={{ flex: "none", display: "inl
 
 /** Scan QR code (05): the in-app scanner. In the demo, the code is "found" after a beat. */
 function Camera({ dim, found, onClose }: { dim: boolean; found: boolean; onClose: () => void }) {
-  const corner = (s: React.CSSProperties) => <span style={{ position: "absolute", width: 48, height: 48, borderColor: "rgba(253,252,252,.85)", borderStyle: "solid", borderWidth: 0, ...s }} />;
+  const corner = (s: React.CSSProperties) => <span style={{ position: "absolute", width: 52, height: 52, borderColor: "rgba(253,252,252,.92)", borderStyle: "solid", borderWidth: 0, ...s }} />;
   return (
     <div style={{ flex: 1, display: "flex", flexDirection: "column", opacity: dim ? .45 : 1, transition: "opacity .3s" }}>
       <StatusBar dark />
       <button onClick={onClose} aria-label="Close" style={{ alignSelf: "flex-start", margin: "6px 0 0 16px", width: 40, height: 40, border: "none", borderRadius: 9999, background: "rgba(253,252,252,.12)", color: PAPER, cursor: "pointer" }}><i className="ph-bold ph-x" /></button>
-      <h2 style={{ margin: "16px 0 8px", font: "300 24px/30px var(--font-sans)", color: PAPER, textAlign: "center" }}>Scan QR code</h2>
-      <span style={{ textAlign: "center", font: "400 14px/20px var(--font-sans)", color: "rgba(253,252,252,.7)" }}>
-        Go to <span style={{ padding: "2px 6px", borderRadius: 6, background: "rgba(253,252,252,.14)", color: PAPER }}>breezy.ai/login</span> on your computer
+      {/* Figma 43:14527 "Scan QR code" (17 Dec). */}
+      <h2 style={{ margin: "20px 0 10px", font: "300 28px/34px var(--font-sans)", color: PAPER, textAlign: "center" }}>Scan QR code</h2>
+      <span style={{ textAlign: "center", font: "400 15px/22px var(--font-sans)", color: "rgba(253,252,252,.82)" }}>
+        Go to <span style={{ margin: "0 4px", padding: "2px 8px", borderRadius: 7, background: "rgba(253,252,252,.14)", color: PAPER }}>breezy.com/login</span> on your computer
       </span>
-      <div style={{ position: "relative", alignSelf: "center", width: 250, height: 230, marginTop: 64 }}>
-        {corner({ left: 0, top: 0, borderLeftWidth: 3, borderTopWidth: 3, borderTopLeftRadius: 18 })}
-        {corner({ right: 0, top: 0, borderRightWidth: 3, borderTopWidth: 3, borderTopRightRadius: 18 })}
-        {corner({ left: 0, bottom: 0, borderLeftWidth: 3, borderBottomWidth: 3, borderBottomLeftRadius: 18 })}
-        {corner({ right: 0, bottom: 0, borderRightWidth: 3, borderBottomWidth: 3, borderBottomRightRadius: 18 })}
-        <span style={{ position: "absolute", inset: 40, borderRadius: 12, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(253,252,252,.06)" }}>
-          <i className="ph ph-qr-code" style={{ fontSize: 96, color: found ? PAPER : "rgba(253,252,252,.18)", transition: "color .3s", animation: found ? "bzFound .3s ease both" : undefined }} />
+      <div style={{ position: "relative", alignSelf: "center", width: 260, height: 260, marginTop: 64 }}>
+        {corner({ left: 0, top: 0, borderLeftWidth: 3, borderTopWidth: 3, borderTopLeftRadius: 22 })}
+        {corner({ right: 0, top: 0, borderRightWidth: 3, borderTopWidth: 3, borderTopRightRadius: 22 })}
+        {corner({ left: 0, bottom: 0, borderLeftWidth: 3, borderBottomWidth: 3, borderBottomLeftRadius: 22 })}
+        {corner({ right: 0, bottom: 0, borderRightWidth: 3, borderBottomWidth: 3, borderBottomRightRadius: 22 })}
+        <span style={{ position: "absolute", inset: 40, borderRadius: 12, display: "flex", alignItems: "center", justifyContent: "center", opacity: found ? 1 : 0, transition: "opacity .3s" }}>
+          {/* Figma keeps the viewfinder empty. */}
         </span>
       </div>
       <span style={{ marginTop: "auto", marginBottom: 44, textAlign: "center", font: "700 14px/20px var(--font-sans)", color: PAPER }}>Email me a link instead</span>

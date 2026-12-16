@@ -42,7 +42,7 @@ import { accessNow, paywall, reportKey, spend, useEntitlements } from "@/lib/bil
 import { BillingHost } from "@/components/billing/Paywall";
 import { PromoCard } from "@/components/billing/PromoCard";
 import { DESKTOP_CREDITS, getStarted, taskOf, useGetStarted, type Task } from "@/lib/getStarted";
-import { ContinueFromPhone, HandoffTip, type Tip } from "@/components/home/Handoff";
+import { ContinueFromPhone, HandoffTip, WelcomeWeb, type Tip } from "@/components/home/Handoff";
 import { JOURNEYS, PHONE_MAP, landing as handoffLanding, phoneContinue, phoneSession, type Landing } from "@/lib/handoff/journeys";
 import { Checklist, Coach, CoachStep, EarnedToast } from "@/components/home/GetStarted";
 import { FirstSearchCelebration, claimFirstSearch } from "@/components/home/FirstSearch";
@@ -379,8 +379,11 @@ export default function HomeWeb() {
   const openSavedReport = (r: Report) => {
     rp.close(); setFromReports(true);
     if (r.kind === "area" && r.comps) return setAreaComps({ title: r.title || "", comps: r.comps, center: r.center || [r.l.lng, r.l.lat] });
-    setFlow({ l: r.l, kind: r.kind === "comps" ? "comps" : r.kind as FlowKind });
-    if (r.kind === "comps") setCompsCached(true);
+    // A comps report always opens the comps split view (17 Dec, William: "always"): the map
+    // behind, the subject on the left (collapsible), the comps on the right; never the old
+    // Comps sheet. It has run, so it reopens whole (no review, no spend).
+    if (r.kind === "comps") { setFromReports(false); setView("home"); setSearching(false); phoneCompsNext.current = true; openSavedProp(r.l); return; }
+    setFlow({ l: r.l, kind: r.kind as FlowKind });
   };
   // Paywall, "Locked tile" lock style (Dev menu): a locked Max build / Profit potential tile
   // opens the upsell (or a credit confirmation) over the map instead of a veiled report.
@@ -683,6 +686,7 @@ export default function HomeWeb() {
     setLand(L);
   }, []);
   const showAround = () => { setTip(null); getStarted.show(true); };
+  const [welcome, setWelcome] = useState<{ credits?: number; n: number; addr: string } | null>(null);
   /** The comps in progress on the phone, opened here as they were. */
   const continueComps = () => {
     const l = phone.comps;
@@ -712,9 +716,11 @@ export default function HomeWeb() {
         break;
       }
       case "comps": {
+        // 17 Dec (team): the comps open as they were on the phone, then, before leaving the agent
+        // on them, "Welcome to web": continue the comps, or take the tour (WelcomeWeb).
         phoneContinue.set(); setContOff(true);
         continueComps();
-        later(() => setTip({ sel: '[data-handoff="comps"]', credits: earned, sub: `The same ${phone.nComps} comps you were reviewing on your iPhone for ${phone.comps?.addr || "this home"}, now side by side on the map. Hover a card to find its pin.`, onTour: showAround }), 1900);
+        later(() => setWelcome({ credits: earned, n: phone.nComps, addr: phone.comps?.addr || "this home" }), 2600);
         break;
       }
       case "map": {
@@ -1051,6 +1057,7 @@ export default function HomeWeb() {
       <Coach steps={coachSteps} task={tour?.task} paused={coachPaused} onExit={getStarted.end} />
       <Checklist left={navW + 12} onStart={startTask} />
       {tip && <HandoffTip tip={tip} onTour={tip.onTour} onClose={() => setTip(null)} />}
+      {welcome && <WelcomeWeb {...welcome} onContinue={() => setWelcome(null)} onTour={() => { setWelcome(null); showAround(); }} />}
       <EarnedToast onNext={startTask} hold={!!firstSearch} />
       {firstSearch && <FirstSearchCelebration s={firstSearch} onClose={() => setFirstSearch(null)} />}
     </>

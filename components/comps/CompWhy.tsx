@@ -88,8 +88,9 @@ function Coach({ anchor, onDone }: { anchor: HTMLElement | null; onDone: () => v
   useEffect(() => {
     if (!anchor) return;
     let raf = 0;
+    // Waits while a modal is up (e.g. "Welcome to web" after the iPhone handoff: [data-blocks-hint]).
     const place = () => { const a = anchor.getBoundingClientRect(); const box = anchor.closest("[data-cards]")?.getBoundingClientRect();
-      setB({ x: a.left - 4, y: a.top - 4, w: a.width + 8, h: a.height + 8, hide: !!box && (a.top < box.top || a.bottom > box.bottom) }); raf = requestAnimationFrame(place); };
+      setB({ x: a.left - 4, y: a.top - 4, w: a.width + 8, h: a.height + 8, hide: !!document.querySelector("[data-blocks-hint]") || (!!box && (a.top < box.top || a.bottom > box.bottom)) }); raf = requestAnimationFrame(place); };
     place();
     const k = (e: KeyboardEvent) => { if (e.key === "Escape") onDone(); };
     window.addEventListener("keydown", k);

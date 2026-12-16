@@ -106,8 +106,9 @@ const LOCKED: Record<Feature, string> = { maxBuild: "Max Build reports are", roi
 // The regular paywall (17 Dec, William: match the mobile "Try Agents Pro for free" sheet,
 // Figma Project Nimbus (Core) 9750:46452, in a web layout). Left: the title and the five
 // features with the mobile's isometric icons and allowance tags (the one that brought you
-// here is lit). Right: Yearly / Monthly cards, the main action, how it's billed, Restore
-// purchase and Redeem promo code. Figures from PRICING.paywall.
+// here is lit). Right: Yearly / Monthly cards, what's due today, the main action, "continue
+// securely with Stripe", then "or" a promo code field (17 Dec comments; no Restore purchase).
+// Figures from PRICING.paywall.
 const MOBILE_FEATURES: { f: Feature[]; img: string; t: string; d: string; tag?: string }[] = [
   { f: ["comps"], img: "/paywall/comps.png", t: "Unlimited comps", d: "Run a comp on any property" },
   { f: ["maxBuild", "roi"], img: "/paywall/reports.png", t: "Underbuilt & ROI Reports", d: "Find out what any lot could become and what it could be worth", tag: `${PRICING.allowance.roi}/month` },
@@ -124,6 +125,7 @@ function OfferSheet({ onClose, onDone, feature, title, kicker, onToast, preview 
   const trial = !!(win || trialAgain || preview);
   const days = win ? win.trialDays : W.trialDays;
   const [plan, setPlan] = useState<"monthly" | "yearly">(W.default);
+  const [promo, setPromo] = useState("");
   const [busy, setBusy] = useState(false);
   const go = () => { setBusy(true); setTimeout(() => { if (trial) billing.startTrial(); else billing.startPlan(); setBusy(false); onDone(); }, 700); };
   const head = title ?? (trial ? `Try ${P.name} for free` : s.status === "expired" ? `Keep going with ${P.name}` : `Start ${P.name}`);
@@ -187,16 +189,26 @@ function OfferSheet({ onClose, onDone, feature, title, kicker, onToast, preview 
         <div style={{ display: "flex", flexDirection: "column", justifyContent: "center", gap: 14, padding: "40px 36px 32px", background: "rgb(248,246,245)" }}>
           <span style={{ font: "700 12px/16px var(--font-sans)", letterSpacing: ".06em", textTransform: "uppercase", color: MUTED }}>Choose your plan</span>
           <div role="radiogroup" aria-label="Billing period" style={{ display: "flex", gap: 10 }}>{card("yearly")}{card("monthly")}</div>
-          <button onClick={go} disabled={busy} style={{ ...btnPrimary, alignSelf: "stretch", height: 54, marginTop: 10, fontSize: 16 }}>
+          {/* What's due, then the secure checkout (17 Dec comments: use the space, mention Stripe). */}
+          <div style={{ display: "flex", flexDirection: "column", gap: 6, padding: "12px 14px", borderRadius: 14, background: "rgb(255,255,255)", boxShadow: "inset 0 0 0 1px rgba(18,18,18,.08)", font: "400 14px/19px var(--font-sans)", color: INK }}>
+            <span style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><span>Due today</span><b style={{ fontWeight: 700 }}>{trial ? money({ amount: 0, currency: "USD" }) : plan === "yearly" ? money(W.yearlyTotal) : money(W.monthly)}</b></span>
+            <span style={{ display: "flex", justifyContent: "space-between", gap: 8, color: MUTED }}><span>{trial ? `From ${new Date(Date.now() + days * 864e5).toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : "Then"}</span><span>{plan === "yearly" ? `${money(W.yearlyTotal)}/year` : `${money(W.monthly)}/month`}</span></span>
+          </div>
+          <button onClick={go} disabled={busy} style={{ ...btnPrimary, alignSelf: "stretch", height: 54, fontSize: 16 }}>
             {busy && <i className="ph-bold ph-circle-notch" style={{ animation: "spin .8s linear infinite" }} />}{busy ? "Starting" : trial ? `Start ${days}-day free trial` : `Start ${P.name}`}
           </button>
-          <span style={{ font: "400 13px/18px var(--font-sans)", color: INK, textAlign: "center" }}>
-            {trial ? `${days} days free, then ${plan === "yearly" ? `${money(W.yearlyTotal)}/year` : `${money(W.monthly)}/month`}. ` : billed + " "}Cancel anytime.{win ? " Card required." : ""}
+          <span style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, font: "400 13px/18px var(--font-sans)", color: MUTED, textAlign: "center" }}>
+            <i className="ph-bold ph-lock-simple" style={{ fontSize: 13, color: INK }} /><span>You&apos;ll continue securely with <b style={{ color: INK }}>Stripe</b>. Cancel anytime.</span>
           </span>
-          <span style={{ display: "flex", justifyContent: "center", gap: 24, marginTop: 6 }}>
-            <button onClick={() => toast("Restore purchase: checks your App Store / Stripe purchases")} style={linkBtnSm}>Restore purchase</button>
-            <button onClick={() => toast("Redeem promo code: opens the code field")} style={linkBtnSm}>Redeem promo code</button>
+          <span style={{ display: "flex", alignItems: "center", gap: 12, margin: "6px 0 0", font: "400 12px/16px var(--font-sans)", color: MUTED }}>
+            <span style={{ flex: 1, height: 1, background: "rgba(18,18,18,.12)" }} />or<span style={{ flex: 1, height: 1, background: "rgba(18,18,18,.12)" }} />
           </span>
+          <form onSubmit={e => { e.preventDefault(); const v = promo.trim(); if (v) toast(`Promo code “${v.toUpperCase()}” applied (prototype)`); }} style={{ display: "flex", gap: 8 }}>
+            <label htmlFor="bz-promo" className="sr-only">Promo code</label>
+            <input id="bz-promo" value={promo} onChange={e => setPromo(e.target.value)} placeholder="Use a promo code" autoComplete="off"
+              style={{ flex: 1, minWidth: 0, height: 44, padding: "0 14px", border: "none", borderRadius: 12, background: "rgb(255,255,255)", boxShadow: "inset 0 0 0 1px rgba(18,18,18,.14)", font: "400 14px/18px var(--font-sans)", color: INK, outline: "none" }} />
+            <button type="submit" disabled={!promo.trim()} className="btn-soft" style={{ height: 44, padding: "0 16px", fontSize: 14, opacity: promo.trim() ? 1 : .55 }}>Apply</button>
+          </form>
         </div>
       </div>
     </div>,

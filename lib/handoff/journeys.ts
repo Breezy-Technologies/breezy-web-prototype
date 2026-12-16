@@ -55,7 +55,8 @@ export function nudgeCopy(id: JourneyId, s = phoneSession()): { title: string; b
     case "reports": return { title: "Your reports follow you", body: `All ${s.reports.length} reports are waiting on your computer, with room to edit and send them to clients. Pick up right where you left off.` };
     // Figma keeps the original Nimbus copy ("Comps are better on desktop…"); Jimsy (1 Dec) asked
     // for copy that isn't negative about mobile, so it says what carries over instead.
-    case "comps": return { title: "Your comps, on the big screen", body: `All ${s.nComps} comps for ${addr(s.comps)} are waiting on your computer, on a full-size map. Pick up right where you left off.` };
+    // 17 Dec: Figma "Breezy Product & Marketing Campaigns" 43:14504 (A9 · Web handover nudge).
+    case "comps": return { title: "Your comps, with more room", body: "Same comps, more space to compare them. Log in to your computer to pick up where you left off." };
     case "map": return { title: "See this area on a bigger screen", body: "Your area, filters and zoom carry over. Log in to the web portal to scan every opportunity on a full-size map." };
     case "underbuilt": return { title: "Your build plan, on the big screen", body: `The lot map, setbacks and every zoning rule for ${addr(s.ub)}, side by side on your computer. Pick up right where you left off.` };
     default: return null;

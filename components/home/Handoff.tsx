@@ -104,3 +104,30 @@ export function ContinueFromPhone({ l, n, at, onContinue, onDismiss }: { l: List
     </div>
   );
 }
+
+/** Comps picked up from the iPhone (17 Dec, team): the comps are already open behind it; before
+ *  leaving the agent on them, a modal says where they are and offers the two ways on: carry on
+ *  with the comps, or take the web tour (Make Breezy yours). */
+export function WelcomeWeb({ n, addr, credits, onContinue, onTour }: { n: number; addr: string; credits?: number; onContinue: () => void; onTour: () => void }) {
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); onContinue(); } };
+    window.addEventListener("keydown", k, true);
+    return () => window.removeEventListener("keydown", k, true);
+  }, [onContinue]);
+  return (
+    <div data-blocks-hint onClick={onContinue} style={{ position: "fixed", inset: 0, zIndex: 460, background: "rgba(23,17,16,.36)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16, animation: "fadeIn .25s ease both" }}>
+      <div role="dialog" aria-label="Welcome to web" onClick={e => e.stopPropagation()}
+        style={{ width: 440, maxWidth: "100%", display: "flex", flexDirection: "column", alignItems: "center", gap: 10, padding: "32px 32px 24px", borderRadius: 28, background: PAPER, boxShadow: "0 24px 70px rgba(30,18,12,.28)", textAlign: "center", animation: "flowRise .45s cubic-bezier(.2,.8,.2,1) both" }}>
+        <img src="/iso/comps.png" alt="" width={112} height={112} style={{ width: 112, height: 112, objectFit: "contain", marginBottom: 2 }} />
+        <FromPhone />
+        <span style={{ font: "300 30px/1.15 var(--font-sans)", letterSpacing: "-.6px", color: INK }}>Welcome to web</span>
+        <span style={{ font: "400 15px/22px var(--font-sans)", color: MUTED, textWrap: "pretty" } as React.CSSProperties}>
+          Your {n} comps for {addr} came with you, now side by side on a full-size map. Pick up right where you left off, or take a quick tour of Breezy on the web.
+        </span>
+        {credits ? <span style={{ display: "inline-flex", alignItems: "center", gap: 6, height: 26, padding: "0 10px", borderRadius: 9999, background: "rgb(244,236,232)", font: "700 12px/16px var(--font-sans)", color: CLAY }}><i className="ph-fill ph-sparkle" style={{ fontSize: 12 }} />+{credits} contact credits for opening Breezy here</span> : null}
+        <button onClick={onContinue} className="btn-dark" style={{ alignSelf: "stretch", height: 48, marginTop: 10, fontSize: 15 }}>Continue my comps</button>
+        <button onClick={onTour} className="btn-soft" style={{ alignSelf: "stretch", height: 48, fontSize: 15 }}><i className="ph-bold ph-compass" />Give me the tour</button>
+      </div>
+    </div>
+  );
+}
