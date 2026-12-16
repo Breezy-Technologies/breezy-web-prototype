@@ -71,7 +71,8 @@ export function compWhy(c: Comp, s: Subject): CompWhy {
     `${opener} ${sold ? `sold ${(c.sm || 1) <= 1 ? "last month" : `${c.sm} months ago`}` : "is listed"} ${c.mi < 0.1 ? "on the subject's block" : `${c.mi.toFixed(1)} mi from the subject`} at $${k(c.ppsf)}/ft².`,
     reno ? pick(R, ["Its updated kitchen, baths and systems make it move-in ready, though finishes stay modest rather than premium.", "The listing shows a full renovation with modern finishes; scale and materials remain mid-market."])
       : pick(R, ["The listing photos show original finishes and some deferred upkeep, so it reads as a value comp rather than a top-of-market one.", "It presents as livable but dated, which pulls its price per ft² below renovated sales nearby."]),
-    weak ? `${weak.why}, which keeps the match at ${c.score}%.` : `Few differences from the subject, so it carries a strong ${c.score}% match.`,
+    // The closing names the biggest gap other than condition, which the line before covers.
+    (() => { const w = f.find(x => !x.plus && x.label !== "Dated interior"); return w ? `${w.why}, which keeps the match at ${c.score}%.` : `Few other differences from the subject, so it carries a ${c.score >= 80 ? "strong " : ""}${c.score}% match.`; })(),
   ].join(" ");
   const out = { headline, summary, factors: f.slice(0, 5), scores };
   cache.set(key, out);
