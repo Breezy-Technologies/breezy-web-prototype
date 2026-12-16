@@ -60,6 +60,8 @@ export function CompsSide({ cs, width, cols, out, onClose, onEstimate, onAddSold
   }, [cs.focusC]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const shown = (list: Comp[]) => list.map((c, j) => ({ c, n: j + 1, of: list.length })).filter(x => (!hideExcl || isOn(x.c)) && isReady(x.c));
+  // R4.4: the header counts what the list shows (Hide excluded drops the excluded ones from both).
+  const nSold = shown(sold).length, nActive = shown(active).length, listed = nSold + nActive;
   const seg: [View, string, string][] = [["cards", "Cards", "squares-four"], ["table", "Table", "table"], ["analytics", "Analytics", "chart-bar"]];
 
   return (<CompSubject.Provider value={cs.l ? { sqft: cs.l.sqft, beds: cs.l.beds, baths: cs.l.baths, lotFt: Math.round(cs.l.lotAc * 43560) } : null}>
@@ -77,7 +79,7 @@ export function CompsSide({ cs, width, cols, out, onClose, onEstimate, onAddSold
       <div style={{ flex: "none", display: "flex", flexDirection: "column", gap: 12, padding: "18px 18px 14px", boxShadow: "inset 0 -1px 0 rgb(245,240,238)" }}>
         <div style={{ display: "flex", alignItems: "flex-start", gap: 12 }}>
           <span style={{ flex: 1, minWidth: 0, font: "400 24px/30px var(--font-sans)", letterSpacing: "-.02em", color: INK }}>
-            {loading ? <>Finding comps<span style={{ color: MUTED }}>…</span></> : cs.manual && total === 0 ? "Pick your comps" : <span key="done" style={{ animation: cs.checkedOf ? "fadeIn .4s ease both" : undefined }}>{total} Comps to review</span>}
+            {loading ? <>Finding comps<span style={{ color: MUTED }}>…</span></> : cs.manual && total === 0 ? "Pick your comps" : <span key="done" style={{ animation: cs.checkedOf ? "fadeIn .4s ease both" : undefined }}>{listed} Comps to review</span>}
           </span>
           <button className="cs-x" onClick={onClose} title="Close comps" aria-label="Close comps" style={{ flex: "none", width: 36, height: 36, border: "none", borderRadius: 9999, background: "rgba(13,12,12,.06)", color: INK, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
             <i className="ph-bold ph-x" style={{ fontSize: 15 }} />
@@ -85,7 +87,7 @@ export function CompsSide({ cs, width, cols, out, onClose, onEstimate, onAddSold
         </div>
         {loading ? <JobProgress n={Math.min(ready, cs.checkedOf)} of={cs.checkedOf} settling={cs.settling} /> :
         <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "4px 18px", font: "400 15px/20px var(--font-sans)", color: INK }}>
-          {([[sold.filter(isReady).length, "Sold", SOLD], [active.filter(isReady).length, "Active", ACTIVE]] as [number, string, string][]).map(([n, t, c]) => (
+          {([[nSold, "Sold", SOLD], [nActive, "Active", ACTIVE]] as [number, string, string][]).map(([n, t, c]) => (
             <span key={t} style={{ display: "flex", alignItems: "center", gap: 7 }}><StatusBadge status={t} size={15} />{n} {t}</span>
           ))}
           {cs.average > 0 && <span>Average <b style={{ color: GREEN }}>{fullPrice(Math.round(cs.average / 1000) * 1000)}</b></span>}
