@@ -87,6 +87,7 @@ Breezy users sign up on the iPhone (Meta ads, Apple or phone sign-in, no passwor
 
 **Search** (`SearchBar.tsx`, the canvas search step)
 - Recent searches are stored in localStorage. Several areas can be picked as chips.
+- **A new location search clears every filter (R4.7, 16 Dec sprint VQA):** picking an area or a recent search in the field (`commitAreas`) resets the quick filters and All filters (`fs.reset`). Reopening a saved search applies its own filters; Search this area, Draw area and an address keep the current ones; sort and columns stay.
 - Results use `searchPlacesStrict`.
 - **An address opens its own parcel (18 Nov review):** `listingForAddress` in `lib/fake.ts` matches house number + street name against Pedro's lots, then the county parcels in the heat circle (`public/data/sl-parcels.json`, fetched once), then the parcel holding the point, before falling back to the nearest lot / a generated home (the geocoded point often sits in the street, which used to open a neighbour).
 - **An address shows only its property (25 Nov, William):** under the search field, a "1 property · Matching <address>" card with that one home (`AddressResult` in `LeftPanel.tsx`, `addrHit` in `app/home/page.tsx`) replaces the Home card / results list, and its panel opens beside it. The field keeps the address after the panel closes; × clears both; any area search, saved search, Search this area or Clear goes back to the usual lists.

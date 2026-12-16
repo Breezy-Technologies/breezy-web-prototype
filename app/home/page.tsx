@@ -265,8 +265,8 @@ export default function HomeWeb() {
   const finishBuyer = async (r: BuyerResult) => {
     setBuyerWiz(false);
     if (r.buyer.isNew) sv.addContact(r.buyer.name);
+    await commitAreas(r.areas, { keepFilters: true });
     fs.setF({ ...fDef(), ...r.f });
-    await commitAreas(r.areas);
     setBuyerSave(r);
   };
   useEffect(() => {
@@ -286,7 +286,7 @@ export default function HomeWeb() {
   }, [buyerSave]); // eslint-disable-line react-hooks/exhaustive-deps
   const afterBuyerSearch = (was: Intent) => {
     if (was === "buyer" && getStarted.get().tour?.task !== "buyer") setTimeout(() => openSheet(), 450);
-    if (was === "underbuilt") { setHeat("ub"); fs.setF({ ...fs.f, ub: Math.max(fs.f.ub || 0, 40) }); showToast("Showing lots with 40%+ build potential", "positive"); }
+    if (was === "underbuilt") { setHeat("ub"); fs.setF(st => ({ ub: Math.max(st.ub || 0, 40) })); showToast("Showing lots with 40%+ build potential", "positive"); }
   };
   // Comps intent: once the picked property is open, go straight into comps.
   const compsNext = useRef(false);
@@ -294,7 +294,10 @@ export default function HomeWeb() {
   // `_commitAreas`: results for the field's area(s); leaves the active saved search.
   // Each chip resolves to a Place (live geocoding / gazetteer; "Current location" via
   // geolocation), then they go to `chooseAreas` together (outlines + listings for all).
-  const commitAreas = async (list: Area[]) => {
+  // A new location search starts fresh (R4.7): every quick filter / All filters chip resets.
+  // Saved searches (`goPlace`), Search this area, Draw area and addresses keep the filters.
+  const commitAreas = async (list: Area[], o?: { keepFilters?: boolean }) => {
+    if (!o?.keepFilters) fs.reset();
     let wasBuyer = intentRef.current; setIntent(null);
     // Make Breezy yours: the guide moves on to the results' next step.
     getStarted.step("buyer", "filters", ["search", "create"]); getStarted.step("underbuilt", "pick", ["search", "create"]);
