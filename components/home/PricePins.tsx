@@ -17,6 +17,7 @@ type Props = {
   onPick: (id: number) => void;
   seen: Set<number>;
   signal?: Set<number>; // opportunity listings: pin carries the yellow signal chip, like their card in the list
+  off?: Listing[]; // R4.3: homes the filters leave out, drawn disabled (faded, not clickable) instead of removed
 };
 
 // Price pills. Pills whose label would overlap a higher-priority pill collapse
@@ -27,7 +28,7 @@ type Props = {
 // when the map comes to rest, and hover / selection don't take part in it: a
 // hovered or selected pill just draws full and on top, so its neighbours never
 // flip between full and blank.
-export function PricePins({ listings, selId, hoverId, onHover, onPick, seen, signal }: Props) {
+export function PricePins({ listings, selId, hoverId, onHover, onPick, seen, signal, off }: Props) {
   const { map } = useMapCtx();
   const anchor = useAnchors();
   const openT = useRef<any>(null), closeT = useRef<any>(null);
@@ -55,27 +56,41 @@ export function PricePins({ listings, selId, hoverId, onHover, onPick, seen, sig
     // Feed items first (team: pins should match the feed): a For you card's pin always
     // draws in full with its signal, never folded into a blank pill under a neighbour.
     const pr = (l: Listing) => (signal?.has(l.id) ? 4 : 0) + (l.opp === "drop" ? 2 : 0) + (l.isNew ? 1 : 0);
-    const order = listings.slice().sort((a, b) => pr(b) - pr(a) || a.id - b.id);
+    // Filtered-out homes (R4.3) come last: they never fold an active pin into a blank one.
+    const offIds = new Set((off || []).map(l => l.id));
+    const order = [...listings.slice().sort((a, b) => pr(b) - pr(a) || a.id - b.id), ...(off || []).filter(l => !listings.some(x => x.id === l.id)).sort((a, b) => a.id - b.id)];
     const boxes: number[][] = [];
     return order.map(l => {
       const p0 = map.project([l.lng, l.lat]), p = { x: cx0 + (p0.x - cx0) * k, y: cy0 + (p0.y - cy0) * k };
       // Market radar pins say their signal ("14% price drop"), with the marker above the pill.
-      const sig = !!signal?.has(l.id);
+      const dis = offIds.has(l.id) && l.id !== selId;
+      const sig = !dis && !!signal?.has(l.id);
       const lab = sig ? radarLabel(l) : shortPrice(l.price);
       const w = sig ? lab.length * 6.6 + 20 : lab.length * 9 + 52;
       const b = sig ? [p.x - w / 2 - 2, p.y - 42, p.x + w / 2 + 2, p.y + 12] : [p.x - w / 2 - 2, p.y - 19, p.x + w / 2 + 2, p.y + 19];
       const hit = boxes.some(q => !(b[2] < q[0] || b[0] > q[2] || b[3] < q[1] || b[1] > q[3]));
       const blank = hit && z < 16.5;
       if (!blank) boxes.push(b);
-      return { l, lab, blank };
+      return { l, lab, blank, dis };
     });
-  }, [map, rest, listings, signal]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [map, rest, listings, signal, off]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!map) return null;
 
   return (
     <MapOverlay>
-      {placed.map(({ l, lab, blank }) => {
+      {placed.map(({ l, lab, blank, dis }) => {
+        // R4.3: a home the filters leave out stays on the map, disabled: faded, greyed, no hover or click.
+        if (dis) return (
+          <div key={l.id} data-pin={l.id} data-off ref={anchor(l.id, [l.lng, l.lat])} style={{ ...ANCHOR_STYLE, zIndex: 40 }}>
+            <span aria-hidden style={{ position: "absolute", left: 0, top: 0, transform: "translate(-50%,-50%)", pointerEvents: "none", display: "flex", alignItems: "center", gap: 6, whiteSpace: "nowrap", borderRadius: 9999,
+              opacity: .45, filter: "grayscale(1)", background: "var(--paper)", boxShadow: "0 0 0 .5px rgba(30,18,12,.10),0 1px 2px rgba(30,18,12,.08)", transition: "opacity .2s",
+              ...(blank ? { width: 30, height: 18 } : { height: 30, padding: "0 10px 0 8px" }) }}>
+              {!blank && <StatusBadge status={l.status} />}
+              {!blank && <span style={{ font: "700 13px/1.26 var(--font-sans)", color: "rgb(98,90,89)" }}>{lab}</span>}
+            </span>
+          </div>
+        );
         const dark = l.id === selId || l.id === hoverId;
         const isBlank = blank && !dark;
         const sn = !dark && seen.has(l.id);

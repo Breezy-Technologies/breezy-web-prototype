@@ -192,6 +192,9 @@ export default function HomeWeb() {
   const sigFilter = fyOn && fySignals.length > 0;
   const signalIds = useMemo(() => fyOn ? new Set(forYou.filter(l => (!sigFilter || fySignals.includes(l.opp)) && !seen.has(l.id)).map(l => l.id)) : undefined, [fyOn, sigFilter, fySignals, forYou, seen]);
   const pinListings = useMemo(() => unsupOn ? [] : sigFilter ? shown.filter(l => fySignals.includes(l.opp)) : shown, [unsupOn, sigFilter, fySignals, shown]);
+  // R4.3: homes the search filters leave out stay on the map as disabled pins (not the
+  // For you signal filter, which picks a feed, not a search).
+  const offListings = useMemo(() => unsupOn || sigFilter ? [] : listings.filter(l => !homeOk(l, fs.f)), [unsupOn, sigFilter, listings, fs.f]);
 
   const openListing = (id: number) => {
     if (id !== selId) alerts.close();
@@ -934,7 +937,7 @@ export default function HomeWeb() {
       {drawing && pillOn && <DrawLayer onDone={searchDrawn} onCancel={() => setDrawing(false)} />}
       {exportOn && sel && cm.key && <CompsExport cs={cm} l={sel} navW={navW} user={user.name} onClose={() => setExportOn(false)} onToast={(t, tone) => showToast(t, tone)}
         onSaved={() => { if (!rp.has(sel)) rp.save(sel); }} />}
-      <PricePins signal={signalIds} listings={compsOn ? [] : pinListings} selId={selId} hoverId={hoverId} seen={seen} onPick={openListing}
+      <PricePins signal={signalIds} listings={compsOn ? [] : pinListings} off={compsOn ? [] : offListings} selId={selId} hoverId={hoverId} seen={seen} onPick={openListing}
         onHover={id => { clearTimeout(keepT.current); if (id == null) keepT.current = setTimeout(() => setHoverId(null), 160); else setHoverId(id); }} />
       {hover && hoverId !== selId && !compsOn && (
         <HoverCard l={hover} onKeep={() => clearTimeout(keepT.current)} onLeave={() => { keepT.current = setTimeout(() => setHoverId(null), 160); }} onOpen={() => openListing(hover.id)} />
