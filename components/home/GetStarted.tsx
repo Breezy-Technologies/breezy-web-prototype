@@ -12,7 +12,7 @@
 // - EarnedToast: "+10 contact credits · 1 of 4 done · Up next: …" with Next step.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePaywallReq } from "@/lib/billing";
-import { BONUS, PER_TASK, TASKS, TOTAL, getStarted, taskMeta, useGetStarted, type Task, type TaskMeta } from "@/lib/getStarted";
+import { BONUS, DESKTOP_CREDITS, PER_TASK, TASKS, TOTAL, getStarted, taskMeta, useGetStarted, type Task, type TaskMeta } from "@/lib/getStarted";
 
 const INK = "rgb(18,18,18)", CLAY = "rgb(147,89,75)", MUTED = "rgb(98,90,89)";
 const BROWN = "linear-gradient(160deg,rgb(116,78,65) 0%,rgb(78,52,44) 60%,rgb(62,42,36) 100%)";
@@ -120,6 +120,17 @@ export function Checklist({ left, onStart }: { left: number; onStart: (t: Task) 
         {TASKS.map(t => <span key={t.k} style={{ flex: 1, height: 4, borderRadius: 9999, background: gs.isDone(t.k) ? CLAY : "rgb(238,232,229)", transition: "background .4s" }} />)}
       </div>
       <div style={{ display: "flex", flexDirection: "column", padding: "4px 8px" }}>
+        {/* The iPhone checklist's 5th task, earned by logging in here with the QR (mobile → web handoff). */}
+        {gs.desktop && (
+          <div data-gs-desktop="" style={{ display: "flex", alignItems: "center", gap: 12, padding: 8, borderRadius: 12, background: "rgb(249,245,243)", animation: "riseIn .3s cubic-bezier(.2,.8,.2,1) both" }}>
+            <TaskIcon t={{ icon: "ph-laptop", color: INK, tint: "rgb(236,232,230)" }} done />
+            <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
+              <span style={{ font: "700 14px/18px var(--font-sans)", color: "rgb(140,132,128)", textDecoration: "line-through", textDecorationColor: "rgba(140,132,128,.6)" }}>Open Breezy on your computer</span>
+              <span style={{ font: "400 12px/16px var(--font-sans)", color: "rgb(160,152,148)" }}>Done from your iPhone · +{DESKTOP_CREDITS} owner contacts</span>
+            </span>
+            <span title="Earned" style={{ flex: "none", width: 20, height: 20, borderRadius: 9999, background: CLAY, display: "flex", alignItems: "center", justifyContent: "center", animation: "riseIn .4s .3s cubic-bezier(.2,.8,.2,1) both" }}><i className="ph-bold ph-check" style={{ fontSize: 11, color: "#fff" }} /></span>
+          </div>
+        )}
         {TASKS.map((t, i) => {
           const done = gs.isDone(t.k);
           return (

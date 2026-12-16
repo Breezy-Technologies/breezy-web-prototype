@@ -20,6 +20,8 @@ export type HandoffRecord = {
   /** 6-digit code: issued by the phone, typed on the computer. */
   code?: string;
   email?: string;
+  /** The iPhone journey the approval came from (where the computer opens). */
+  from?: string;
 };
 
 export const TTL = { qr: 60_000, magic: 15 * 60_000, code: 5 * 60_000 } as const;
@@ -48,11 +50,12 @@ export function get(token: string): HandoffRecord | undefined {
   return store.get(token);
 }
 
-export function decide(token: string, ok: boolean, by: string): HandoffRecord | undefined {
+export function decide(token: string, ok: boolean, by: string, from?: string): HandoffRecord | undefined {
   const r = get(token);
   if (!r || r.status !== "pending") return r;
   r.status = ok ? "approved" : "declined";
   r.approvedBy = by;
+  if (from) r.from = from;
   return r;
 }
 

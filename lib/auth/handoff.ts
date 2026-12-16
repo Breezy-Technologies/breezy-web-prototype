@@ -8,7 +8,7 @@
 //   Vercel preview, whose serverless instances don't share the in-memory store).
 // No real auth, Apple or email calls.
 
-export type Approval = { status: "approved" | "declined"; by: string };
+export type Approval = { status: "approved" | "declined"; by: string; /** The iPhone journey the login came from (lib/handoff/journeys.ts): where the web opens. */ from?: string };
 export type Session = { by: string; at: number; via: "qr" | "magic" | "code" };
 
 const CH = "bz-handoff";
@@ -46,10 +46,10 @@ export const handoff = {
     let done = false;
     const fire = (a: Approval) => { if (done) return; done = true; stop(); cb(a); };
     const bc = channel();
-    if (bc) bc.onmessage = e => { const m = e.data; if (m?.token === token && (m.status === "approved" || m.status === "declined")) fire({ status: m.status, by: m.by }); };
+    if (bc) bc.onmessage = e => { const m = e.data; if (m?.token === token && (m.status === "approved" || m.status === "declined")) fire({ status: m.status, by: m.by, from: m.from }); };
     const t = setInterval(async () => {
-      const r = await api<{ status: string; approvedBy?: string }>(undefined, `token=${encodeURIComponent(token)}&consume=1`);
-      if (r && (r.status === "approved" || r.status === "declined")) fire({ status: r.status, by: r.approvedBy || "your iPhone" });
+      const r = await api<{ status: string; approvedBy?: string; from?: string }>(undefined, `token=${encodeURIComponent(token)}&consume=1`);
+      if (r && (r.status === "approved" || r.status === "declined")) fire({ status: r.status, by: r.approvedBy || "your iPhone", from: r.from });
     }, 1500);
     const stop = () => { clearInterval(t); bc?.close(); };
     return () => { done = true; stop(); };
@@ -60,13 +60,14 @@ export const handoff = {
     return api(undefined, `token=${encodeURIComponent(token)}`);
   },
 
-  async approve(token: string, by: string) { return handoff.answer(token, by, true); },
+  /** `from`: what the phone was doing, so the computer opens there (the handoff's landing). */
+  async approve(token: string, by: string, from?: string) { return handoff.answer(token, by, true, from); },
   async decline(token: string, by: string) { return handoff.answer(token, by, false); },
-  async answer(token: string, by: string, ok: boolean) {
+  async answer(token: string, by: string, ok: boolean, from?: string) {
     const bc = channel();
-    bc?.postMessage({ token, status: ok ? "approved" : "declined", by });
+    bc?.postMessage({ token, status: ok ? "approved" : "declined", by, from });
     bc?.close();
-    await api({ action: ok ? "approve" : "decline", token, by });
+    await api({ action: ok ? "approve" : "decline", token, by, from });
   },
 
   /** Phone: a 6-digit code (5 min) to type on the computer. */

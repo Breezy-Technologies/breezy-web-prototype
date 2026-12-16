@@ -195,13 +195,15 @@ function SavedError({ what, retrying, onRetry }: { what: string; retrying: boole
   );
 }
 
-export function HomeCard({ name, area, forYou, seen, onOpen, onHover, onOpenSearch, onOpenProp, onStart, toast, picked = [], onSharePicked, onOpenSaved, onTab, onSignals, cols = 1, maxCols = 1, onCols, savedState = null, onSavedRetry }: {
+export function HomeCard({ name, area, forYou, seen, onOpen, onHover, onOpenSearch, onOpenProp, onStart, toast, picked = [], onSharePicked, onOpenSaved, onTab, onSignals, cols = 1, maxCols = 1, onCols, savedState = null, onSavedRetry, top }: {
   name: string; area?: string; forYou: Listing[]; seen: Set<number>; picked?: SavedProp[]; onSharePicked?: () => void; onOpenSaved?: () => void;
   onTab?: (t: Tab) => void; onSignals?: (keys: OppType[]) => void;
   // Multi-column feed: shares the Results 1 / 2 / 3 setting (11 Nov review).
   cols?: number; maxCols?: number; onCols?: (n: number) => void;
   // Dev menu preview of the saved data states (BREEZY-7759): nothing saved, or the request failed.
   savedState?: "empty" | "error" | null; onSavedRetry?: () => void;
+  /** Above the feed, under the tabs: "Continue from your iPhone" (components/home/Handoff.tsx). */
+  top?: React.ReactNode;
   onOpen: (id: number) => void; onHover: (id: number | null) => void; onOpenSearch: (x: SavedSearch) => void; onOpenProp: (l: Listing) => void; onStart: () => void; toast: (text: string) => void;
 }) {
   const sv = useSaved();
@@ -286,6 +288,8 @@ export function HomeCard({ name, area, forYou, seen, onOpen, onHover, onOpenSear
               {tab === "For you" && maxCols > 1 && onCols && <ColsToggle value={cols} max={maxCols} onPick={onCols} />}
             </div>
             <div className="no-scrollbar" style={{ display: "flex", gap: 8, overflowX: "auto" }}><Tabs tab={tab} onPick={setTab} bellS={bellS} bellP={bellP} /></div>
+            {/* "Continue from your iPhone" (mobile → web handoff), where the phone's Home has its activation card. */}
+            {top}
           </div>
           <div className="no-scrollbar" style={{ flex: 1, minHeight: 0, overflowY: "auto", display: "flex", flexDirection: "column", gap: 24, padding: tab === "For you" ? "0 16px 16px" : "0 24px" }}>
             {tab === "For you" && <>

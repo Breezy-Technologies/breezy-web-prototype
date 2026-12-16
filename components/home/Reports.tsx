@@ -68,6 +68,9 @@ function seeds(): Report[] {
   pick(l => l.roi, 3).forEach((l, i) => add({ kind: "roi", l, at: at([6, 14, 24][i]) }));
   return (seedCache = list);
 }
+/** The reports run on the iPhone (demo history): what the mobile → web handoff picks up
+ *  (lib/handoff/journeys.ts). The first in-progress comps is the one the phone was on. */
+export const phoneReports = () => seeds().filter(r => r.src === "phone");
 
 const store = (k: string, v: unknown) => { try { sessionStorage.setItem(k, JSON.stringify(v)); } catch {} };
 export function useReports() {

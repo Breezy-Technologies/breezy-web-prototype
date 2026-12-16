@@ -32,24 +32,28 @@ export const taskMeta = (k: Task) => TASKS.find(t => t.k === k)!;
 export const PER_TASK = 10, BONUS = 5, TOTAL = TASKS.length * PER_TASK;
 export const taskOf = (createKey: string) => TASKS.find(t => t.create === createKey)?.k;
 
+/** The iPhone checklist's 5th task (Figma "Mobile → Web journeys", J1): "Open Breezy on your
+ *  computer · Full-size map · +5 owner contacts". Earned on web by logging in with the QR
+ *  (any journey, lib/handoff/journeys.ts); shown done at the top of the web checklist. */
+export const DESKTOP_CREDITS = 5;
 export type Earned = { task: Task | "bonus"; credits: number; at: number };
-type State = { done: Task[]; tour: { task: Task; stage: Stage } | null; open: boolean; last: Earned | null };
+type State = { done: Task[]; tour: { task: Task; stage: Stage } | null; open: boolean; last: Earned | null; desktop: boolean };
 const KEY = "bz-get-started";
-let state: State = { done: [], tour: null, open: false, last: null };
+let state: State = { done: [], tour: null, open: false, last: null, desktop: false };
 let loaded = false;
 const subs = new Set<() => void>();
 function load() {
   if (loaded || typeof window === "undefined") return;
   loaded = true;
-  try { localStorage.removeItem(KEY); const s = JSON.parse(sessionStorage.getItem(KEY) || "null"); if (s && Array.isArray(s.done)) state = { ...state, done: s.done }; } catch {}
+  try { localStorage.removeItem(KEY); const s = JSON.parse(sessionStorage.getItem(KEY) || "null"); if (s && Array.isArray(s.done)) state = { ...state, done: s.done, desktop: !!s.desktop }; } catch {}
 }
 function set(next: Partial<State>) {
   state = { ...state, ...next };
-  try { sessionStorage.setItem(KEY, JSON.stringify({ done: state.done })); } catch {}
+  try { sessionStorage.setItem(KEY, JSON.stringify({ done: state.done, desktop: state.desktop })); } catch {}
   subs.forEach(f => f());
 }
 const snap = () => { load(); return state; };
-const SERVER: State = { done: [], tour: null, open: false, last: null };
+const SERVER: State = { done: [], tour: null, open: false, last: null, desktop: false };
 
 function addContacts(n: number) {
   const s = billing.get();
@@ -80,7 +84,9 @@ export const getStarted = {
     set({ done, tour: s.tour?.task === task ? null : s.tour, last: { task: all ? "bonus" : task, credits: all ? PER_TASK + BONUS : PER_TASK, at: Date.now() } });
   },
   dismissToast() { set({ last: null }); },
-  reset() { set({ done: [], tour: null, last: null }); },
+  /** Logged in on the computer with the iPhone: the phone checklist's 5th task, once. */
+  earnDesktop() { if (snap().desktop) return false; addContacts(DESKTOP_CREDITS); set({ desktop: true }); return true; },
+  reset() { set({ done: [], tour: null, last: null, desktop: false }); },
 };
 
 export function useGetStarted() {
