@@ -72,7 +72,7 @@ function Cell({ k: label, v, strong, tone, sm }: { k: string; v: React.ReactNode
 /** `pending`: the AI comps job is still running (BREEZY-7769): the card has the partial
  *  row (status, prices, $/ft², ft², lot, distance); match %, DOM and the Included switch
  *  only come with the finished job, so they shimmer in place (no layout jump). */
-export function CompCard({ c, n, of, on, vacant, onToggle, compact, pending, isolated, hint }: { c: Comp; n: number; of: number; on: boolean; vacant: boolean; onToggle: () => void; compact?: boolean; pending?: boolean; isolated?: boolean; hint?: boolean }) {
+export function CompCard({ c, n, of, on, vacant, onToggle, compact, pending, isolated, hint, incHint }: { c: Comp; n: number; of: number; on: boolean; vacant: boolean; onToggle: () => void; compact?: boolean; pending?: boolean; isolated?: boolean; hint?: boolean; /** The Include / Exclude walkthrough rings this card's switch. */ incHint?: boolean }) {
   const d = compDetail(c);
   // AI reasons (16 Dec): the match % only; hover it for why, click it to isolate the card
   // beside its full Comp analysis (components/comps/CompWhy.tsx).
@@ -140,8 +140,11 @@ export function CompCard({ c, n, of, on, vacant, onToggle, compact, pending, iso
           <StatusBadge status={sold ? "Sold" : "Active"} size={18} />
           <span style={{ flex: 1, minWidth: 0, font: "700 14px/18px var(--font-sans)", color: INK, whiteSpace: "nowrap" }}>{sold ? "Sold" : "Active"}{pending ? "" : ` ${n} of ${of}`}</span>
           {pending ? <span style={{ font: "400 13px/16px var(--font-sans)", color: MUTED }}>Matching…</span> : <>
-            <span style={{ font: "700 13px/16px var(--font-sans)", color: INK, animation: "fadeIn .4s ease both" }}>{on ? "Included" : "Excluded"}</span>
-            <Switch on={on} onClick={onToggle} label={on ? "Exclude this comp" : "Include this comp"} />
+            {/* The Include / Exclude walkthrough rings this (IncludeGuide, CompWhy.tsx) on the first sold card. */}
+            <span data-include={incHint ? "" : undefined} style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <span style={{ font: "700 13px/16px var(--font-sans)", color: INK, animation: "fadeIn .4s ease both" }}>{on ? "Included" : "Excluded"}</span>
+              <Switch on={on} onClick={onToggle} label={on ? "Exclude this comp" : "Include this comp"} />
+            </span>
           </>}
         </div>
       </div>

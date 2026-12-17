@@ -9,10 +9,10 @@
 // - Coach: the guided version: the page dims, the next thing to press is ringed, and a small
 //   callout card with a pointer says what to do (product-tour pattern). The page gives it the
 //   steps for the current stage (first one found on screen wins); it hides while covered.
-// - EarnedToast: "+10 contact credits · 1 of 4 done · Up next: …" with Next step.
+// - EarnedToast: "1 of 4 done · Up next: …" (rewards off, REWARDS) with Next step.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePaywallReq } from "@/lib/billing";
-import { BONUS, DESKTOP_CREDITS, PER_TASK, TASKS, TOTAL, getStarted, taskMeta, useGetStarted, type Task, type TaskMeta } from "@/lib/getStarted";
+import { BONUS, DESKTOP_CREDITS, PER_TASK, REWARDS, TASKS, TOTAL, getStarted, taskMeta, useGetStarted, type Task, type TaskMeta } from "@/lib/getStarted";
 
 const INK = "rgb(18,18,18)", CLAY = "rgb(147,89,75)", MUTED = "rgb(98,90,89)";
 const BROWN = "linear-gradient(160deg,rgb(116,78,65) 0%,rgb(78,52,44) 60%,rgb(62,42,36) 100%)";
@@ -50,9 +50,10 @@ const Sparkle = ({ size = 10 }: { size?: number }) => (
 
 /** "+10" credits chip. */
 export function EarnChip({ credits = PER_TASK }: { credits?: number }) {
+  if (!REWARDS) return null;
   return (
-    <span title={`Earn ${credits} owner-contact credits`} style={{ flex: "none", display: "inline-flex", alignItems: "center", gap: 3, height: 20, padding: "0 7px", borderRadius: 9999, background: "rgba(147,89,75,.09)", font: "700 11px/14px var(--font-sans)", color: CLAY, whiteSpace: "nowrap" }}>
-      <Sparkle />+{credits}
+    <span title={`Earn ${credits} owner contacts`} style={{ flex: "none", display: "inline-flex", alignItems: "center", gap: 3, height: 20, padding: "0 7px", borderRadius: 9999, background: "rgba(147,89,75,.09)", font: "700 11px/14px var(--font-sans)", color: CLAY, whiteSpace: "nowrap" }}>
+      <i className="ph-fill ph-address-book" aria-hidden style={{ fontSize: 12 }} />+{credits}
     </span>
   );
 }
@@ -67,7 +68,7 @@ export function GetStartedBanner() {
       <Ring n={gs.n} />
       <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
         <span style={{ font: "700 14px/18px var(--font-sans)", color: "rgb(253,252,252)" }}>Make Breezy yours</span>
-        <span style={{ font: "400 12px/16px var(--font-sans)", color: "rgba(253,252,252,.75)" }}>{gs.n ? `${left} more owner contacts to earn` : `Unlock ${TOTAL} owner contacts`}</span>
+        <span style={{ font: "400 12px/16px var(--font-sans)", color: "rgba(253,252,252,.75)" }}>{REWARDS ? (gs.n ? `${left} more owner contacts to earn` : `Unlock ${TOTAL} owner contacts`) : `${gs.n} of ${TASKS.length} done`}</span>
       </span>
       <span style={{ flex: "none", height: 32, padding: "0 14px", borderRadius: 9999, display: "flex", alignItems: "center", background: "rgb(253,252,252)", font: "700 13px/16px var(--font-sans)", color: INK, whiteSpace: "nowrap" }}>{gs.n ? "Continue" : "Let's go"}</span>
     </button>
@@ -83,7 +84,7 @@ export function GetStartedRow({ onOpen }: { onOpen: () => void }) {
       <Ring n={gs.n} size={32} dark={false} />
       <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
         <span style={{ font: "700 13px/17px var(--font-sans)", color: INK }}>Make Breezy yours</span>
-        <span style={{ font: "400 12px/16px var(--font-sans)", color: MUTED }}>Earn up to {TOTAL + BONUS} owner contacts</span>
+        <span style={{ font: "400 12px/16px var(--font-sans)", color: MUTED }}>{REWARDS ? `Earn up to ${TOTAL + BONUS} owner contacts` : `${gs.n} of ${TASKS.length} done`}</span>
       </span>
       <i className="ph ph-caret-right" style={{ fontSize: 14, color: MUTED }} />
     </button>
@@ -104,7 +105,7 @@ export function Checklist({ left, onStart }: { left: number; onStart: (t: Task) 
   // Beside the nav's Getting started row (its top), or under Create when it isn't there.
   const anchor = typeof document !== "undefined" ? document.querySelector("[data-tour=getting-started]")?.getBoundingClientRect() : null;
   const top = Math.max(12, Math.min(anchor ? anchor.top - 8 : 72, window.innerHeight - 560));
-  const sub = gs.all ? `All done. You earned ${TOTAL + BONUS} owner contacts.` : gs.n ? `${gs.n} of ${TASKS.length} done · ${TOTAL - gs.n * PER_TASK} more contacts to earn` : `Do ${TASKS.length} quick things and earn up to ${TOTAL + BONUS} owner contacts.`;
+  const sub = !REWARDS ? (gs.all ? "All done." : `${gs.n} of ${TASKS.length} done`) : gs.all ? `All done. You earned ${TOTAL + BONUS} owner contacts.` : gs.n ? `${gs.n} of ${TASKS.length} done · ${TOTAL - gs.n * PER_TASK} more contacts to earn` : `Do ${TASKS.length} quick things and earn up to ${TOTAL + BONUS} owner contacts.`;
   return (
     <div data-gs="" role="dialog" aria-label="Make Breezy yours"
       style={{ position: "fixed", left, top, zIndex: 700, width: 360, maxHeight: `calc(100vh - ${top + 16}px)`, overflowY: "auto", boxSizing: "border-box", borderRadius: 20, background: "var(--paper)", boxShadow: POP, animation: "panelDrop .22s cubic-bezier(.2,.8,.2,1) both" }}>
@@ -126,7 +127,7 @@ export function Checklist({ left, onStart }: { left: number; onStart: (t: Task) 
             <TaskIcon t={{ icon: "ph-laptop", color: INK, tint: "rgb(236,232,230)" }} done />
             <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
               <span style={{ font: "700 14px/18px var(--font-sans)", color: "rgb(140,132,128)", textDecoration: "line-through", textDecorationColor: "rgba(140,132,128,.6)" }}>Open Breezy on your computer</span>
-              <span style={{ font: "400 12px/16px var(--font-sans)", color: "rgb(160,152,148)" }}>Done from your iPhone · +{DESKTOP_CREDITS} owner contacts</span>
+              <span style={{ font: "400 12px/16px var(--font-sans)", color: "rgb(160,152,148)" }}>Done from your iPhone{REWARDS ? ` · +${DESKTOP_CREDITS} owner contacts` : ""}</span>
             </span>
             <span title="Earned" style={{ flex: "none", width: 20, height: 20, borderRadius: 9999, background: CLAY, display: "flex", alignItems: "center", justifyContent: "center", animation: "riseIn .4s .3s cubic-bezier(.2,.8,.2,1) both" }}><i className="ph-bold ph-check" style={{ fontSize: 11, color: "#fff" }} /></span>
           </div>
@@ -148,6 +149,7 @@ export function Checklist({ left, onStart }: { left: number; onStart: (t: Task) 
           );
         })}
       </div>
+      {REWARDS && <>
       <div style={{ margin: "4px 16px 0", height: 1, background: "rgba(13,12,12,.07)" }} />
       <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 16px" }}>
         <TaskIcon t={{ icon: "ph-gift", color: CLAY, tint: "rgb(246,238,235)" }} size={28} />
@@ -155,8 +157,9 @@ export function Checklist({ left, onStart }: { left: number; onStart: (t: Task) 
         <EarnChip credits={BONUS} />
       </div>
       <div style={{ display: "flex", alignItems: "center", gap: 6, padding: "10px 16px 14px", background: "rgb(249,247,246)", font: "400 12px/16px var(--font-sans)", color: MUTED }}>
-        <i className="ph ph-info" style={{ fontSize: 14 }} />1 credit = 1 owner&apos;s contact details
+        <i className="ph ph-info" style={{ fontSize: 14 }} />Each one unlocks an owner&apos;s contact details
       </div>
+      </>}
     </div>
   );
 }
@@ -269,7 +272,7 @@ export function Coach({ steps, task, paused, onExit }: { steps: CoachStep[] | nu
   );
 }
 
-/** After a task: "+10 contact credits · 1 of 4 done · Up next: …" with Next step. */
+/** After a task: "1 of 4 done · Up next: …" (rewards off, REWARDS) with Next step. */
 export function EarnedToast({ onNext, hold }: { onNext: (t: Task) => void; /** Wait (a celebration is showing); the 9 s start once it closes. */ hold?: boolean }) {
   const gs = useGetStarted();
   const last = gs.last;
@@ -284,9 +287,9 @@ export function EarnedToast({ onNext, hold }: { onNext: (t: Task) => void; /** W
     <div key={last.at} role="status" style={{ position: "fixed", left: "50%", bottom: 24, zIndex: 950, display: "flex", alignItems: "center", gap: 12, width: 440, maxWidth: "calc(100vw - 48px)", boxSizing: "border-box", padding: "10px 10px 10px 12px", borderRadius: 16, background: INK, boxShadow: "0 12px 32px rgba(18,15,14,.3)", animation: "bzToastIn .3s cubic-bezier(.2,.8,.2,1) both", transform: "translateX(-50%)" }}>
       <Ring n={gs.n} />
       <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
-        <span style={{ font: "700 14px/18px var(--font-sans)", color: "rgb(253,252,252)" }}>+{last.credits} contact credits{bonus ? ", bonus included" : ""}</span>
+        <span style={{ font: "700 14px/18px var(--font-sans)", color: "rgb(253,252,252)" }}>{REWARDS ? `+${last.credits} owner contacts${bonus ? ", bonus included" : ""}` : bonus ? "Breezy is all yours" : "Nice work, that one is done"}</span>
         <span style={{ font: "400 12px/16px var(--font-sans)", color: "rgba(253,252,252,.66)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-          {bonus ? `All ${TASKS.length} done · ${TOTAL + BONUS} contact credits earned` : `${gs.n} of ${TASKS.length} done${gs.next ? ` · Up next: ${gs.next.title}` : ""}`}
+          {bonus ? `All ${TASKS.length} done${REWARDS ? ` · ${TOTAL + BONUS} owner contacts earned` : ""}` : `${gs.n} of ${TASKS.length} done${gs.next ? ` · Up next: ${gs.next.title}` : ""}`}
         </span>
       </span>
       <button onClick={() => { getStarted.dismissToast(); if (gs.next) onNext(gs.next.k); }} style={{ flex: "none", height: 32, padding: "0 14px", border: "none", borderRadius: 9999, background: "rgb(253,252,252)", font: "700 13px/16px var(--font-sans)", color: INK, cursor: "pointer", whiteSpace: "nowrap" }}>{gs.next ? "Next step" : "Done"}</button>

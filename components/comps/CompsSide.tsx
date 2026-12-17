@@ -14,7 +14,7 @@ import { useEffect, useRef, useState } from "react";
 import { fullPrice, shortPrice } from "@/lib/fake";
 import type { Comp } from "@/lib/comps";
 import { LockVeil } from "../billing/Paywall";
-import { CompSubject } from "./CompWhy";
+import { CompSubject, IncludeGuide } from "./CompWhy";
 import { ACTIVE, Analytics, CompCard, GREEN, INK, MUTED, Modal, SOLD, Table } from "../report/CompsReport";
 import { THINK_MS, type CompsSession } from "./useComps";
 
@@ -27,6 +27,13 @@ const k = (n: number) => n.toLocaleString("en-US");
  *  ones show, then a veil offers Agents Pro. */
 export function CompsSide({ cs, width, cols, out, onClose, onEstimate, onAddSold, onClearFilters, filtered, locked, onToast }: { cs: CompsSession; width: number; cols: 1 | 2 | 3; out?: boolean; onClose: () => void; onEstimate: () => void; onAddSold: () => void; onClearFilters: () => void; filtered: number; locked?: boolean; onToast?: (text: string, tone?: "positive" | "neutral" | "negative") => void }) {
   const [view, setView] = useState<View>("cards");
+  // The Include / Exclude walkthrough's card: the sold comp whose $/ft² is furthest from the
+  // others', so switching it off visibly moves the estimate.
+  const incPick = (() => {
+    const xs = cs.sold.filter(c => c.sqft > 0); if (xs.length < 2) return -1;
+    const m = xs.reduce((a, c) => a + c.ppsf, 0) / xs.length;
+    return xs.reduce((b, c) => Math.abs(c.ppsf - m) > Math.abs(b.ppsf - m) ? c : b).i;
+  })();
   const est = cs.mine ?? (cs.homePrice > 0 ? Math.round(cs.homePrice / 1000) * 1000 : 0);
   const [adding, setAdding] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
@@ -193,7 +200,7 @@ export function CompsSide({ cs, width, cols, out, onClose, onEstimate, onAddSold
                     <div key={c.i} ref={el => { if (el) cards.current.set(c.i, el); else cards.current.delete(c.i); }} className="cs-in"
                       onMouseEnter={() => cs.setHoverC(c.i)} onMouseLeave={() => cs.setHoverC(null)}
                       style={{ borderRadius: 24, transition: "box-shadow .2s", boxShadow: lit ? `0 0 0 2px ${INK}` : "none" }}>
-                      <CompCard compact c={c} n={n} of={of} on={isOn(c)} vacant={cs.vacant} onToggle={() => cs.toggle(c)} hint={j === 0 && list === sold} />
+                      <CompCard compact c={c} n={n} of={of} on={isOn(c)} vacant={cs.vacant} onToggle={() => cs.toggle(c)} hint={j === 0 && list === sold} incHint={c.i === incPick} />
                     </div>
                   );
                 })}
@@ -237,6 +244,7 @@ export function CompsSide({ cs, width, cols, out, onClose, onEstimate, onAddSold
           </div>
         </Modal>
       )}
+      <IncludeGuide ready={!loading && !cs.settling && view === "cards" && sold.length > 0} />
     </div>
   </CompSubject.Provider>);
 }

@@ -4,16 +4,15 @@
 // Settings/Membership/MembershipSettingsContent(.styles).ts + MembershipBillingSidebar.tsx,
 // Settings/Billing/BillingSettingsContent(.styles).tsx), light-theme token values inlined.
 // Membership and Billing read the mock billing (lib/billing.ts) and the Nimbus pricing
-// (lib/pricing.config.ts): Agents Pro, the metered allowances, credits, the trial. The
-// prototype's own additions stay under Membership: purchased credits, Buy credits and the
-// usage detail (16 Nov review). Cancel my plan opens the save offer. Opened by every
+// (lib/pricing.config.ts): Agents Pro, the metered allowances, the trial. Membership's usage
+// matches the iPhone (17 Dec); the prototype's usage history stays under it. Cancel my plan opens the save offer. Opened by every
 // `paywall.open({ kind: "plan" })` (side nav Settings, the allowance ring, the trial card).
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useApp } from "@/components/AppState";
 import { paywall, useEntitlements } from "@/lib/billing";
 import { type Metered, PRICING, money } from "@/lib/pricing.config";
-import { BuyCreditsSheet, CancelSheet, METER, METERS, UsageDetail, inDays } from "./Paywall";
+import { BuyMoreSheet, CancelSheet, METER, METERS, UsageDetail, inDays } from "./Paywall";
 
 type Toast = (text: string, tone?: "positive" | "neutral" | "negative") => void;
 const P = PRICING.plan;
@@ -103,7 +102,7 @@ export function SettingsDialog({ tab: tab0, onClose, onToast }: { tab?: string; 
         </div>
       </div>
       {sheet?.kind === "cancel" && <CancelSheet onClose={() => setSheet(null)} onToast={onToast} />}
-      {sheet?.kind === "buy" && <BuyCreditsSheet feature={sheet.f} onClose={() => setSheet(null)} onToast={onToast} />}
+      {sheet?.kind === "buy" && <BuyMoreSheet feature={sheet.f} onClose={() => setSheet(null)} onToast={onToast} />}
     </div>,
     document.body,
   );
@@ -122,43 +121,51 @@ function NoteCard({ children }: { children: React.ReactNode }) {
   );
 }
 
-/* ---------- Membership ---------- */
-type Meter = { id: string; label: string; used: number; limit: number | null; period: string };
+/* ---------- Membership ----------
+   Usage shown as on the iPhone (17 Dec, Figma Project Nimbus (Core) 9081:7571, Membership /
+   Running low): a "Usage" heading with the reset date and Buy more, then one row per metered
+   item: its name, a bar and "3/5 used", red from 80% used. Laid out across for the web. The
+   price follows the new paywall ($39.00/month). No "credits" wording (17 Dec): bought extras
+   read "+n extra". */
+const PLAN_PRICE = PRICING.paywall.monthly;
+const USAGE_LABEL: Record<Metered, string> = { maxBuild: "Build potential", roi: "ROI reports", contacts: "Owner contacts" };
+const shortMonthDay = (d: Date) => d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 function Membership({ onBilling, onCancel, onBuy }: { onBilling: () => void; onCancel: () => void; onBuy: (f: Metered) => void }) {
   const { s, planOn, trialLeft } = useEntitlements();
   const trial = s.status === "trial";
   const unl = s.unlimited;
-  const meters: Meter[] = [
-    { id: "comps", label: "Comps reports", used: 0, limit: null, period: "Per month" },
-    ...METERS.map(f => ({ id: f, label: METER[f].title, used: Math.min(PRICING.allowance[f], s.used[f]), limit: unl ? null : PRICING.allowance[f],
-      period: "Per month" + (s.credits[f] ? ` · ${s.credits[f]} credit${s.credits[f] === 1 ? "" : "s"}` : "") })),
-    { id: "notes", label: "AI Notes", used: 0, limit: null, period: "Per month" },
-    { id: "assistant", label: "Assistant messages", used: 0, limit: null, period: "Per day" },
-  ];
   const status = unl ? "Unlimited (internal)" : trial ? `Trial · ${trialLeft} day${trialLeft === 1 ? "" : "s"} left` : s.status === "active" ? "Active" : s.status === "expired" ? "Trial ended" : "Inactive";
   const next = trial ? dayOffset(trialLeft) : monthOn();
+  const price = s.saved ? PRICING.saveOffer.price : PLAN_PRICE;
   const rows: [string, string, string?][] = [
-    [trial ? "First payment" : "Next payment", longDate(next)],
-    ["Amount", s.saved ? money(PRICING.saveOffer.price) : money(P.price), s.saved ? "Save offer" : `Special offer · was ${money(P.was ?? P.price)}`],
-    ["Billing cycle", "Monthly"],
+    ["Plan", "Monthly"],
+    [trial ? "First payment" : "Next payment", `${money(price)} on ${shortMonthDay(next)}`, s.saved ? "Save offer" : trial ? "Nothing to pay during the trial" : undefined],
     ["Member since", longDate(dayOffset(-(trial ? s.trialDay : 30 + s.trialDay)))],
   ];
+  const included: [string, string][] = [["Comps", "Unlimited"], ["AI Notes", "Unlimited"], ["AI Assistant", "Unlimited"], ["Market Radar alerts", "Unlimited"]];
   return (
     <>
       <PageTitle>Your membership</PageTitle>
       <section style={{ border: hair, borderRadius: 24, overflow: "hidden", padding: planOn ? 0 : "26px 28px" }}>
-        <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 16, padding: planOn ? "26px 28px 20px" : "0 0 20px", borderBottom: hair }}>
+        <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 16, padding: planOn ? "26px 28px 20px" : "0 0 20px", borderBottom: planOn ? hair : 0 }}>
           <div style={{ minWidth: 0 }}>
             <h3 style={{ margin: 0, font: font(300, 30, 34), letterSpacing: "-.02em", color: T.ink }}>{planOn ? P.name : "No active plan"}</h3>
-            {!planOn && <p style={{ margin: "4px 0 0", font: font(400, 14, 20), color: T.ter }}>Heat layers stay free. Reports, comps and owner contacts are part of {P.name}.</p>}
+            <p style={{ margin: "4px 0 0", font: font(400, 14, 20), color: T.ter }}>{planOn ? `Monthly · ${money(price, "month")}` : `Heat layers stay free. Reports, comps and owner contacts are part of ${P.name}.`}</p>
           </div>
           <span style={{ flex: "0 0 auto", padding: "6px 14px", borderRadius: 9999, border: hair, font: font(400, 13, 16), color: T.sec }}>{status}</span>
         </div>
-        {planOn ? (
-          <div style={{ display: "grid", gridTemplateColumns: "1.5fr 1fr" }}>
-            <Meters meters={meters} roomy />
-            <section aria-label="Billing" style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", minWidth: 0, padding: "26px 28px", borderLeft: hair }}>
-              <h4 style={{ margin: "0 0 16px", font: font(700, 12, 16), letterSpacing: ".05em", textTransform: "uppercase", color: T.ter }}>Billing</h4>
+        {planOn && (
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr" }}>
+            <section aria-label="Included" style={{ minWidth: 0, padding: "22px 28px 24px" }}>
+              <h4 style={{ margin: "0 0 10px", font: font(700, 12, 16), letterSpacing: ".05em", textTransform: "uppercase", color: T.ter }}>Included</h4>
+              {included.map(([k, v], i) => (
+                <div key={k} style={{ display: "flex", justifyContent: "space-between", gap: 16, padding: "9px 0", borderBottom: i === included.length - 1 ? 0 : hair, font: font(400, 14, 18) }}>
+                  <span style={{ color: T.sec }}>{k}</span><span style={{ color: T.ink }}>{v}</span>
+                </div>
+              ))}
+            </section>
+            <section aria-label="Billing" style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", minWidth: 0, padding: "22px 28px 24px", borderLeft: hair }}>
+              <h4 style={{ margin: "0 0 10px", font: font(700, 12, 16), letterSpacing: ".05em", textTransform: "uppercase", color: T.ter }}>Billing</h4>
               <dl style={{ alignSelf: "stretch", margin: 0 }}>
                 {rows.map(([k, v, note], i) => (
                   <div key={k} style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 16, padding: "9px 0", borderBottom: i === rows.length - 1 ? 0 : hair }}>
@@ -167,61 +174,68 @@ function Membership({ onBilling, onCancel, onBuy }: { onBilling: () => void; onC
                   </div>
                 ))}
               </dl>
-              <button onClick={onBilling} className="st-hover" style={{ ...outlineBtn, alignSelf: "stretch", marginTop: 18 }}>Manage billing</button>
+              <button onClick={onBilling} className="st-hover" style={{ ...outlineBtn, alignSelf: "stretch", marginTop: 14 }}>Billing history</button>
             </section>
           </div>
-        ) : <Meters meters={meters.map(m => ({ ...m, used: 0, limit: m.limit == null ? null : 0, period: m.limit == null ? m.period : "Locked" }))} />}
+        )}
       </section>
+      {planOn && <Usage onBuy={onBuy} />}
       {!planOn && (
         <NoteCard>
-          <span>{s.status === "expired" ? "Your free trial has ended." : "There's no plan on this account."} Start {P.name} to get comps, {PRICING.allowance.maxBuild} Max Build and {PRICING.allowance.roi} ROI reports and {PRICING.allowance.contacts} owner contacts every month.</span>
+          <span>{s.status === "expired" ? "Your free trial has ended." : "There's no plan on this account."} Start {P.name} to get comps, {PRICING.allowance.maxBuild} Build potential and {PRICING.allowance.roi} ROI reports and {PRICING.allowance.contacts} owner contacts every month.</span>
           <button onClick={() => paywall.open({ kind: "offer" })} style={primaryBtn}>Upgrade Now</button>
         </NoteCard>
       )}
+      {planOn && (
+        <>
+          <h3 style={{ margin: "34px 0 14px", font: font(400, 20, 26), color: T.ink }}>Usage history</h3>
+          <div style={{ border: hair, borderRadius: 24, padding: "22px 28px 24px" }}><UsageDetail /></div>
+        </>
+      )}
       {planOn && !unl && (
         <div style={{ display: "flex", alignItems: "center", gap: 18, marginTop: 22, flexWrap: "wrap" }}>
-          <button onClick={onCancel} style={{ padding: "12px 24px", border: 0, borderRadius: 9999, background: "transparent", color: T.warn, font: font(700, 15, 20), cursor: "pointer" }}>Cancel my plan</button>
+          <button onClick={onCancel} style={{ padding: "12px 24px", border: 0, borderRadius: 9999, background: "transparent", color: T.warn, font: font(700, 15, 20), cursor: "pointer" }}>Cancel membership</button>
           <span style={{ maxWidth: 420, font: font(400, 13, 19), color: T.ter, textWrap: "pretty" } as React.CSSProperties}>
             {trial ? `Cancel before ${longDate(next)} and you won't be charged.` : `You'll keep full access until ${longDate(next)}, the end of the period you've already paid for.`}
           </span>
         </div>
       )}
-      {planOn && (
-        <>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 20, margin: "34px 0 6px" }}>
-            <h3 style={{ margin: 0, font: font(400, 20, 26), color: T.ink }}>Credits &amp; usage</h3>
-            <button onClick={() => onBuy("maxBuild")} className="st-hover" style={outlineBtn}><i className="ph-bold ph-plus" style={{ fontSize: 13 }} />Buy credits</button>
-          </div>
-          <p style={{ margin: "0 0 18px", maxWidth: 680, font: font(400, 14, 20), color: T.sec }}>
-            Included reports and contacts reset on {longDate(monthOn())}. When they run out, credits keep you going; they don&apos;t expire.
-          </p>
-          <div style={{ border: hair, borderRadius: 24, padding: "22px 28px 24px" }}><UsageDetail /></div>
-        </>
-      )}
     </>
   );
 }
-function Meters({ meters, roomy }: { meters: Meter[]; roomy?: boolean }) {
+/** The iPhone's usage block, across: name, bar, "n/m used" (red from 80%), "+n extra" bought. */
+function Usage({ onBuy }: { onBuy: (f: Metered) => void }) {
+  const { s } = useEntitlements();
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: roomy ? "28px 20px" : "28px 44px", padding: roomy ? "51px 28px" : "24px 0 0", alignContent: roomy ? "space-between" : "start" }}>
-      {meters.map(m => {
-        const unl = m.limit == null, pct = unl ? 100 : m.limit ? Math.min(100, Math.round((m.used / m.limit) * 100)) : 0;
-        const out = !unl && !!m.limit && m.used >= m.limit;
-        return (
-          <div key={m.id} style={{ minWidth: 0 }}>
-            <div id={`${m.id}-label`} style={{ marginBottom: 10, font: font(400, 16, 22), color: T.ink }}>{m.label}</div>
-            <div role={unl ? undefined : "progressbar"} aria-labelledby={`${m.id}-label`} aria-valuemin={unl ? undefined : 0} aria-valuemax={unl ? undefined : m.limit ?? 0} aria-valuenow={unl ? undefined : m.used}
-              style={{ height: 6, borderRadius: 9999, background: T.drop1, overflow: "hidden" }}>
-              <div style={{ width: `${pct}%`, height: "100%", borderRadius: 9999, background: out ? T.warn : T.fill, transition: "width .4s ease" }} />
+    <section aria-label="Usage" style={{ marginTop: 28 }}>
+      <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 16, marginBottom: 12 }}>
+        <div>
+          <h3 style={{ margin: 0, font: font(700, 16, 22), color: T.ink }}>Usage</h3>
+          <span style={{ font: font(400, 13, 18), color: T.ter }}>{s.unlimited ? "Not counted (internal)" : `Resets ${shortMonthDay(monthOn())}`}</span>
+        </div>
+        {!s.unlimited && <button onClick={() => onBuy("maxBuild")} className="st-hover" style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "6px 4px", border: 0, background: "transparent", color: T.ink, font: font(400, 15, 20), cursor: "pointer" }}>Buy more<i className="ph ph-arrow-circle-right" style={{ fontSize: 18 }} /></button>}
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", border: hair, borderRadius: 20, background: "#fff" }}>
+        {METERS.map((f, i) => {
+          const limit = PRICING.allowance[f], used = Math.min(limit, s.used[f]);
+          const pct = s.unlimited ? 0 : Math.round((used / limit) * 100), low = !s.unlimited && used / limit >= 0.8;
+          const extra = s.credits[f];
+          return (
+            <div key={f} style={{ minWidth: 0, padding: "20px 22px 18px", borderLeft: i ? hair : 0 }}>
+              <div id={`u-${f}`} style={{ font: font(400, 16, 22), color: T.ink }}>{USAGE_LABEL[f]}</div>
+              <div role="progressbar" aria-labelledby={`u-${f}`} aria-valuemin={0} aria-valuemax={limit} aria-valuenow={used}
+                style={{ height: 6, margin: "12px 0 8px", borderRadius: 9999, background: "rgba(13,12,12,.08)", overflow: "hidden" }}>
+                <div style={{ width: `${pct}%`, height: "100%", borderRadius: 9999, background: low ? "#c8463a" : T.fill, transition: "width .4s ease" }} />
+              </div>
+              <div style={{ display: "flex", justifyContent: "space-between", gap: 8, font: font(400, 13, 17) }}>
+                <span style={{ color: low ? "#c8463a" : T.sec }}>{s.unlimited ? "Unlimited" : `${used}/${limit} used`}</span>
+                {extra > 0 && <span style={{ color: T.ter }}>+{extra} extra</span>}
+              </div>
             </div>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, marginTop: 9 }}>
-              <span style={{ font: font(400, 13, 17), color: T.ter }}>{m.period}</span>
-              <span style={{ font: font(400, 13, 17), color: out ? T.warn : T.sec }}>{unl ? "Unlimited" : `${m.used}/${m.limit}`}</span>
-            </div>
-          </div>
-        );
-      })}
-    </div>
+          );
+        })}
+      </div>
+    </section>
   );
 }
 
@@ -258,19 +272,19 @@ function Billing({ onToast, onBuy }: { onToast: Toast; onBuy: () => void }) {
   return (
     <>
       <PageTitle gap={6}>Subscriptions on this account</PageTitle>
-      <p style={{ margin: "0 0 20px", maxWidth: 680, font: font(400, 14, 20), color: T.sec }}>Your Breezy plan and the credits you&apos;ve bought. Payments run through Stripe, where you can change your card and download invoices.</p>
+      <p style={{ margin: "0 0 20px", maxWidth: 680, font: font(400, 14, 20), color: T.sec }}>Your Breezy plan and any extra reports or contacts you&apos;ve bought. Payments run through Stripe, where you can change your card and download invoices.</p>
       <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
         {planOn ? (
           <SubCard icon={cardIcon} plan={P.name} badge={trial ? "Free trial" : undefined} source="Breezy web · billed by Stripe"
-            facts={[["Status", trial ? `Trial, ${trialLeft} day${trialLeft === 1 ? "" : "s"} left` : "Active"], [trial ? "First charge" : "Renews", longDate(trial ? dayOffset(trialLeft) : monthOn())], ["Amount", `${s.saved ? money(PRICING.saveOffer.price) : money(P.price)} / month`]]}
+            facts={[["Status", trial ? `Trial, ${trialLeft} day${trialLeft === 1 ? "" : "s"} left` : "Active"], [trial ? "First charge" : "Renews", longDate(trial ? dayOffset(trialLeft) : monthOn())], ["Amount", `${s.saved ? money(PRICING.saveOffer.price) : money(PLAN_PRICE)} / month`]]}
             action={<button onClick={() => onToast("Stripe isn't connected in the prototype", "neutral")} style={{ ...primaryBtn, flex: "none" }}>Manage in Stripe</button>} />
         ) : (
           <SubCard icon={cardIcon} plan="No subscription" source="No paid subscription on this account" facts={[["Status", s.status === "expired" ? "Trial ended" : "Inactive"]]}
             action={<button onClick={() => paywall.open({ kind: "offer" })} style={{ ...primaryBtn, flex: "none" }}>See {P.name}</button>} />
         )}
-        <SubCard icon={<i className="ph ph-coins" style={{ fontSize: 22 }} />} plan="Credits" source="Bought as you need them · charged once · they don't expire"
+        <SubCard icon={<i className="ph ph-coins" style={{ fontSize: 22 }} />} plan="Extra reports & contacts" source="Bought as you need them · on top of your monthly allowance · no expiry"
           facts={METERS.map(f => [METER[f].title, String(s.credits[f] || 0)] as [string, string])}
-          action={planOn ? <button onClick={onBuy} className="st-hover" style={{ ...outlineBtn, flex: "none" }}>Buy credits</button> : undefined} />
+          action={planOn ? <button onClick={onBuy} className="st-hover" style={{ ...outlineBtn, flex: "none" }}>Buy more</button> : undefined} />
       </div>
     </>
   );

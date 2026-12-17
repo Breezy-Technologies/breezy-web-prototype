@@ -60,7 +60,7 @@ export function SubjectMini({ l, cs, onExpand, onClose, setup }: { l: Listing; c
             <span style={{ display: "flex", alignItems: "center", gap: 5, font: "400 13px/18px var(--font-sans)", color: MUTED }}>
               <svg width="10" height="10" viewBox="0 0 24 24" fill="rgb(132,98,196)"><path d="M12 0c.8 6.4 5.6 11.2 12 12-6.4.8-11.2 5.6-12 12-.8-6.4-5.6-11.2-12-12C6.4 11.2 11.2 6.4 12 0z" /></svg>{label}
             </span>
-            <span style={{ font: "400 22px/28px var(--font-sans)", letterSpacing: "-.4px", color: GREEN }}>{est > 0 ? fullPrice(est) : "…"}</span>
+            <span data-comps-est="" style={{ font: "400 22px/28px var(--font-sans)", letterSpacing: "-.4px", color: GREEN }}>{est > 0 ? fullPrice(est) : "…"}</span>
           </span>
         )}
         {!setup && cs && !cs.loading && cs.incSold.length > 0 && (

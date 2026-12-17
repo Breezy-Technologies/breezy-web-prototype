@@ -188,7 +188,7 @@ export function ReportFlow({ l, kind: kind0, navW, cached, back = "Back to map",
     if (!feat) return;
     const was = ent.access(feat, pk);
     const a = ent.spend(feat, pk);
-    if (a === "credit" || was === "credit") onToast?.(`${PRICING.names[feat]} unlocked · 1 credit used`, "positive");
+    if (a === "credit" || was === "credit") onToast?.(`${PRICING.names[feat]} unlocked · 1 extra used`, "positive");
   };
 
   const tabs = (

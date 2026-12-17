@@ -10,6 +10,7 @@
 //   iPhone, at the top of Home (like Apple's Handoff), one click to the same comps on the map.
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Listing } from "@/lib/fake";
+import { REWARDS } from "@/lib/getStarted";
 
 const INK = "rgb(18,18,18)", MUTED = "rgb(98,90,89)", PAPER = "rgb(253,252,252)", CLAY = "rgb(147,89,75)";
 const W = 320, GAP = 14;
@@ -68,7 +69,7 @@ export function HandoffTip({ tip, onTour, onClose }: { tip: Tip; onTour?: () => 
         {arrow && <span aria-hidden style={{ position: "absolute", width: 12, height: 12, background: PAPER, transform: "rotate(45deg)", borderRadius: 2, ...arrow }} />}
         <span style={{ position: "relative", display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
           <span style={{ flex: 1 }}><FromPhone /></span>
-          {tip.credits ? <span title={`${tip.credits} owner-contact credits for opening Breezy on your computer`} style={{ flex: "none", height: 20, padding: "0 7px", borderRadius: 9999, background: "rgba(147,89,75,.09)", font: "700 11px/20px var(--font-sans)", color: CLAY }}>+{tip.credits} contacts</span> : null}
+          {tip.credits && REWARDS ? <span title={`${tip.credits} owner contacts for opening Breezy on your computer`} style={{ flex: "none", height: 20, padding: "0 7px", borderRadius: 9999, background: "rgba(147,89,75,.09)", font: "700 11px/20px var(--font-sans)", color: CLAY }}>Earn {tip.credits} owner contacts</span> : null}
           <button onClick={onClose} aria-label="Close" className="btn-ghost" style={{ flex: "none", width: 24, height: 24, padding: 0, border: "none", borderRadius: 9999, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}><i className="ph-bold ph-x" style={{ fontSize: 11 }} /></button>
         </span>
         <span style={{ position: "relative", display: "block", font: "700 15px/20px var(--font-sans)", color: INK }}>{tip.title || "Picked up where you left off"}</span>
@@ -105,10 +106,12 @@ export function ContinueFromPhone({ l, n, at, onContinue, onDismiss }: { l: List
   );
 }
 
-/** Comps picked up from the iPhone (17 Dec, team): the comps are already open behind it; before
- *  leaving the agent on them, a modal says where they are and offers the two ways on: carry on
- *  with the comps, or take the web tour (Make Breezy yours). */
-export function WelcomeWeb({ n, addr, credits, onContinue, onTour }: { n: number; addr: string; credits?: number; onContinue: () => void; onTour: () => void }) {
+/** "Welcome to web" (17 Dec, team; 16 Dec handover leftovers: one modal per journey, each with
+ *  the journey's own illustration). Whatever was picked up from the iPhone is already open
+ *  behind it; it says what came across and offers the two ways on: carry on with the task,
+ *  or take the web tour (Make Breezy yours). */
+export type Welcome = { art: string; body: string; cont: string; credits?: number; after?: () => void };
+export function WelcomeWeb({ art, body, cont, credits, onContinue, onTour }: Welcome & { onContinue: () => void; onTour: () => void }) {
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); onContinue(); } };
     window.addEventListener("keydown", k, true);
@@ -118,14 +121,12 @@ export function WelcomeWeb({ n, addr, credits, onContinue, onTour }: { n: number
     <div data-blocks-hint onClick={onContinue} style={{ position: "fixed", inset: 0, zIndex: 460, background: "rgba(23,17,16,.36)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16, animation: "fadeIn .25s ease both" }}>
       <div role="dialog" aria-label="Welcome to web" onClick={e => e.stopPropagation()}
         style={{ width: 440, maxWidth: "100%", display: "flex", flexDirection: "column", alignItems: "center", gap: 10, padding: "32px 32px 24px", borderRadius: 28, background: PAPER, boxShadow: "0 24px 70px rgba(30,18,12,.28)", textAlign: "center", animation: "flowRise .45s cubic-bezier(.2,.8,.2,1) both" }}>
-        <img src="/iso/comps.png" alt="" width={112} height={112} style={{ width: 112, height: 112, objectFit: "contain", marginBottom: 2 }} />
+        <img src={art} alt="" width={112} height={112} style={{ width: 112, height: 112, objectFit: "contain", marginBottom: 2 }} />
         <FromPhone />
         <span style={{ font: "300 30px/1.15 var(--font-sans)", letterSpacing: "-.6px", color: INK }}>Welcome to web</span>
-        <span style={{ font: "400 15px/22px var(--font-sans)", color: MUTED, textWrap: "pretty" } as React.CSSProperties}>
-          Your {n} comps for {addr} came with you, now side by side on a full-size map. Pick up right where you left off, or take a quick tour of Breezy on the web.
-        </span>
-        {credits ? <span style={{ display: "inline-flex", alignItems: "center", gap: 6, height: 26, padding: "0 10px", borderRadius: 9999, background: "rgb(244,236,232)", font: "700 12px/16px var(--font-sans)", color: CLAY }}><i className="ph-fill ph-sparkle" style={{ fontSize: 12 }} />+{credits} contact credits for opening Breezy here</span> : null}
-        <button onClick={onContinue} className="btn-dark" style={{ alignSelf: "stretch", height: 48, marginTop: 10, fontSize: 15 }}>Continue my comps</button>
+        <span style={{ font: "400 15px/22px var(--font-sans)", color: MUTED, textWrap: "pretty" } as React.CSSProperties}>{body}</span>
+        {credits && REWARDS ? <span style={{ display: "inline-flex", alignItems: "center", gap: 6, height: 26, padding: "0 10px", borderRadius: 9999, background: "rgb(244,236,232)", font: "700 12px/16px var(--font-sans)", color: CLAY }}><i className="ph-fill ph-address-book" style={{ fontSize: 13 }} />Earn {credits} owner contacts for opening Breezy here</span> : null}
+        <button onClick={onContinue} className="btn-dark" style={{ alignSelf: "stretch", height: 48, marginTop: 10, fontSize: 15 }}>{cont}</button>
         <button onClick={onTour} className="btn-soft" style={{ alignSelf: "stretch", height: 48, fontSize: 15 }}><i className="ph-bold ph-compass" />Give me the tour</button>
       </div>
     </div>

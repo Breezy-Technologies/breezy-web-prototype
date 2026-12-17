@@ -97,7 +97,7 @@ export function DetailPanel({ l, onClose, onGetComps, onFlow, alertN = 0, onBell
       const spent = ent.spend("contacts", ownerKey);
       unlockedOwners.add(ownerKey);
       if (spent === "allowance") onToast?.(`Owner unlocked · ${Math.max(0, PRICING.allowance.contacts - billing.get().used.contacts)} of ${PRICING.allowance.contacts} contacts left this month`, "positive");
-      else if (spent === "credit") onToast?.(`Owner unlocked · 1 contact credit used`, "positive");
+      else if (spent === "credit") onToast?.(`Owner unlocked · 1 extra contact used`, "positive");
       else if (spent !== "owned") onToast?.("Owner unlocked", "positive");
     }
     setRevealed(true);
@@ -345,7 +345,7 @@ export function DetailPanel({ l, onClose, onGetComps, onFlow, alertN = 0, onBell
                     <span style={{ position: "absolute", inset: 0, background: "linear-gradient(100deg,rgba(174,106,91,0) 0%,rgba(174,106,91,.10) 35%,rgba(186,160,251,.12) 55%,rgba(186,160,251,0) 80%)", animation: "revealSheen 1.5s cubic-bezier(.3,.7,.3,1) both" }} />
                   </span>}
                   <CopyLine text={l.owner.phone} reveal={reveal} delay={0} verified={isVerified(l.owner.phone, 0.7)} /><CopyLine text={l.owner.email} reveal={reveal} delay={160} verified={isVerified(l.owner.email, 0.55)} /><CopyLine text={l.owner.mail} muted reveal={reveal} delay={320} verified={isVerified(l.owner.mail, 0.8)} />
-                  {cAcc !== "unlimited" && <CreditLine text={`Contact unlocked · ${ent.left("contacts")} of ${PRICING.allowance.contacts} left this month${ent.s.credits.contacts ? ` · ${ent.s.credits.contacts} credits` : ""}`} used />}
+                  {cAcc !== "unlimited" && <CreditLine text={`Contact unlocked · ${ent.left("contacts")} of ${PRICING.allowance.contacts} left this month${ent.s.credits.contacts ? ` · ${ent.s.credits.contacts} extra` : ""}`} used />}
                 </div>
               // Locked (18 Nov comment): the owner's details are only fetched on Contact owner
               // (each lookup is paid), so nothing real shows before: what unlocks is named, and
@@ -359,7 +359,7 @@ export function DetailPanel({ l, onClose, onGetComps, onFlow, alertN = 0, onBell
                     </span>
                   ))}
                   <CreditLine text={cAcc === "allowance" ? `Uses 1 contact · ${ent.left("contacts")} of ${PRICING.allowance.contacts} left this month`
-                    : cAcc === "credit" ? `Uses 1 contact credit · ${ent.s.credits.contacts} left`
+                    : cAcc === "credit" ? `Uses 1 extra contact · ${ent.s.credits.contacts} left`
                     : cAcc === "locked" ? `No contacts left this month · ${sku("ct-10").label} for ${money(sku("ct-10").price)}`
                     : cAcc === "plan" ? `Owner contacts are part of ${PRICING.plan.name}` : "Unlimited (internal)"} />
                 </div>}

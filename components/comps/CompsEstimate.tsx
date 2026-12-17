@@ -33,8 +33,8 @@ export function CompsEstimate({ cs, l, locked }: { cs: CompsSession; l: Listing;
         )}
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 4, ...(locked ? { filter: "blur(7px)", userSelect: "none", pointerEvents: "none" } : {}) }}>
-        {cs.mine ? <span style={{ font: "300 36px/1.1 var(--font-sans)", letterSpacing: "-1px", color: GREEN }}>{fullPrice(cs.mine)}</span>
-          : price > 0 ? <span key={cs.lotMode ? "lot" : "home"} style={{ font: "300 36px/1.1 var(--font-sans)", letterSpacing: "-1px", color: GREEN, animation: "fadeIn .3s ease both" }}>{fullPrice(price)}</span>
+        {cs.mine ? <span data-comps-est="" style={{ font: "300 36px/1.1 var(--font-sans)", letterSpacing: "-1px", color: GREEN }}>{fullPrice(cs.mine)}</span>
+          : price > 0 ? <span data-comps-est="" key={cs.lotMode ? "lot" : "home"} style={{ font: "300 36px/1.1 var(--font-sans)", letterSpacing: "-1px", color: GREEN, animation: "fadeIn .3s ease both" }}>{fullPrice(price)}</span>
           : <span style={{ display: "block", width: 210, height: 34, margin: "3px 0 2px", borderRadius: 10, background: "linear-gradient(100deg,rgb(244,241,239) 30%,rgb(250,248,247) 50%,rgb(244,241,239) 70%) 0 0/250% 100%", animation: "lineShimmer 1.4s linear infinite" }} />}
         <span style={{ font: "400 13px/18px var(--font-sans)", color: MUTED, textWrap: "pretty" } as React.CSSProperties}>
           {cs.mine ? "Set by you. Comps and averages stay as they are."

@@ -53,7 +53,7 @@ export const PRESETS: { id: string; label: string; state: Partial<BillingState> 
   { id: "active", label: "Active · fresh month", state: { status: "active" } },
   { id: "some", label: "Active · some used", state: { status: "active", used: { maxBuild: 2, roi: 3, contacts: 18 } } },
   { id: "out", label: "Active · allowance used up", state: { status: "active", used: { ...PRICING.allowance } } },
-  { id: "credits", label: "Used up · has credits", state: { status: "active", used: { ...PRICING.allowance }, credits: { maxBuild: 3, roi: 2, contacts: 10 } } },
+  { id: "credits", label: "Used up · has extras bought", state: { status: "active", used: { ...PRICING.allowance }, credits: { maxBuild: 3, roi: 2, contacts: 10 } } },
   { id: "expired", label: "Trial expired", state: { status: "expired", trialDay: 14 } },
   { id: "churned1", label: "1.0 churned · 60 days free", state: { status: "none", segment: "churned1" } },
   { id: "trial1", label: "1.0 trial, never paid · 30 days", state: { status: "none", segment: "trial1" } },

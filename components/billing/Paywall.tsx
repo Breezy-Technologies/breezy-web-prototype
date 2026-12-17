@@ -161,15 +161,17 @@ function OfferSheet({ onClose, onDone, feature, title, kicker, onToast, preview 
         <button onClick={onClose} aria-label="Close" style={{ position: "absolute", right: 14, top: 14, zIndex: 1, width: 36, height: 36, border: "none", borderRadius: 9999, background: "rgb(241,239,238)", color: INK, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}><i className="ph-bold ph-x" /></button>
         {/* Left: the title and what's included, as on mobile */}
         <div style={{ display: "flex", flexDirection: "column", gap: 22, padding: "40px 40px 36px" }}>
-          {(kicker || feature) && (
+          {/* Generic whatever opened it (16 Dec design sync): no "… are part of Agents Pro" line
+              and no lit feature; only an explicit kicker (win-back) shows. */}
+          {kicker && (
             <span style={{ display: "flex", alignItems: "center", gap: 8, font: "400 14px/20px var(--font-sans)", color: MUTED }}>
-              {kicker ? kicker : <><Lock size={14} color={MUTED} />{LOCKED[feature!]} part of {P.name}</>}
+              {kicker}
             </span>
           )}
           <span style={{ font: "300 34px/1.12 var(--font-sans)", letterSpacing: "-.8px", color: INK, textWrap: "balance" } as React.CSSProperties}>{head}</span>
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
             {MOBILE_FEATURES.map(x => {
-              const lit = !!feature && x.f.includes(feature);
+              const lit = false;
               return (
                 <div key={x.t} style={{ display: "flex", alignItems: "center", gap: 16, padding: "8px 10px", margin: "0 -10px", borderRadius: 16, background: lit ? "rgb(248,240,237)" : "none", boxShadow: lit ? "inset 0 0 0 1px rgba(175,127,113,.35)" : "none" }}>
                   <img src={x.img} alt="" width={48} height={48} style={{ flex: "none", width: 48, height: 48, objectFit: "contain" }} />
@@ -315,17 +317,17 @@ export function LockVeil({ access, feature, clear = 0, onUnlock, onToast, title,
             <div style={{ display: "flex", alignItems: "flex-start", gap: 12 }}>
               <span style={{ flex: "none", width: 40, height: 40, borderRadius: 9999, background: SOFT, display: "flex", alignItems: "center", justifyContent: "center" }}><Lock size={18} color={CLAY} /></span>
               <span style={{ flex: 1, display: "flex", flexDirection: "column", gap: 4 }}>
-                <span style={{ font: "700 17px/22px var(--font-sans)", color: INK }}>{title ?? (access === "credit" ? `Use a ${PRICING.names[feature]} credit` : `Unlock this ${PRICING.names[feature]}`)}</span>
+                <span style={{ font: "700 17px/22px var(--font-sans)", color: INK }}>{title ?? (access === "credit" ? `Use one of your extra ${LONG[feature]}` : `Unlock this ${PRICING.names[feature]}`)}</span>
                 <span style={{ font: "400 14px/20px var(--font-sans)", color: MUTED, textWrap: "pretty" } as React.CSSProperties}>
                   {access === "credit"
-                    ? <>You&apos;ve used the {PRICING.allowance[feature as Metered]} {LONG[feature as Metered]} included this month. You have {s.credits[feature as Metered]} credit{s.credits[feature as Metered] === 1 ? "" : "s"}.</>
+                    ? <>You&apos;ve used the {PRICING.allowance[feature as Metered]} {LONG[feature as Metered]} included this month. You have {s.credits[feature as Metered]} extra on top.</>
                     : <>You&apos;ve used the {PRICING.allowance[feature as Metered]} {LONG[feature as Metered]} included this month{left(feature as Metered) === 0 ? `; they reset on ${renewDate()}` : ""}. Buy more to keep going now.</>}
                 </span>
               </span>
             </div>
             {access === "credit"
               ? <div style={{ display: "flex", gap: 8 }}>
-                  <button onClick={onUnlock} style={{ ...btnPrimary, flex: 1 }}>Use 1 credit</button>
+                  <button onClick={onUnlock} style={{ ...btnPrimary, flex: 1 }}>Use 1 extra</button>
                 </div>
               : <UpsellOptions feature={feature as Metered} compact={card < 440} onBought={id => { onToast?.(`${sku(id).label} added`, "positive"); onUnlock(); }} />}
           </>
@@ -336,13 +338,13 @@ export function LockVeil({ access, feature, clear = 0, onUnlock, onToast, title,
   );
 }
 
-/** Usage on the action itself: "3 left", "2 credits", or a lock. Nothing when it's free. */
+/** Usage on the action itself: "3 left", "2 extra", or a lock. Nothing when it's free. */
 export function UsageChip({ access, feature, dark }: { access: Access; feature: Metered; dark?: boolean }) {
   const { s, left } = useEntitlements();
   if (access === "owned" || access === "unlimited" || access === "open") return null;
   const lock = access === "locked" || access === "plan";
-  const text = access === "allowance" ? `${left(feature)} left` : access === "credit" ? `${s.credits[feature]} credit${s.credits[feature] === 1 ? "" : "s"}` : "";
-  const tip = access === "allowance" ? `${left(feature)} of ${PRICING.allowance[feature]} ${LONG[feature]} left this month` : access === "credit" ? `Allowance used; ${s.credits[feature]} purchased credits left` : access === "plan" ? `Part of ${P.name}` : `No ${LONG[feature]} left this month`;
+  const text = access === "allowance" ? `${left(feature)} left` : access === "credit" ? `${s.credits[feature]} extra` : "";
+  const tip = access === "allowance" ? `${left(feature)} of ${PRICING.allowance[feature]} ${LONG[feature]} left this month` : access === "credit" ? `Monthly ${LONG[feature]} used; ${s.credits[feature]} extra left` : access === "plan" ? `Part of ${P.name}` : `No ${LONG[feature]} left this month`;
   return (
     <span title={tip} style={{ flex: "none", display: "inline-flex", alignItems: "center", gap: 4, height: 20, padding: lock ? "0 6px" : "0 7px", borderRadius: 9999, background: dark ? "rgba(253,252,252,.16)" : lock ? "rgba(147,89,75,.12)" : "rgba(13,12,12,.06)", font: "400 11px/14px var(--font-sans)", color: dark ? PAPER : lock ? CLAY : MUTED, whiteSpace: "nowrap" }}>
       {lock ? <Lock size={12} color={dark ? PAPER : CLAY} /> : text}
@@ -365,7 +367,7 @@ export function UsageDetail() {
   for (const u of s.log || []) if (u.via === "allowance") logged[u.f]++;
   const earlier = METERS.reduce((n, f) => n + Math.max(0, s.used[f] - logged[f]), 0);
   const start = new Date(); start.setDate(start.getDate() - 30);
-  const credits = log.filter(u => u.via === "credit").length;
+  const extra = log.filter(u => u.via === "credit").length;
   const cell: React.CSSProperties = { padding: "11px 0", font: "400 14px/19px var(--font-sans)", color: INK, boxShadow: "inset 0 -1px 0 rgba(13,12,12,.07)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" };
   const head: React.CSSProperties = { ...cell, padding: "8px 0", font: "400 13px/17px var(--font-sans)", color: MUTED };
   return (
@@ -375,7 +377,7 @@ export function UsageDetail() {
         <span style={{ display: "flex", alignItems: "center", gap: 8, height: 34, padding: "0 12px", borderRadius: 10, boxShadow: "inset 0 0 0 1px rgba(13,12,12,.12)", font: "400 13px/17px var(--font-sans)", color: INK }}>
           {shortDay(start.getTime())} – {shortDay(Date.now())}, {new Date().getFullYear()}<i className="ph ph-calendar-blank" style={{ fontSize: 15, color: MUTED }} />
         </span>
-        <span style={{ marginLeft: "auto", font: "700 14px/18px var(--font-sans)" }}>Credits used: {credits}</span>
+        <span style={{ marginLeft: "auto", font: "700 14px/18px var(--font-sans)" }}>Extra used: {extra}</span>
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1.1fr) minmax(0,1.6fr) 70px 82px", columnGap: 12 }}>
         <span style={head}>Item</span><span style={head}>Property</span><span style={head}>Date</span><span style={{ ...head, textAlign: "right" }}>Paid with</span>
@@ -384,7 +386,7 @@ export function UsageDetail() {
             <span style={cell}>{METER[u.f].title.replace(/s$/, "")}</span>
             <span style={{ ...cell, color: MUTED }}>{u.key.split("|")[0]}</span>
             <span style={{ ...cell, color: MUTED }}>{shortDay(u.at)}</span>
-            <span style={{ ...cell, textAlign: "right", color: u.via === "credit" ? CLAY : INK }}>{u.via === "credit" ? "1 credit" : "Included"}</span>
+            <span style={{ ...cell, textAlign: "right", color: u.via === "credit" ? CLAY : INK }}>{u.via === "credit" ? "Extra" : "Included"}</span>
           </div>
         ))}
       </div>
@@ -395,13 +397,14 @@ export function UsageDetail() {
 }
 
 /* ---------- Settings → Membership: the sheets it opens over the dialog ---------- */
-/** Buy credits: a Max Build / ROI / Owner contacts switch over the packs. */
-export function BuyCreditsSheet({ feature, onClose, onToast }: { feature: Metered; onClose: () => void; onToast: Toast }) {
+/** Buy more: a Max Build / ROI / Owner contacts switch over the packs (no "credits" wording, 17 Dec). */
+export function BuyMoreSheet({ feature, onClose, onToast }: { feature: Metered; onClose: () => void; onToast: Toast }) {
   const [buyFor, setBuyFor] = useState<Metered>(feature);
   return (
-    <Sheet onClose={onClose} label="Buy credits" width={560}>
-      <span style={{ font: "300 26px/1.2 var(--font-sans)", letterSpacing: "-.4px" }}>Buy credits</span>
-      <div role="tablist" aria-label="Credits for" style={{ display: "flex", gap: 2, padding: 3, borderRadius: 9999, background: "rgba(18,18,18,.06)" }}>
+    <Sheet onClose={onClose} label="Buy more" width={560}>
+      <span style={{ font: "300 26px/1.2 var(--font-sans)", letterSpacing: "-.4px" }}>Buy more</span>
+      <span style={{ marginTop: -8, font: "400 14px/20px var(--font-sans)", color: MUTED }}>Added on top of your monthly allowance. No expiry.</span>
+      <div role="tablist" aria-label="Buy more" style={{ display: "flex", gap: 2, padding: 3, borderRadius: 9999, background: "rgba(18,18,18,.06)" }}>
         {METERS.map(f => <button key={f} role="tab" aria-selected={buyFor === f} onClick={() => setBuyFor(f)} style={{ flex: 1, height: 34, border: "none", borderRadius: 9999, cursor: "pointer", font: `${buyFor === f ? 700 : 400} 13px/16px var(--font-sans)`, color: INK, background: buyFor === f ? PAPER : "none", boxShadow: buyFor === f ? "0 1px 3px rgba(30,18,12,.14)" : "none", whiteSpace: "nowrap" }}>{METER[f].title}</button>)}
       </div>
       <UpsellOptions key={buyFor} feature={buyFor} onBought={id => { onToast(`${sku(id).label} added`, "positive"); onClose(); }} />
@@ -530,12 +533,12 @@ function UpsellSheet({ feature, then, onClose, onToast }: { feature: Metered; th
       <div style={{ display: "flex", alignItems: "flex-start", gap: 12, paddingRight: 40 }}>
         <span style={{ flex: "none", width: 40, height: 40, borderRadius: 9999, background: SOFT, display: "flex", alignItems: "center", justifyContent: "center" }}><Lock size={18} color={CLAY} /></span>
         <span style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-          <span style={{ font: "700 17px/22px var(--font-sans)" }}>{a === "credit" ? `Use a ${PRICING.names[feature]} credit` : `You're out of ${LONG[feature]}`}</span>
-          <span style={{ font: "400 14px/20px var(--font-sans)", color: MUTED }}>{a === "credit" ? `${s.credits[feature]} credits left after this month's ${PRICING.allowance[feature]}.` : `Your ${PRICING.allowance[feature]} included this month reset on ${renewDate()}.`}</span>
+          <span style={{ font: "700 17px/22px var(--font-sans)" }}>{a === "credit" ? `Use one of your extra ${LONG[feature]}` : `You're out of ${LONG[feature]}`}</span>
+          <span style={{ font: "400 14px/20px var(--font-sans)", color: MUTED }}>{a === "credit" ? `${s.credits[feature]} extra left after this month's ${PRICING.allowance[feature]}.` : `Your ${PRICING.allowance[feature]} included this month reset on ${renewDate()}.`}</span>
         </span>
       </div>
       {a === "credit"
-        ? <button onClick={() => { onClose(); then?.(); }} style={btnPrimary}>Use 1 credit</button>
+        ? <button onClick={() => { onClose(); then?.(); }} style={btnPrimary}>Use 1 extra</button>
         : <UpsellOptions feature={feature} onBought={id => { onToast(`${sku(id).label} added`, "positive"); onClose(); then?.(); }} />}
     </Sheet>
   );

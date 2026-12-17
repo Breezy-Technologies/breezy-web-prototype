@@ -108,8 +108,9 @@ function DateDivider({ label, unread }: { label: string; unread: number }) {
   return (
     <div style={{ flex: "none", display: "flex", alignItems: "center", gap: 10, padding: "10px 0 2px" }}>
       <span style={{ flex: "none", font: "700 15px/20px var(--font-sans)", color: INK }}>{label}</span>
-      {unread > 0 && <NewTag n={unread} />}
       <span style={{ flex: 1, height: 1.5, borderRadius: 1, background: "rgba(18,18,18,.12)" }} />
+      {/* 17 Dec toolbar comment: the count right-aligned, plain text in the secondary colour. */}
+      {unread > 0 && <span style={{ flex: "none", font: "400 13px/18px var(--font-sans)", color: "rgb(129,117,111)" }}>{unread} new</span>}
     </div>
   );
 }

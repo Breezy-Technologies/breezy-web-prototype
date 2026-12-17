@@ -41,8 +41,8 @@ import { BBox, LngLat, hashStr, pointInRings, ringBBox } from "@/lib/geo";
 import { accessNow, paywall, reportKey, spend, useEntitlements } from "@/lib/billing";
 import { BillingHost } from "@/components/billing/Paywall";
 import { PromoCard } from "@/components/billing/PromoCard";
-import { DESKTOP_CREDITS, getStarted, taskOf, useGetStarted, type Task } from "@/lib/getStarted";
-import { ContinueFromPhone, HandoffTip, WelcomeWeb, type Tip } from "@/components/home/Handoff";
+import { DESKTOP_CREDITS, REWARDS, REWARDS_KEY, getStarted, taskOf, useGetStarted, type Task } from "@/lib/getStarted";
+import { ContinueFromPhone, HandoffTip, WelcomeWeb, type Tip, type Welcome } from "@/components/home/Handoff";
 import { JOURNEYS, PHONE_MAP, landing as handoffLanding, phoneContinue, phoneSession, type Landing } from "@/lib/handoff/journeys";
 import { Checklist, Coach, CoachStep, EarnedToast } from "@/components/home/GetStarted";
 import { FirstSearchCelebration, claimFirstSearch } from "@/components/home/FirstSearch";
@@ -71,6 +71,8 @@ const BAR_BOTTOM = 70;
 // Camera zoom when a property's panel opens or a parcel is selected (review feedback: parcel-level view).
 
 const SEG_BTN: React.CSSProperties = { display: "flex", alignItems: "center", gap: 8, height: 40, padding: "0 16px", border: "none", borderRadius: 0, background: "transparent", font: "700 14px/20px var(--font-sans)", color: "rgb(18,18,18)", cursor: "pointer", whiteSpace: "nowrap" };
+
+const TOUR_TAIL = " Pick up right where you left off, or take a quick tour of Breezy on the web.";
 
 export default function HomeWeb() {
   const router = useRouter();
@@ -686,7 +688,7 @@ export default function HomeWeb() {
     setLand(L);
   }, []);
   const showAround = () => { setTip(null); getStarted.show(true); };
-  const [welcome, setWelcome] = useState<{ credits?: number; n: number; addr: string } | null>(null);
+  const [welcome, setWelcome] = useState<Welcome | null>(null);
   /** The comps in progress on the phone, opened here as they were. */
   const continueComps = () => {
     const l = phone.comps;
@@ -703,16 +705,17 @@ export default function HomeWeb() {
     const later = (f: () => void, ms: number) => setTimeout(f, ms);
     switch (L.from) {
       case "checklist": {
-        later(() => getStarted.show(true), 500);
         const next = getStarted.get().done.length < 4 ? ["Set up a buyer search", "Contact an owner", "Run your first comp", "Find underbuilt lots"][["buyer", "contact", "comps", "underbuilt"].findIndex(k => !getStarted.get().done.includes(k as Task))] : null;
-        later(() => setTip({ sel: "[data-gs-desktop]", credits: earned, sub: `Your checklist came with you, and opening Breezy here was its last iPhone task.${next ? ` Next up: ${next}.` : ""}`, tour: "Start the next one",
-          onTour: () => { setTip(null); const t = getStarted.get(); const k = (["buyer", "contact", "comps", "underbuilt"] as Task[]).find(x => !t.done.includes(x)); if (k) startTask(k); } }), 900);
+        // Every journey lands with "Welcome to web" (16 Dec): the checklist opens once it's closed.
+        later(() => setWelcome({ art: "/iso/alerts.png", credits: earned, cont: next ? "Continue my checklist" : "Open my checklist",
+          body: `Your checklist came with you, and opening Breezy here was its last iPhone task.${next ? ` Next up: ${next}.` : ""}${TOUR_TAIL}`, after: () => getStarted.show(true) }), 900);
         break;
       }
       case "reports": {
         const r = phone.compsReport;
         if (r) openSavedReport(r);
-        later(() => setTip({ sel: 'nav button[title="Reports"]', credits: earned, sub: `The comps report for ${r?.l.addr || "the home"} you saved on your iPhone, with room to edit and send it. Your ${phone.reports.length} reports from the phone are all in Reports.` , onTour: showAround }), 1100);
+        later(() => setWelcome({ art: "/iso/comps.png", credits: earned, cont: "Continue my report",
+          body: `The comps report for ${r?.l.addr || "the home"} you saved on your iPhone is open, with room to edit and send it. All ${phone.reports.length} of your reports are in Reports.${TOUR_TAIL}` }), 1600);
         break;
       }
       case "comps": {
@@ -720,7 +723,8 @@ export default function HomeWeb() {
         // on them, "Welcome to web": continue the comps, or take the tour (WelcomeWeb).
         phoneContinue.set(); setContOff(true);
         continueComps();
-        later(() => setWelcome({ credits: earned, n: phone.nComps, addr: phone.comps?.addr || "this home" }), 2600);
+        later(() => setWelcome({ art: "/iso/comps.png", credits: earned, cont: "Continue my comps",
+          body: `Your ${phone.nComps} comps for ${phone.comps?.addr || "this home"} came with you, now side by side on a full-size map.${TOUR_TAIL}` }), 2600);
         break;
       }
       case "map": {
@@ -728,17 +732,20 @@ export default function HomeWeb() {
         setHeat(PHONE_MAP.heat);
         fs.setF({ ...fDef(), ...PHONE_MAP.f });
         goPlace(DEFAULT_PLACE).then(() => map?.flyTo({ center: PHONE_MAP.center, zoom: PHONE_MAP.zoom, padding: { left: GAP + COL + GAP, right: 0, top: BAR_BOTTOM, bottom: 0 }, duration: 1200, essential: true }));
-        later(() => setTip({ sel: '[data-tour="all-filters"]', credits: earned, sub: "Silver Lake, with the filters you had on your iPhone (ROI 30%+, Build potential 40%+) and the same zoom. Every home they match is in the list.", onTour: showAround }), 1500);
+        later(() => setWelcome({ art: "/nav/map-iso.png", credits: earned, cont: "Continue on the map",
+          body: `Silver Lake, with the filters you had on your iPhone (ROI 30%+, Build potential 40%+) and the same zoom. Every home they match is in the list.${TOUR_TAIL}` }), 1800);
         break;
       }
       case "underbuilt": {
         const l = phone.ub;
         if (l) { setSoloL(l); setFlow({ l, kind: "ub" }); }
-        later(() => setTip({ sel: '[data-tour="detail-panel"]', credits: earned, sub: `The Max build for ${l?.addr || "this lot"} you were reading on your iPhone, next to the property. It's already unlocked: opening it here doesn't use your allowance.`, onTour: showAround }), 1300);
+        later(() => setWelcome({ art: "/iso/build.png", credits: earned, cont: "Continue my report",
+          body: `The Max build for ${l?.addr || "this lot"} you were reading on your iPhone is open beside the property. It's already unlocked, so it doesn't use a report.${TOUR_TAIL}` }), 1800);
         break;
       }
       default:
-        later(() => setTip({ sel: '[data-tour="getting-started"]', title: "You're logged in", credits: earned, sub: "Your saved homes, searches and reports from your iPhone are all here, on the big map. Opening Breezy here also ticked off a checklist task.", onTour: showAround }), 700);
+        later(() => setWelcome({ art: "/iso/alerts.png", credits: earned, cont: "Start exploring",
+          body: `Your saved homes, searches and reports from your iPhone are all here, on the big map.${TOUR_TAIL}` }), 700);
     }
   }, [land, ready, offline]); // eslint-disable-line react-hooks/exhaustive-deps
   // "Continue from your iPhone" (the other way in): the phone's comps in progress, at the top of Home.
@@ -838,6 +845,7 @@ export default function HomeWeb() {
   // Developer menu: preview each UX state on demand (snackbars, search errors / empty, no estimate).
   const devActions: DevAction[] = [
     { group: "Onboarding & activation", label: "Reset prototype (first visit)", icon: "ph-arrow-clockwise", run: resetPrototype },
+    { group: "Onboarding & activation", label: REWARDS ? "Rewards: hide (earn owner contacts)" : "Rewards: show (earn owner contacts)", icon: "ph-address-book", run: () => { try { if (REWARDS) sessionStorage.removeItem(REWARDS_KEY); else sessionStorage.setItem(REWARDS_KEY, "1"); } catch {} location.reload(); } },
     { group: "Onboarding & activation", label: "Make Breezy yours: reset", icon: "ph-sparkle", run: () => { getStarted.reset(); getStarted.show(); } },
     { group: "Onboarding & activation", label: "Restart onboarding", icon: "ph-arrow-counter-clockwise", run: () => { restartOnboarding(); getStarted.reset(); try { sessionStorage.removeItem(NUDGE_KEY); } catch {} router.push("/onboarding"); } },
     { group: "Snackbars", label: "Snackbar: neutral", icon: "ph-info", run: () => showToast("No property found", "neutral") },
@@ -1057,7 +1065,7 @@ export default function HomeWeb() {
       <Coach steps={coachSteps} task={tour?.task} paused={coachPaused} onExit={getStarted.end} />
       <Checklist left={navW + 12} onStart={startTask} />
       {tip && <HandoffTip tip={tip} onTour={tip.onTour} onClose={() => setTip(null)} />}
-      {welcome && <WelcomeWeb {...welcome} onContinue={() => setWelcome(null)} onTour={() => { setWelcome(null); showAround(); }} />}
+      {welcome && <WelcomeWeb {...welcome} onContinue={() => { setWelcome(null); welcome.after?.(); }} onTour={() => { setWelcome(null); showAround(); }} />}
       <EarnedToast onNext={startTask} hold={!!firstSearch} />
       {firstSearch && <FirstSearchCelebration s={firstSearch} onClose={() => setFirstSearch(null)} />}
     </>

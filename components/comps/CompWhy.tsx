@@ -6,7 +6,7 @@
 //   2. click it → the card is isolated: everything else dims and the card sits beside its
 //      full Comp analysis (the write-up, every factor, the Property comparability scores).
 //      This is the "modal instead of the side panel" from the 16 Dec #ws-web thread.
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { type Comp } from "@/lib/comps";
 import { type CompWhy as Why, type Subject, type SubjectRead, compWhy, subjectWhy } from "@/lib/compReasons";
@@ -71,7 +71,7 @@ export function MatchPill({ c, style, children, onOpen, still, hint }: { c: Comp
       <button ref={ref} className="cw-pill" data-on={tip} aria-label={`${c.score}% match: see why`} title={tip || coach ? undefined : `See why it's ${/^(8|11|18)/.test(String(c.score)) ? "an" : "a"} ${c.score}% match`} aria-haspopup="dialog"
         onPointerDown={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); clearTimeout(t.current); setTip(false); hintDone(); onOpen(); }}
         onMouseEnter={() => { if (coach) hintDone(); show(); }} onMouseLeave={hide} onFocus={() => setTip(true)} onBlur={() => setTip(false)} style={style}>
-        {children}<i className="ph-bold ph-caret-down" style={{ fontSize: 10, marginLeft: -1, opacity: .7 }} />
+        {children}<i className="ph-bold ph-arrows-out-simple" aria-hidden style={{ fontSize: 11, marginLeft: 1, opacity: .75 }} />
       </button>
       {tip && <WhyTip anchor={ref.current} why={why} score={c.score} onEnter={() => clearTimeout(t.current)} onLeave={hide} />}
       {coach && !tip && <Coach anchor={ref.current} onDone={hintDone} />}
@@ -84,43 +84,110 @@ export function MatchPill({ c, style, children, onOpen, still, hint }: { c: Comp
  *  is ringed (white ring + soft halo), a white callout sits under it. The pill still takes
  *  hover and click through the hole; a click anywhere else, Got it or Escape dismisses. */
 function Coach({ anchor, onDone }: { anchor: HTMLElement | null; onDone: () => void }) {
+  return <Spotlight target={() => anchor} title="Why is it a match?" body="Hover the match % for Breezy AI's reasons, or click it for the full analysis." cta="Got it" onDone={onDone} onOutside={onDone} />;
+}
+
+/** The spotlight (dim with a rounded hole round `target`, white ring, callout beside it).
+ *  `target` is read every frame, so it follows scrolling; it hides while a modal is up
+ *  ([data-blocks-hint]) or while the target is scrolled out of its list ([data-cards]). */
+export function Spotlight({ target, title, body, kicker = "Breezy AI", step, cta, skip, onDone, onSkip, onOutside, radius = 999, pad = 4, watch }: {
+  target: () => HTMLElement | null; title: string; body: React.ReactNode; kicker?: string; step?: string; cta?: string; skip?: string;
+  onDone?: () => void; onSkip?: () => void; onOutside?: () => void; radius?: number; pad?: number;
+  /** Called every frame with the target, e.g. to notice that it changed. */ watch?: (el: HTMLElement) => void;
+}) {
   const [b, setB] = useState<{ x: number; y: number; w: number; h: number; hide: boolean } | null>(null);
+  const w = useRef(watch); w.current = watch;
   useEffect(() => {
-    if (!anchor) return;
     let raf = 0;
-    // Waits while a modal is up (e.g. "Welcome to web" after the iPhone handoff: [data-blocks-hint]).
-    const place = () => { const a = anchor.getBoundingClientRect(); const box = anchor.closest("[data-cards]")?.getBoundingClientRect();
-      setB({ x: a.left - 4, y: a.top - 4, w: a.width + 8, h: a.height + 8, hide: !!document.querySelector("[data-blocks-hint]") || (!!box && (a.top < box.top || a.bottom > box.bottom)) }); raf = requestAnimationFrame(place); };
+    const place = () => {
+      const el = target();
+      if (el) {
+        const a = el.getBoundingClientRect(); const box = el.closest("[data-cards]")?.getBoundingClientRect();
+        setB({ x: a.left - pad, y: a.top - pad, w: a.width + pad * 2, h: a.height + pad * 2, hide: !a.width || !!document.querySelector("[data-blocks-hint]") || (!!box && (a.top < box.top || a.bottom > box.bottom)) });
+        w.current?.(el);
+      } else setB(null);
+      raf = requestAnimationFrame(place);
+    };
     place();
-    const k = (e: KeyboardEvent) => { if (e.key === "Escape") onDone(); };
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape") (onOutside ?? onSkip ?? onDone)?.(); };
     window.addEventListener("keydown", k);
     return () => { cancelAnimationFrame(raf); window.removeEventListener("keydown", k); };
-  }, [anchor, onDone]);
+  }, [target, pad, onDone, onSkip, onOutside]);
   if (!b || b.hide) return null;
-  // The four clear panels round the hole catch the clicks that dismiss; the dim is the ring's
-  // giant shadow, so the hole keeps the pill's rounded shape (as the guide's).
-  const shield = (st: React.CSSProperties) => <div className="cw-anim" onClick={onDone} onWheel={onDone} style={{ position: "fixed", pointerEvents: "auto", ...st }} />;
-  const cx = Math.max(12, Math.min(b.x - 8, window.innerWidth - 312));
+  // The four clear panels round the hole catch the clicks (dismiss, or nothing); the dim is
+  // the ring's giant shadow, so the hole keeps the target's rounded shape (as the guide's).
+  const shield = (st: React.CSSProperties) => <div className="cw-anim" onClick={onOutside} onWheel={onOutside} style={{ position: "fixed", pointerEvents: "auto", ...st }} />;
+  const W = 300, cx = Math.max(12, Math.min(b.x + b.w / 2 - W / 2, window.innerWidth - W - 12));
+  const below = b.y + b.h + 14 + 170 < window.innerHeight;
+  const ay = below ? { top: b.y + b.h + 14 } : { bottom: window.innerHeight - b.y + 14 };
+  const ax = Math.max(16, Math.min(W - 28, b.x + b.w / 2 - cx - 6));
   return createPortal(
     <div style={{ position: "fixed", inset: 0, zIndex: 900, pointerEvents: "none" }}>
-      <div className="cw-anim" style={{ position: "fixed", left: b.x, top: b.y, width: b.w, height: b.h, borderRadius: 999, boxShadow: "0 0 0 2px rgb(253,252,252),0 0 0 7px rgba(253,252,252,.22),0 0 0 300vmax rgba(18,15,14,.52)", animation: "cw-dim .25s ease both" }} />
+      <div className="cw-anim" style={{ position: "fixed", left: b.x, top: b.y, width: b.w, height: b.h, borderRadius: radius, boxShadow: "0 0 0 2px rgb(253,252,252),0 0 0 7px rgba(253,252,252,.22),0 0 0 300vmax rgba(18,15,14,.52)", animation: "cw-dim .25s ease both" }} />
       {shield({ left: 0, top: 0, right: 0, height: Math.max(0, b.y) })}
       {shield({ left: 0, top: b.y + b.h, right: 0, bottom: 0 })}
       {shield({ left: 0, top: b.y, width: Math.max(0, b.x), height: b.h })}
       {shield({ left: b.x + b.w, top: b.y, right: 0, height: b.h })}
-      <div role="dialog" aria-label="Why is it a match?" className="cw-anim" style={{ position: "fixed", left: cx, top: b.y + b.h + 14, width: 300, boxSizing: "border-box", padding: 16, borderRadius: 16, background: PAPER, boxShadow: "0 12px 32px rgba(0,0,0,.24)", pointerEvents: "auto", animation: "cw-pop .25s ease both" }}>
-        <span aria-hidden style={{ position: "absolute", left: Math.max(16, b.x - cx + 18), top: -6, width: 12, height: 12, background: PAPER, transform: "rotate(45deg)", borderRadius: 2 }} />
+      <div role="dialog" aria-label={title} className="cw-anim" style={{ position: "fixed", left: cx, ...ay, width: W, boxSizing: "border-box", padding: 16, borderRadius: 16, background: PAPER, boxShadow: "0 12px 32px rgba(0,0,0,.24)", pointerEvents: "auto", animation: "cw-pop .25s ease both" }}>
+        <span aria-hidden style={{ position: "absolute", left: ax, [below ? "top" : "bottom"]: -6, width: 12, height: 12, background: PAPER, transform: "rotate(45deg)", borderRadius: 2 }} />
         <span style={{ position: "relative", display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
           <span style={{ width: 22, height: 22, borderRadius: 7, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(108,72,180,.12)", color: PURPLE }}><i className="ph-fill ph-sparkle" style={{ fontSize: 13 }} /></span>
-          <span style={{ font: "700 12px/16px var(--font-sans)", color: MUTED }}>Breezy AI</span>
+          <span style={{ flex: 1, font: "700 12px/16px var(--font-sans)", color: MUTED }}>{kicker}</span>
+          {step && <span style={{ font: "400 12px/16px var(--font-sans)", color: MUTED }}>{step}</span>}
         </span>
-        <span style={{ display: "block", font: "700 15px/20px var(--font-sans)", color: INK }}>Why is it a match?</span>
-        <span style={{ display: "block", marginTop: 4, font: "400 13px/19px var(--font-sans)", color: "rgb(77,71,69)" }}>Hover the match % for Breezy AI's reasons, or click it for the full analysis.</span>
-        <span style={{ display: "flex", justifyContent: "flex-end", marginTop: 14 }}>
-          <button onClick={onDone} className="btn-dark" style={{ height: 32, padding: "0 14px", fontSize: 13 }}>Got it</button>
-        </span>
+        <span style={{ position: "relative", display: "block", font: "700 15px/20px var(--font-sans)", color: INK }}>{title}</span>
+        <span style={{ position: "relative", display: "block", marginTop: 4, font: "400 13px/19px var(--font-sans)", color: "rgb(77,71,69)" }}>{body}</span>
+        {(cta || skip) && (
+          <span style={{ position: "relative", display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 8, marginTop: 14 }}>
+            {skip && <button onClick={onSkip} className="btn-ghost" style={{ height: 32, padding: "0 10px", border: "none", borderRadius: 9999, background: "none", font: "400 13px/16px var(--font-sans)", color: MUTED, cursor: "pointer" }}>{skip}</button>}
+            {cta && <button onClick={onDone} className="btn-dark" style={{ height: 32, padding: "0 14px", fontSize: 13 }}>{cta}</button>}
+          </span>
+        )}
       </div>
     </div>, document.body);
+}
+
+/* The Include / Exclude walkthrough (16 Dec design sync, James: show that excluding a comp
+   changes the estimate, "heavy-handed"). Once per session, right after the match % hint:
+   1. the Included switch of the sold comp furthest from the average $/ft² is ringed (scrolled
+      into view): "Try it: exclude this comp" (only the
+      switch takes clicks; Skip or Escape ends it);
+   2. once it's switched, the estimate is ringed with the change: "$1.42m → $1.38m". */
+const INC_KEY = "bz-include-guide";
+const fmtEst = (t: string) => t.replace(/\s+/g, " ").trim();
+export function IncludeGuide({ ready }: { ready: boolean }) {
+  const [step, setStep] = useState<0 | 1 | 2>(0);
+  const before = useRef(""); const state0 = useRef<string | null>(null);
+  const [after, setAfter] = useState("");
+  useEffect(() => {
+    if (!ready) return;
+    try { if (sessionStorage.getItem(INC_KEY) === "1") return; } catch {}
+    let t: any;
+    const go = () => { clearTimeout(t); t = setTimeout(() => { const el = document.querySelector("[data-include]"); if (el) { el.scrollIntoView({ block: "center", behavior: "smooth" }); setStep(s => s || 1); } }, 700); };
+    if (hintSeen()) go(); else window.addEventListener(HINT_KEY, go);
+    return () => { clearTimeout(t); window.removeEventListener(HINT_KEY, go); };
+  }, [ready]);
+  const done = () => { try { sessionStorage.setItem(INC_KEY, "1"); } catch {} setStep(0); };
+  const est = () => [...document.querySelectorAll<HTMLElement>("[data-comps-est]")].find(e => e.getBoundingClientRect().width > 0) ?? null;
+  const sw = useCallback(() => document.querySelector<HTMLElement>("[data-include]"), []);
+  const estT = useCallback(est, []);
+  if (step === 1) return (
+    <Spotlight target={sw} radius={14} pad={6} step="1 of 2" title="Try it: exclude this comp"
+      body="Not a good match? Switch it off and Breezy takes it out of your estimate straight away. Watch the price change."
+      skip="Skip" onSkip={done}
+      watch={el => {
+        const s = el.textContent || "";
+        if (state0.current == null) { state0.current = s; before.current = fmtEst(est()?.textContent || ""); }
+        else if (s !== state0.current) setTimeout(() => setStep(2), 350);
+      }} />
+  );
+  if (step === 2) return (
+    <Spotlight target={estT} radius={12} pad={8} step="2 of 2" title="Your estimate just updated"
+      body={<>{before.current && after && before.current !== after ? <><s style={{ color: MUTED }}>{before.current}</s> → <b style={{ color: INK }}>{after}</b>. </> : null}Every comp you include or exclude changes the estimate live. Switch it back on any time.</>}
+      cta="Got it" onDone={done} onOutside={done}
+      watch={el => { const v = fmtEst(el.textContent || ""); if (v !== after) setAfter(v); }} />
+  );
+  return null;
 }
 
 /** Hover popover: the headline, two lines of the write-up, the top factors. */

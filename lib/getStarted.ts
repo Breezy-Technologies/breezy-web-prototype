@@ -36,6 +36,12 @@ export const taskOf = (createKey: string) => TASKS.find(t => t.create === create
  *  computer · Full-size map · +5 owner contacts". Earned on web by logging in with the QR
  *  (any journey, lib/handoff/journeys.ts); shown done at the top of the web checklist. */
 export const DESKTOP_CREDITS = 5;
+/** The reward system (owner contacts earned for tasks and for opening the web): off for now
+ *  (17 Dec, William's toolbar comment and the 16 Dec design sync: "remove the reward system for
+ *  the time being"). Off, nothing is earned or shown; the tasks and their guides stay.
+ *  Dev menu → Onboarding & activation → Rewards: show / hide (session, reloads the page). */
+export const REWARDS_KEY = "bz-rewards";
+export const REWARDS = typeof window !== "undefined" && (() => { try { return sessionStorage.getItem(REWARDS_KEY) === "1"; } catch { return false; } })();
 export type Earned = { task: Task | "bonus"; credits: number; at: number };
 type State = { done: Task[]; tour: { task: Task; stage: Stage } | null; open: boolean; last: Earned | null; desktop: boolean };
 const KEY = "bz-get-started";
@@ -56,6 +62,7 @@ const snap = () => { load(); return state; };
 const SERVER: State = { done: [], tour: null, open: false, last: null, desktop: false };
 
 function addContacts(n: number) {
+  if (!REWARDS) return;
   const s = billing.get();
   billing.set({ credits: { ...s.credits, contacts: s.credits.contacts + n } });
 }
