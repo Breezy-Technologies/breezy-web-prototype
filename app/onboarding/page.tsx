@@ -79,7 +79,7 @@ export default function Onboarding() {
     if (k === "landing-others") { setJv({ landing: "others" }); setStep("landing"); }
     else if (k === "landing") { setJv({ landing: "breezy" }); setStep("landing"); }
     else if (k === "market-err") { setErrPlace("Austin, Texas"); setStep("market"); }
-    else if (k === "building") { setJv({ building: true }); setStep("builder"); }
+    else if (k === "building") { const all: Partial<Record<SigK, boolean>> = {}; SIGNALS.forEach(x => { all[x.k] = true; }); setAns(all); setJv({ building: true }); setStep("builder"); }
     else if (k === "builder-returning") setStep("builder");
     else if (k === "code") { setJv({ sent: true }); setStep("signup"); }
     else if ((STEPS as readonly string[]).includes(k)) setStep(k as Step);

@@ -779,6 +779,8 @@ export default function HomeWeb() {
     setTimeout(() => setRadarAsk(signupInfo()), 900);
   } }), delay);
   useEffect(() => {
+    // A jump from the Journeys panel (?j=) sets its own state: don't replay a leftover sign-up step over it.
+    if (new URLSearchParams(location.search).get("j")) return;
     let st: string | null = null;
     try { st = sessionStorage.getItem("bz-signup"); } catch {}
     if (st === "alerts") { setRadarAsk(signupInfo()); return; }
