@@ -90,10 +90,11 @@ function Coach({ anchor, onDone }: { anchor: HTMLElement | null; onDone: () => v
 /** The spotlight (dim with a rounded hole round `target`, white ring, callout beside it).
  *  `target` is read every frame, so it follows scrolling; it hides while a modal is up
  *  ([data-blocks-hint]) or while the target is scrolled out of its list ([data-cards]). */
-export function Spotlight({ target, title, body, kicker = "Breezy AI", step, cta, skip, onDone, onSkip, onOutside, radius = 999, pad = 4, watch, also }: {
+export function Spotlight({ target, title, body, kicker = "Breezy AI", step, cta, skip, onDone, onSkip, onOutside, radius = 999, pad = 4, watch, also, lock }: {
   target: () => HTMLElement | null; title: string; body: React.ReactNode; kicker?: string; step?: string; cta?: string; skip?: string;
   /** More elements lit through the dim, each with the same white ring (e.g. a card's pin and its
    *  preview on the map, Home's walkthrough). They're shown, not clickable. */ also?: () => (HTMLElement | null)[];
+  /** The target is shown, not clickable (Home's walkthrough: the lit feed card doesn't open). */ lock?: boolean;
   onDone?: () => void; onSkip?: () => void; onOutside?: () => void; radius?: number; pad?: number;
   /** Called every frame with the target, e.g. to notice that it changed. */ watch?: (el: HTMLElement) => void;
 }) {
@@ -144,6 +145,7 @@ export function Spotlight({ target, title, body, kicker = "Breezy AI", step, cta
       {shield({ left: 0, top: b.y + b.h, right: 0, bottom: 0 })}
       {shield({ left: 0, top: b.y, width: Math.max(0, b.x), height: b.h })}
       {shield({ left: b.x + b.w, top: b.y, right: 0, height: b.h })}
+      {lock && <div onClick={e => e.stopPropagation()} style={{ position: "fixed", left: b.x, top: b.y, width: b.w, height: b.h, pointerEvents: "auto", cursor: "default" }} />}
       <div role="dialog" aria-label={title} className="cw-anim" style={{ position: "fixed", left: cx, ...ay, width: W, boxSizing: "border-box", padding: 16, borderRadius: 16, background: PAPER, boxShadow: "0 12px 32px rgba(0,0,0,.24)", pointerEvents: "auto", animation: "cw-pop .25s ease both" }}>
         <span aria-hidden style={{ position: "absolute", left: ax, [below ? "top" : "bottom"]: -6, width: 12, height: 12, background: PAPER, transform: "rotate(45deg)", borderRadius: 2 }} />
         <span style={{ position: "relative", display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>

@@ -249,26 +249,28 @@ function Landing({ opps, onNearMe, onManual, startMode }: { opps: Listing[]; onN
   const [ci, setCi] = useState(-1);
   const [busy, setBusy] = useState(false);
   const show = opps.slice(0, 16);
-  const cycle = show.slice(0, 8);
+  // Every pin shown takes part, so any of them can be picked (18 Dec toolbar comment).
+  const cycle = show;
+  const [round, setRound] = useState(0); // restarts the timer when a pin is picked again
   const STEP_MS = 5000;
   useEffect(() => {
     if (!auto) return;
     const t = setTimeout(() => setMode("breezy"), 2600);
     return () => clearTimeout(t);
   }, [auto]);
+  // One home every STEP_MS; picking a pin shows that home and starts its timer from there.
   useEffect(() => {
     if (mode !== "breezy" || !cycle.length) { setCi(-1); return; }
-    let i = 0;
-    const first = setTimeout(() => setCi(0), 900);
-    const id = setInterval(() => { i = (i + 1) % cycle.length; setCi(i); }, STEP_MS);
-    return () => { clearTimeout(first); clearInterval(id); };
-  }, [mode, cycle.length]); // eslint-disable-line react-hooks/exhaustive-deps
+    const t = ci < 0 ? setTimeout(() => setCi(0), 900) : setTimeout(() => setCi(i => (i + 1) % cycle.length), STEP_MS);
+    return () => clearTimeout(t);
+  }, [mode, ci, round, cycle.length]);
+  const pick = (l: Listing) => { const i = cycle.findIndex(x => x.id === l.id); if (i < 0) return; setAuto(false); setMode("breezy"); setCi(i); setRound(r => r + 1); };
   const sel = ci >= 0 ? cycle[ci] : null;
   const seg = (m: "others" | "breezy", lb: string) => (
     <button onClick={() => { setAuto(false); setMode(m); }} style={{ height: 32, padding: "0 14px", whiteSpace: "nowrap", border: "none", borderRadius: 9999, cursor: "pointer", font: "700 13px/16px var(--font-sans)", background: mode === m ? "var(--ink)" : "transparent", color: mode === m ? "var(--paper)" : "var(--fg-2)", transition: "background .25s, color .25s" }}>{lb}</button>
   );
   return <>
-    {mode === "others" ? <PricePills items={show} /> : <OppPins pulse items={show} shown={() => true} labels selId={sel?.id} />}
+    {mode === "others" ? <PricePills items={show} /> : <OppPins pulse items={show} shown={() => true} labels selId={sel?.id} onPick={pick} />}
     <div style={{ position: "fixed", left: `calc(50% + ${(PAD + PANEL) / 2}px)`, top: 22, transform: "translateX(-50%)", zIndex: 45, display: "flex", gap: 2, padding: 3, borderRadius: 9999, background: "var(--paper)", boxShadow: "0 6px 18px rgba(30,18,12,.12)" }}>
       {seg("others", "What others see")}{seg("breezy", "What Breezy sees")}
     </div>
@@ -280,7 +282,7 @@ function Landing({ opps, onNearMe, onManual, startMode }: { opps: Listing[]; onN
           <span style={{ width: 76, height: 26, background: "var(--ink)", WebkitMask: "url(/brand/splash-wordmark.svg) left center/contain no-repeat", mask: "url(/brand/splash-wordmark.svg) left center/contain no-repeat" }} />
           <a href="/login" className="btn-soft" style={{ height: 34, padding: "0 14px", fontSize: 14, textDecoration: "none" }}>Log in</a>
         </div>
-        {sel ? <LiteProperty key={sel.id} l={sel} i={ci} n={cycle.length} ms={STEP_MS} /> : <LiteIntro ls={opps} others={mode === "others"} />}
+        {sel ? <LiteProperty key={`${sel.id}-${round}`} l={sel} i={ci} n={cycle.length} ms={STEP_MS} /> : <LiteIntro ls={opps} others={mode === "others"} />}
       </div>
       <div style={{ flex: "none", display: "flex", flexDirection: "column", gap: 10, padding: "16px 28px 22px", boxShadow: "inset 0 1px 0 rgba(13,12,12,.06)" }}>
         <span style={{ ...titleS, fontSize: 30, textAlign: "center" }}>Your next deal lives here</span>
@@ -467,7 +469,7 @@ function Builder({ opps, all, area, ans, setAns, onDone, onBack, startBuilding }
       <BackBtn onClick={onBack} />
       {building ? (
         <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16, textAlign: "center" }}>
-          <img src="/iso/radar.gif" alt="" style={{ width: 160, height: 160 }} />
+          <img src="/iso/radar-clear.webp" alt="" style={{ width: 160, height: 160 }} />
           <span style={{ ...titleS, fontSize: 28 }}>Personalizing your Market Radar…</span>
           <span style={bodyS}>{added} of {SIGNALS.length} signals on in {area}</span>
         </div>

@@ -37,8 +37,10 @@ export function HomeTour({ items, onHover, onDone, mapLeft = 520, startAt = 0 }:
     if (!l) { onHover(null); setHeat("roi"); return; }
     onHover(l.id);
     document.querySelector<HTMLElement>(`[data-feed-id="${l.id}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" });
-    // The home in the middle of the free map, so its pin and preview are in view.
-    if (map) { const w = map.getContainer().clientWidth; map.easeTo({ center: [l.lng, l.lat], offset: [(mapLeft + w) / 2 - w / 2, 40], duration: 800 }); }
+    // The pin and its preview card, together, in the middle of the free map (18 Dec toolbar
+    // comment): the card sits above the pin (~300 px), so the pin goes half a card below centre.
+    // The map's padding already leaves out the left column, so only the vertical offset is needed.
+    if (map) map.easeTo({ center: [l.lng, l.lat], offset: [0, 160], duration: 800 });
   }, [i]); // eslint-disable-line react-hooks/exhaustive-deps
   // Keep this step's home lit while the step is open: the map's own hover handling (a pin or
   // preview left mid-pan) can clear it, which took the preview card away.
@@ -66,7 +68,7 @@ export function HomeTour({ items, onHover, onDone, mapLeft = 520, startAt = 0 }:
     : S.k === "ub" ? { lb: "Max build", v: `${siteOf(l).ub}%`, c: "rgb(147,89,75)" }
     : (() => { const pr = ledger(p, sc.rec, {}).profit; return { lb: "Profit potential", v: pr > 0 ? shortPrice(pr) : "None", c: "rgb(13,87,57)" }; })();
   return (
-    <Spotlight key={l.id} target={target} also={also} radius={26} pad={6} kicker="Get to know Breezy" step={`${i + 1} of ${n}`}
+    <Spotlight key={l.id} target={target} also={also} lock radius={26} pad={6} kicker="Get to know Breezy" step={`${i + 1} of ${n}`}
       title={S.title}
       body={<>
         {S.body}

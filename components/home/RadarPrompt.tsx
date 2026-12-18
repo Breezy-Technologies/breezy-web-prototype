@@ -14,7 +14,7 @@ export function RadarPrompt({ area, onGo, onClose }: { area: string; onGo: () =>
     <div onClick={onClose} style={{ position: "fixed", inset: 0, zIndex: 400, background: "rgba(23,17,16,.24)", animation: "fadeIn .2s ease both" }}>
       <div role="dialog" aria-label="Personalize your Market Radar" onClick={e => e.stopPropagation()}
         style={{ position: "absolute", left: "50%", top: "50%", width: 440, maxWidth: "calc(100vw - 32px)", display: "flex", flexDirection: "column", alignItems: "center", gap: 14, padding: "28px 28px 22px", borderRadius: 28, background: "var(--paper)", boxShadow: "0 24px 70px rgba(30,18,12,.28)", textAlign: "center", animation: "bzModalIn .4s cubic-bezier(.2,.8,.2,1) both" }}>
-        <img src="/iso/radar.gif" alt="" style={{ width: 128, height: 128 }} />
+        <img src="/iso/radar-clear.webp" alt="" style={{ width: 128, height: 128 }} />
         <span style={{ font: "300 30px/36px var(--font-sans)", letterSpacing: "-.02em" }}>Personalize your Market Radar</span>
         <span style={{ font: "400 15px/22px var(--font-sans)", color: "var(--fg-2)", textWrap: "pretty" } as React.CSSProperties}>
           Pick the opportunities Breezy should watch for you in {area}. It takes a minute, and your For you feed follows it.
