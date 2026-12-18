@@ -39,9 +39,19 @@ Branch `claude/zen-bardeen-7bwxtz`, kept off `main` until reviewed.
 | 9–11 | **Freebie tour** | plan | Her three cards as a callout tour on the real map (the Coach / spotlight pattern already in Home), on real Silver Lake lots: comps estimate, Max build, Profit potential. |
 | 12–13 | **Trial + paywall** | trial / pay | **Stripe, not the App Store:** the existing web `OfferSheet` (17 Dec, already matched to the mobile sheet: Yearly / Monthly, "Due today $0.00", "You'll continue securely with Stripe", promo code, no Restore purchase) with the existing trial timeline. Prices from `lib/pricing.config.ts`. Declining keeps the current "locked tile" behaviour. |
 
-## To confirm
+## Decided (18 Dec)
 
-- Whether the web landing keeps a marketing-style intro (steps 1–3) or starts at Market, since web sign-ups come from `app.breezy.com/signup` (Feng's question, #ws-web 17 Dec).
-- Paywall placement: straight after the tour (mobile), or only at the point of need (web today).
-- Notifications on web: email alerts only, or also browser push.
-- Existing users who skip the radar builder (Yuliia's blocker 1, BREEZY-8344): a "Personalize your Market Radar" empty state on For you.
+- **Order:** follow mobile, builder first (16 Dec design sync, Jimsy; Ann and Christian agreed: consistent is better). Trim the copy to mobile's.
+- **Web real estate:** a wider panel, a hint of the scoring and the estimate, no "Learn more" flip; move on by itself after the scan; no house numbers on the map (16 Dec sync).
+- **Paywall:** new web sign-ups must go through it (#ws-web 17 Dec, Jimsy); it opens as Home lands (William) and can't be dismissed, with the map visible behind it. Trial-ended and churned users: dismissable, then free browsing.
+- **Alerts:** email (William).
+- **Market step:** "near me" uses the demo location; Enter my market opens the search. Jimsy kept location / enter address as it is ("this is fine").
+
+## Built
+
+See the Onboarding section of `CLAUDE.md`: `app/onboarding/page.tsx`, `components/home/RadarAlerts.tsx`, the `required` paywall in `components/billing/Paywall.tsx`, the hand-off in `app/home/page.tsx`.
+
+## Still open
+
+- Breezy 1.0 users onboarding into Nimbus on web (Christian's proposal).
+- Ann and Christian's updated mobile landing and onboarding (17 Dec): re-check the copy when it lands.

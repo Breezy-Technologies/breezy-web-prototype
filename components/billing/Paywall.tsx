@@ -116,7 +116,7 @@ const MOBILE_FEATURES: { f: Feature[]; img: string; t: string; d: string; tag?: 
   { f: ["alerts"], img: "/paywall/alerts.png", t: "Market Radar alerts", d: "See new opportunities first" },
   { f: ["assistant"], img: "/paywall/assistant.png", t: "AI Assistant & notes", d: "Ask anything about a property or your market." },
 ];
-function OfferSheet({ onClose, onDone, feature, title, kicker, onToast, preview }: { onClose: () => void; onDone: () => void; feature?: Feature; title?: string; kicker?: string; onToast?: (t: string, tone?: "positive" | "neutral" | "negative") => void; preview?: boolean }) {
+function OfferSheet({ onClose, onDone, feature, title, kicker, onToast, preview, required }: { onClose: () => void; onDone: () => void; feature?: Feature; title?: string; kicker?: string; onToast?: (t: string, tone?: "positive" | "neutral" | "negative") => void; preview?: boolean; required?: boolean }) {
   const s = useBilling();
   const W = PRICING.paywall;
   const win = s.status === "none" ? winOffer(s.segment) : null;
@@ -133,10 +133,10 @@ function OfferSheet({ onClose, onDone, feature, title, kicker, onToast, preview 
   const billed = plan === "yearly" ? `Billed as ${money(W.yearlyTotal)}/year.` : `Billed as ${money(W.monthly)}/month.`;
   const toast = (t: string) => onToast?.(t, "neutral");
   useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); onClose(); } };
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); if (!required) onClose(); } };
     window.addEventListener("keydown", k, true);
     return () => window.removeEventListener("keydown", k, true);
-  }, [onClose]);
+  }, [onClose, required]);
   const card = (id: "yearly" | "monthly") => {
     const on = plan === id;
     return (
@@ -155,10 +155,12 @@ function OfferSheet({ onClose, onDone, feature, title, kicker, onToast, preview 
     );
   };
   return createPortal(
-    <div onClick={onClose} style={{ position: "fixed", inset: 0, zIndex: 420, background: "rgba(23,17,16,.32)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16, animation: "fadeIn .2s ease both" }}>
+    // A required paywall (new web sign-ups, 18 Dec: "they can't get in, but they see some of it
+    // in the background") can't be dismissed and veils the map more lightly.
+    <div onClick={required ? undefined : onClose} style={{ position: "fixed", inset: 0, zIndex: 420, background: required ? "rgba(23,17,16,.2)" : "rgba(23,17,16,.32)", backdropFilter: required ? "blur(2px)" : undefined, WebkitBackdropFilter: required ? "blur(2px)" : undefined, display: "flex", alignItems: "center", justifyContent: "center", padding: 16, animation: "fadeIn .2s ease both" }}>
       <div role="dialog" aria-label={head} onClick={e => e.stopPropagation()} className="no-scrollbar"
         style={{ position: "relative", width: 880, maxWidth: "100%", maxHeight: "calc(100vh - 32px)", overflowY: "auto", display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(380px,1fr))", borderRadius: 28, background: PAPER, boxShadow: "0 24px 70px rgba(30,18,12,.28)", animation: "flowRise .45s cubic-bezier(.2,.8,.2,1) both" }}>
-        <button onClick={onClose} aria-label="Close" style={{ position: "absolute", right: 14, top: 14, zIndex: 1, width: 36, height: 36, border: "none", borderRadius: 9999, background: "rgb(241,239,238)", color: INK, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}><i className="ph-bold ph-x" /></button>
+        {!required && <button onClick={onClose} aria-label="Close" style={{ position: "absolute", right: 14, top: 14, zIndex: 1, width: 36, height: 36, border: "none", borderRadius: 9999, background: "rgb(241,239,238)", color: INK, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}><i className="ph-bold ph-x" /></button>}
         {/* Left: the title and what's included, as on mobile */}
         <div style={{ display: "flex", flexDirection: "column", gap: 22, padding: "40px 40px 36px" }}>
           {/* Generic whatever opened it (16 Dec design sync): no "… are part of Agents Pro" line
@@ -514,13 +516,13 @@ export function BillingHost({ onToast }: { onToast: Toast }) {
     // Dev menu → View paywall opens one version directly; otherwise the journey's setting
     // (Dev menu → Paywall → Use in the journey) decides.
     // (A saved "mobile" from before 27 Nov falls back to web.)
-    const version = r.version ?? (s.paywallStyle === "holiday" ? "holiday" : "web");
+    const version = r.required ? "web" : r.version ?? (s.paywallStyle === "holiday" ? "holiday" : "web"); // the required paywall is the web sheet (it has no × to hide on the holiday one)
     // The holiday paywall (26 Nov): Essential / Unlimited at full prices (no iPhone offer on the web).
     // A trial is on offer for previews, win-back and new users; otherwise the plan is bought now.
     const win = s.status === "none" ? winOffer(s.segment) : null;
     const trial = !!r.preview || !!win || (s.status === "none" && s.segment === "new2");
     if (version === "holiday") return <HolidayPaywall trial={trial} days={win ? win.trialDays : s.trialVariant} preview={r.preview} onClose={close} onDone={pv} />;
-    return <OfferSheet onToast={onToast} preview={r.preview} feature={r.feature} kicker={r.kicker} onClose={close} onDone={r.preview ? () => { onToast("Preview: nothing was started", "neutral"); close(); } : onDone} />;
+    return <OfferSheet onToast={onToast} preview={r.preview} required={r.required} feature={r.feature} kicker={r.kicker} onClose={close} onDone={r.preview ? () => { onToast("Preview: nothing was started", "neutral"); close(); } : onDone} />;
   }
   return <UpsellSheet feature={r.feature} then={r.then} onClose={close} onToast={onToast} />;
 }

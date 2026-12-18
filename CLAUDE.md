@@ -35,22 +35,25 @@ Both routes share **one Mapbox GL map** that lives in the root layout (`componen
 
 Env keys are listed in `.env.example`, set locally in `.env.local`, and stored for deploys in the Vercel project settings. They are never committed. `lib/config.ts` reads them.
 
-## Onboarding (`/onboarding`): V5 flow, 8 steps
+## Onboarding (`/onboarding`): the mobile flow on web (18 Dec, branch `claude/zen-bardeen-7bwxtz`)
 
-`STEPS = where → radar → comps → ub → roi → heat → signup → cards`
+Adapted from Ann's mobile control flow (activation-ab.vercel.app/control) after the 16 Dec design sync (Jimsy: follow the mobile order, builder first; trim the copy to mobile's; use the web's room: a wider panel, a hint of the scoring and the estimate, no "Learn more" flip; don't stall after the scan; no house numbers on the map) and #ws-web 17 Dec (Jimsy: **new web sign-ups must go through the paywall**; Stripe, for discounts). Plan and mapping: `docs/onboarding-mobile-to-web.md`.
 
-1. **where**: pick an area (search, or the Silver Lake / Echo Park chips: the demo is anchored there). The outline draws with the inner-glow edge.
-2. **radar**: scan the area. Special opportunity pins (`OppPins`) pop in with a wave delay and a double pulse ring.
-3. **comps / ub / roi**: three "freebie" cards, each with its art (`FreebieArt`): the sparkle GIF for comps, the build render for Underbuilt, a graduated gauge for ROI. Flip cards show "Learn more".
-4. **heat**: heat map and market alerts are **merged** into one step, and the hexes reveal in a wave (`heatWave` / `heatWaveEnd`).
-5. **signup**: brand modal (bold clay count, centred text) with Google sign-in.
-6. **cards**: personalisation. One swipe card per signal (`OppCard`):
-   - Each card has an isometric render (`public/iso/card-*.png`) and a background tinted to match it.
-   - Art and text enter on a stagger. The card has a fixed height (330–540 px).
-   - Pointer-drag to swipe (110 px threshold). The footer stays pinned with Restart and Skip / Build my feed.
-   - Pins keep pulsing.
+`STEPS = landing → market → scan → builder → ready → signup → name → comps → ub → roi → heat`, then `/home`.
 
-The picks are saved in `AppState` (sessionStorage) and seed Home's For you feed.
+1. **landing**: the floating panel (480 px, the `/login` layout) over the live map: "Your next deal lives here", **Find opportunities near me** (the demo location, Silver Lake; no fake OS dialog), Enter my market instead, Log in (→ `/login`, QR). On the map, "What others see" (plain price pills) turns into "What Breezy sees" (the signal pins with labels) after 2.6 s, then a property card cycles beside the pins (address, price, signal, Estimate / ROI / Underbuilt). A segmented pill at the top switches by hand.
+2. **market**: `Where` ("Where's your market?", 1.5 mile radius).
+3. **scan**: the radar sweep; then "n opportunities in {area}" with the count per signal, and **Personalize your Market Radar** fills and runs by itself after ~4 s (paused while the pointer rests on it).
+4. **builder** (540 px): the mobile Market Radar builder's ten signals in its order and copy (Expiring soon, Recently expired, Recently withdrawn, Back on market, Stale listings, Price drops, Nearby activity, High ROI potential, High build potential, Owner contact details): "Are you interested in …?", a real home from the scan with its signal and the scoring teaser (owner: blurred phone / email / mailing), ✕ Not now / ✓ Add to radar (← / → keys), "n of 10 added · Add at least 5", Done (from 5) / Add everything, then "Personalizing your Market Radar…". The map lights the current signal's pins.
+5. **ready**: "Your next opportunity won't wait", the radar's signals with counts, Show me opportunities.
+6. **signup**: Google / Apple / email (6-digit code, no password), "Already have an account? Log in" (→ `/login`).
+7. **name**: "What's your name?" (prefilled from Google / Apple).
+8. **comps / ub / roi**: the mobile's freebie tour (Comps on the go, See what could be built, Uncover hidden value), the detail on the card beside the pin straight away.
+9. **heat**: the heat wave, "See where the upside is", **Go to my map**.
+
+Onboarding cameras stop at zoom 15.2 (`MAX_Z`, under the base map's house numbers). Picks (except owner contacts, not a map signal) seed For you as before. "Skip to app" in the progress pill is a demo shortcut (no paywall).
+
+**On Home (`bz-signup`: "paywall" → "alerts" → gone):** finishing sets the plan to a new user with no trial (`status: "none"`, `new2`) and Home opens the web paywall at once with `paywall.open({ kind: "offer", required: true })`: **no ×, no backdrop or Escape close, a lighter blurred veil so the map shows** (Jimsy: new users get in only with the free trial; FOMO). Start 14-day free trial (Stripe) → **"Your Market Radar is set up"** (`components/home/RadarAlerts.tsx`): **email alerts** (on, to the account's email; As they happen / Daily digest; mobile asks for push here) → toast → the Make Breezy yours checklist. A web sign-up (`bz-web-signup`) doesn't get the "Continue from your iPhone" card. Users whose trial ended or who churned keep the dismissable paywall and free browsing (not built in this flow).
 
 ## Log in with the iPhone (`/login`, `/link`; on main 27 Nov, from the `Agent-feedback` branch)
 
@@ -296,7 +299,7 @@ Every coloured opportunity circle (`SignalDot` in `components/PinPalette.tsx`: m
 ```
 app/layout.tsx              root layout → AppStateProvider → SavedProvider → MapProvider (shared map)
 app/page.tsx                redirects to /onboarding
-app/onboarding/page.tsx     V5 flow (8 steps), OppCard swipe cards, FreebieArt, signup modal
+app/onboarding/page.tsx     the mobile flow on web: landing, market, scan, Market Radar builder, sign up, name, tour, heat
 app/home/page.tsx           Home Web: layout, views (home / results), search this area, detail zoom, Dev menu
 app/login, app/link         scan-to-link login: computer login (QR / email link / code), simulated iPhone
 app/api/handoff/route.ts    login token API (lib/auth/store.ts in memory); client: lib/auth/handoff.ts

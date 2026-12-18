@@ -171,7 +171,8 @@ export function useEntitlements() {
 export type PaywallReq =
   | { kind: "upsell"; feature: Metered; then?: () => void }
   | { kind: "offer"; feature?: Feature; kicker?: string; then?: () => void; /** Dev menu preview: the trial version, nothing starts. */ preview?: boolean;
-      /** Dev menu → View paywall: open this version directly, whatever the paywall setting. */ version?: PaywallVersion }
+      /** Dev menu → View paywall: open this version directly, whatever the paywall setting. */ version?: PaywallVersion;
+      /** New web sign-ups (18 Dec, Jimsy): no ×, no backdrop / Escape close; the map stays visible behind. */ required?: boolean }
   | { kind: "plan"; tab?: string }
   | { kind: "winback" }
   | { kind: "news" }

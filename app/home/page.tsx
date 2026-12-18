@@ -45,6 +45,7 @@ import { DESKTOP_CREDITS, REWARDS, REWARDS_KEY, getStarted, taskOf, useGetStarte
 import { ContinueFromPhone, HandoffTip, WelcomeWeb, type Tip, type Welcome } from "@/components/home/Handoff";
 import { JOURNEYS, PHONE_MAP, landing as handoffLanding, phoneContinue, phoneSession, type Landing } from "@/lib/handoff/journeys";
 import { Checklist, Coach, CoachStep, EarnedToast } from "@/components/home/GetStarted";
+import { RadarAlerts } from "@/components/home/RadarAlerts";
 import { FirstSearchCelebration, claimFirstSearch } from "@/components/home/FirstSearch";
 
 const GAP = 12;
@@ -750,7 +751,8 @@ export default function HomeWeb() {
   }, [land, ready, offline]); // eslint-disable-line react-hooks/exhaustive-deps
   // "Continue from your iPhone" (the other way in): the phone's comps in progress, at the top of Home.
   const [contOff, setContOff] = useState(true);
-  useEffect(() => { setContOff(phoneContinue.done()); }, []);
+  // Not for a new web sign-up (18 Dec): they have nothing on an iPhone to continue.
+  useEffect(() => { let web = false; try { web = !!sessionStorage.getItem("bz-web-signup"); } catch {} setContOff(web || phoneContinue.done()); }, []);
   const contCard = !contOff && phone.comps && phone.compsReport && view === "home"
     ? <ContinueFromPhone l={phone.comps} n={phone.nComps} at={phone.compsReport.at} onContinue={continueComps} onDismiss={() => { phoneContinue.set(); setContOff(true); }} />
     : null;
@@ -758,8 +760,31 @@ export default function HomeWeb() {
   // first, then Home opens with the Make Breezy yours checklist beside the nav, so the
   // actions to discover are the first thing seen. Once per session (and again after a
   // reset or Restart onboarding); not on review deep links (?report=).
+  // A new web sign-up (18 Dec, the web onboarding after mobile): the paywall opens as Home
+  // lands and can't be dismissed (Jimsy: new users get in only with the free trial; the map
+  // stays visible behind it). Once the trial starts, "Your Market Radar is set up" turns on
+  // the email alerts, then Make Breezy yours opens. bz-signup: "paywall" → "alerts" → gone.
+  const [radarAsk, setRadarAsk] = useState<{ area: string; n: number } | null>(null);
+  useEffect(() => {
+    let st: string | null = null, info = { area: place.name, n: 1 };
+    try { st = sessionStorage.getItem("bz-signup"); info = { ...info, ...JSON.parse(sessionStorage.getItem("bz-radar") || "{}") }; } catch {}
+    if (st === "alerts") { setRadarAsk(info); return; }
+    if (st !== "paywall") return;
+    const t = setTimeout(() => paywall.open({ kind: "offer", required: true, then: () => {
+      try { sessionStorage.setItem("bz-signup", "alerts"); } catch {}
+      setTimeout(() => setRadarAsk(info), 900);
+    } }), 700);
+    return () => clearTimeout(t);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const radarDone = (on: boolean) => {
+    setRadarAsk(null);
+    try { sessionStorage.removeItem("bz-signup"); sessionStorage.setItem(NUDGE_KEY, "1"); } catch {}
+    if (on) showToast(`Email alerts on · We'll write to ${user.email}`, "positive");
+    setTimeout(() => { if (!paywall.isOpen()) getStarted.show(true); }, on ? 1400 : 400);
+  };
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("report")) return;
+    try { if (sessionStorage.getItem("bz-signup")) return; } catch {} // a new sign-up: the paywall, then the radar alerts, open the checklist
     try { if (sessionStorage.getItem(NUDGE_KEY)) return; sessionStorage.setItem(NUDGE_KEY, "1"); } catch {}
     // Not over the holiday gift (an existing subscriber's first thing on login, components/billing/HolidayClaim).
     const t = setTimeout(() => { const g = getStarted.get(); if (!g.tour && g.done.length < 4 && !paywall.isOpen()) getStarted.show(true); }, 1100);
@@ -1065,6 +1090,7 @@ export default function HomeWeb() {
       <Coach steps={coachSteps} task={tour?.task} paused={coachPaused} onExit={getStarted.end} />
       <Checklist left={navW + 12} onStart={startTask} />
       {tip && <HandoffTip tip={tip} onTour={tip.onTour} onClose={() => setTip(null)} />}
+      {radarAsk && <RadarAlerts email={user.email} area={radarAsk.area} n={radarAsk.n} onDone={radarDone} />}
       {welcome && <WelcomeWeb {...welcome} onContinue={() => { setWelcome(null); welcome.after?.(); }} onTour={() => { setWelcome(null); showAround(); }} />}
       <EarnedToast onNext={startTask} hold={!!firstSearch} />
       {firstSearch && <FirstSearchCelebration s={firstSearch} onClose={() => setFirstSearch(null)} />}
