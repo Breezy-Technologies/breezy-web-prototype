@@ -22,8 +22,8 @@ import { MapOverlay } from "@/components/map/Overlay";
 import { ANCHOR_STYLE, useAnchors } from "@/components/map/anchors";
 import { radarLabel } from "@/components/home/RadarPin";
 import { GAZETTEER } from "@/lib/places";
-import { Listing, OPP, OppType, fullPrice, shortPrice } from "@/lib/fake";
-import { DetailPanel } from "@/components/home/DetailPanel";
+import { Listing, OPP, OppType, fullPrice, listingDetail, shortPrice } from "@/lib/fake";
+import { ledger, siteOf, upsideOf } from "@/lib/roi";
 import { billing } from "@/lib/billing";
 import { ringBBox, metersPerDegLat, metersPerDegLng } from "@/lib/geo";
 import { heatWave, heatWaveEnd } from "@/lib/map/layers";
@@ -34,8 +34,6 @@ type Step = (typeof STEPS)[number];
 const PANEL = 480, PAD = 24;
 /** Onboarding cameras stay at or under this zoom, so the base map draws no house numbers (16 Dec sync). */
 const MAX_Z = 15.2;
-/** The product's property panel width (Home's detail panel). */
-const DOCK_W = 420;
 
 /** The mobile Market Radar builder's ten signals, in its order and with its copy. The two
  *  thresholds follow the web's tags (High ROI from 45%, Underbuilt from 55%: lib/fake.ts). */
@@ -69,14 +67,19 @@ export default function Onboarding() {
   const go = (s: Step) => setStep(s);
   const back = () => setStep(STEPS[Math.max(0, si - (step === "scan" ? 2 : 1))]);
   const pw = step === "builder" ? 540 : PANEL;
-  /** The landing's docked property panel is open (the map makes room for it). */
-  const [dock, setDock] = useState(false);
 
   useEffect(() => { setInset({ left: 0, top: 0, radius: 0 }); }, [setInset]);
 
   // Opportunities = the first 24 listings, ordered by angle so the radar sweep reveals them clockwise.
+  // More room between the pins (18 Dec toolbar comment, "for the sake of the prototype"): a
+  // home is kept only if it's at least MIN_GAP m from the ones already kept, so labels don't pile up.
   const opps = useMemo(() => {
-    const L = app.listings.slice(0, 24), c = app.place.center;
+    const c = app.place.center, kx = metersPerDegLng(c[1]), MIN_GAP = 400;
+    const L: Listing[] = [];
+    for (const l of app.listings) {
+      if (L.length >= 24) break;
+      if (L.every(o => Math.hypot((o.lng - l.lng) * kx, (o.lat - l.lat) * metersPerDegLat) >= MIN_GAP)) L.push(l);
+    }
     return L.map(l => ({ l, a: (Math.atan2(l.lng - c[0], l.lat - c[1]) * 180) / Math.PI + 360 }))
       .sort((a, b) => (a.a % 360) - (b.a % 360)).map(x => x.l);
   }, [app.listings, app.place]);
@@ -98,9 +101,8 @@ export default function Onboarding() {
     if (!map || !ready) return;
     setAreaRings(step === "landing" || step === "market" ? null : app.rings);
     setHeat(step === "heat" ? "roi" : "none");
-    // The landing's property panel docks beside the side panel: the map shifts to make room.
-    fitArea(PAD + pw + 40 + (step === "landing" && dock ? DOCK_W + 16 : 0), 900);
-  }, [step, ready, app.rings, app.place.id, pw, dock]); // eslint-disable-line react-hooks/exhaustive-deps
+    fitArea(PAD + pw + 40, 900);
+  }, [step, ready, app.rings, app.place.id, pw]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- scan: the radar sweep reveals the pins, then the flow moves on by itself ----
   const [rN, setRN] = useState(0);
@@ -181,7 +183,7 @@ export default function Onboarding() {
         </div>
       )}
 
-      {step === "landing" && <Landing opps={opps} onDock={setDock} onNearMe={pickSL} onManual={() => go("market")} />}
+      {step === "landing" && <Landing opps={opps} onNearMe={pickSL} onManual={() => go("market")} />}
 
       {step === "market" && (
         <Where style={{ ...panelS(), justifyContent: "center", gap: 22 }} title="Where's your market?" body="We'll show you properties within a 1.5 mile radius." onPick={async p => { await app.choosePlace(p); go("scan"); }} />
@@ -239,13 +241,14 @@ export default function Onboarding() {
 // Landing: "What others see" (plain price pins) → "What Breezy sees" (the signal pins with
 // their labels), then a property card cycles through the signals. The mobile's splash and
 // v3others / v3see screens, on the real map with a wide panel.
-function Landing({ opps, onNearMe, onManual, onDock }: { opps: Listing[]; onNearMe: () => void; onManual: () => void; onDock: (on: boolean) => void }) {
+function Landing({ opps, onNearMe, onManual }: { opps: Listing[]; onNearMe: () => void; onManual: () => void }) {
   const [mode, setMode] = useState<"others" | "breezy">("others");
   const [auto, setAuto] = useState(true);
   const [ci, setCi] = useState(-1);
   const [busy, setBusy] = useState(false);
   const show = opps.slice(0, 16);
   const cycle = show.slice(0, 8);
+  const STEP_MS = 5000;
   useEffect(() => {
     if (!auto) return;
     const t = setTimeout(() => setMode("breezy"), 2600);
@@ -254,53 +257,95 @@ function Landing({ opps, onNearMe, onManual, onDock }: { opps: Listing[]; onNear
   useEffect(() => {
     if (mode !== "breezy" || !cycle.length) { setCi(-1); return; }
     let i = 0;
-    const first = setTimeout(() => setCi(0), 1600);
-    const id = setInterval(() => { i = (i + 1) % cycle.length; setCi(i); }, 4200);
+    const first = setTimeout(() => setCi(0), 900);
+    const id = setInterval(() => { i = (i + 1) % cycle.length; setCi(i); }, STEP_MS);
     return () => { clearTimeout(first); clearInterval(id); };
   }, [mode, cycle.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const sel = ci >= 0 ? cycle[ci] : null;
-  // Wide enough for the side panel, the property panel and some map (else no dock).
-  const [wide, setWide] = useState(true);
-  useEffect(() => { const f = () => setWide(window.innerWidth >= 1180); f(); window.addEventListener("resize", f); return () => window.removeEventListener("resize", f); }, []);
-  const docked = !!sel && wide;
-  useEffect(() => { onDock(docked); }, [docked]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => onDock(false), []); // eslint-disable-line react-hooks/exhaustive-deps
   const seg = (m: "others" | "breezy", lb: string) => (
     <button onClick={() => { setAuto(false); setMode(m); }} style={{ height: 32, padding: "0 14px", whiteSpace: "nowrap", border: "none", borderRadius: 9999, cursor: "pointer", font: "700 13px/16px var(--font-sans)", background: mode === m ? "var(--ink)" : "transparent", color: mode === m ? "var(--paper)" : "var(--fg-2)", transition: "background .25s, color .25s" }}>{lb}</button>
   );
   return <>
-    {mode === "others" ? <PricePills items={show} /> : <OppPins pulse items={show} shown={() => true} labels selId={sel?.id} lit={l => !sel || l.id === sel.id || true} />}
-    {/* The product's property panel (18 Dec toolbar comment), docked beside the side panel: the
-        quick estimate, Max build and Profit potential as in the product. A preview: it follows
-        the cycling pin and takes no clicks. */}
-    {docked && (
-      <div style={{ position: "fixed", left: PAD + PANEL + 16, top: PAD, bottom: PAD, width: DOCK_W, zIndex: 39, pointerEvents: "none", animation: "dockIn .5s cubic-bezier(.2,.8,.2,1) both" }}>
-        <div key={sel!.id} style={{ height: "100%", animation: "fadeIn .35s ease both" }}>
-          <DetailPanel l={sel!} onClose={() => {}} onGetComps={() => {}} />
-        </div>
-      </div>
-    )}
-    <style>{`@keyframes dockIn { from { opacity: 0; transform: translateX(-24px) } to { opacity: 1; transform: none } }`}</style>
-    <div style={{ position: "fixed", left: `calc(50% + ${(PAD + PANEL + (docked ? DOCK_W + 16 : 0)) / 2}px)`, top: 22, transform: "translateX(-50%)", zIndex: 45, transition: "left .5s cubic-bezier(.2,.8,.2,1)", display: "flex", gap: 2, padding: 3, borderRadius: 9999, background: "var(--paper)", boxShadow: "0 6px 18px rgba(30,18,12,.12)" }}>
+    {mode === "others" ? <PricePills items={show} /> : <OppPins pulse items={show} shown={() => true} labels selId={sel?.id} />}
+    <div style={{ position: "fixed", left: `calc(50% + ${(PAD + PANEL) / 2}px)`, top: 22, transform: "translateX(-50%)", zIndex: 45, display: "flex", gap: 2, padding: 3, borderRadius: 9999, background: "var(--paper)", boxShadow: "0 6px 18px rgba(30,18,12,.12)" }}>
       {seg("others", "What others see")}{seg("breezy", "What Breezy sees")}
     </div>
-    <div style={{ ...panelS(), gap: 18, padding: 36 }}>
-      <span style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-        <span style={{ width: 82, height: 28, background: "var(--ink)", WebkitMask: "url(/brand/splash-wordmark.svg) left center/contain no-repeat", mask: "url(/brand/splash-wordmark.svg) left center/contain no-repeat" }} />
-        <a href="/login" className="btn-soft" style={{ height: 36, padding: "0 16px", fontSize: 14, textDecoration: "none" }}>Log in</a>
-      </span>
-      <span style={{ flex: 1 }} />
-      <PhotoStack ls={opps.slice(0, 3)} />
-      <span style={{ ...titleS, fontSize: 42 }}>Your next deal lives here</span>
-      <span style={bodyS}>Get property insights to spot potential and move on the right opportunities faster.</span>
-      <button className="btn-dark" style={{ height: 52 }} onClick={() => { setBusy(true); setTimeout(onNearMe, 700); }}>
-        {busy ? <span style={{ width: 16, height: 16, borderRadius: 9999, border: "2px solid rgba(255,255,255,.3)", borderTopColor: "#fff", animation: "spin .8s linear infinite" }} /> : <i className="ph-bold ph-navigation-arrow" />}
-        {busy ? "Finding you…" : "Find opportunities near me"}
-      </button>
-      <button className="btn-soft" style={{ height: 52 }} onClick={onManual}>Enter my market instead</button>
-      <span style={{ ...smallS, textAlign: "center" }}>Already use Breezy on your iPhone? <a href="/login" style={{ color: "var(--ink)", fontWeight: 700, textDecoration: "none" }}>Log in with a QR code</a></span>
+    {/* One panel (18 Dec toolbar comments): a light version of the property panel at the top,
+        filled in as the pins rotate, then the copy and the two actions pinned at the bottom. */}
+    <div style={{ ...panelS(), padding: 0, gap: 0, overflow: "hidden" }}>
+      <div className="no-scrollbar" style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "16px 16px 0" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "4px 8px 12px" }}>
+          <span style={{ width: 76, height: 26, background: "var(--ink)", WebkitMask: "url(/brand/splash-wordmark.svg) left center/contain no-repeat", mask: "url(/brand/splash-wordmark.svg) left center/contain no-repeat" }} />
+          <a href="/login" className="btn-soft" style={{ height: 34, padding: "0 14px", fontSize: 14, textDecoration: "none" }}>Log in</a>
+        </div>
+        {sel ? <LiteProperty key={sel.id} l={sel} i={ci} n={cycle.length} ms={STEP_MS} /> : <LiteIntro ls={opps} others={mode === "others"} />}
+      </div>
+      <div style={{ flex: "none", display: "flex", flexDirection: "column", gap: 10, padding: "16px 28px 22px", boxShadow: "inset 0 1px 0 rgba(13,12,12,.06)" }}>
+        <span style={{ ...titleS, fontSize: 30 }}>Your next deal lives here</span>
+        <span style={{ ...bodyS, fontSize: 15, lineHeight: "21px" }}>Get property insights to spot potential and move on the right opportunities faster.</span>
+        <button className="btn-dark" style={{ height: 48, marginTop: 4 }} onClick={() => { setBusy(true); setTimeout(onNearMe, 700); }}>
+          {busy ? <span style={{ width: 16, height: 16, borderRadius: 9999, border: "2px solid rgba(255,255,255,.3)", borderTopColor: "#fff", animation: "spin .8s linear infinite" }} /> : <i className="ph-bold ph-navigation-arrow" />}
+          {busy ? "Finding you…" : "Find opportunities near me"}
+        </button>
+        <button className="btn-soft" style={{ height: 48 }} onClick={onManual}>Enter my market instead</button>
+      </div>
     </div>
   </>;
+}
+
+/** Before the first home: the fanned photos and a line on what's coming. */
+function LiteIntro({ ls, others }: { ls: Listing[]; others: boolean }) {
+  return (
+    <div style={{ height: 280, borderRadius: 20, background: "rgb(244,240,237)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 26 }}>
+      <div style={{ width: 240 }}><PhotoStack ls={ls.slice(0, 3)} /></div>
+      <span style={{ ...smallS, fontSize: 14, textAlign: "center", maxWidth: 280 }}>{others ? "Other apps show a price. Watch what Breezy sees on the same homes." : "Breezy reads every home on the map…"}</span>
+    </div>
+  );
+}
+
+/** The light property panel (18 Dec toolbar comment): the product's panel without its tabs,
+ *  Get comps, allowance chips, status tag or footer actions. Photo, address, specs, the quick
+ *  estimate, Max build and Profit potential (the same figures as the product's panel). A timer
+ *  along the top of the photo shows when the next home comes, one segment per home. */
+function LiteProperty({ l, i, n, ms }: { l: Listing; i: number; n: number; ms: number }) {
+  const d = useMemo(() => listingDetail(l), [l]);
+  const { maxBuild, profit } = useMemo(() => { const { p, sc } = upsideOf(l); return { maxBuild: siteOf(l).ub, profit: ledger(p, sc.rec, {}).profit }; }, [l]);
+  const stats: [string, string][] = [[String(l.beds), "Bed"], [String(l.baths), "Bath"], [l.sqft.toLocaleString("en-US"), "ft² Home"], [String(l.lotAc), "/ac Lot"], ["$" + d.hoa, "/mo HOA"]];
+  const tile = (lb: string, ic: string, v: string, c: string) => (
+    <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 4, padding: "10px 14px", borderRadius: 16, background: "rgb(247,243,241)" }}>
+      <span style={{ display: "flex", alignItems: "center", gap: 6, font: "700 11px/14px var(--font-sans)", letterSpacing: ".08em", textTransform: "uppercase", color: "rgb(98,90,89)" }}><img src={ic} alt="" width={14} height={14} />{lb}</span>
+      <span style={{ font: "300 26px/1.1 var(--font-sans)", color: c }}>{v}</span>
+    </div>
+  );
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 10, animation: "fadeIn .4s ease both" }}>
+      <div style={{ position: "relative", height: 168, borderRadius: 20, overflow: "hidden", background: `url(${l.photos[0]}) center/cover` }}>
+        <div aria-label={`Home ${i + 1} of ${n}`} style={{ position: "absolute", left: 12, right: 12, top: 12, display: "flex", gap: 4 }}>
+          {Array.from({ length: n }, (_, k) => (
+            <span key={k} style={{ flex: 1, height: 3, borderRadius: 9999, background: "rgba(255,255,255,.45)", overflow: "hidden" }}>
+              <span style={{ display: "block", height: "100%", background: "#fff", transformOrigin: "0 50%", transform: k < i ? "none" : "scaleX(0)", animation: k === i ? `gcFill ${ms}ms linear both` : undefined }} />
+            </span>
+          ))}
+        </div>
+        <span style={{ position: "absolute", left: 12, bottom: 12, display: "flex", alignItems: "center", gap: 6, height: 28, padding: "0 12px 0 4px", borderRadius: 9999, background: "rgba(253,252,252,.92)", font: "700 12px/28px var(--font-sans)" }}><SignalDot type={l.opp} size={20} icon={11} />{radarLabel(l)}</span>
+      </div>
+      <div style={{ padding: "0 6px", display: "flex", flexDirection: "column", gap: 10 }}>
+        <span style={{ font: "300 22px/1.2 var(--font-sans)", letterSpacing: "-.01em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{l.addr}</span>
+        <div style={{ display: "flex", justifyContent: "space-between" }}>
+          {stats.map(([v, lb]) => <span key={lb} style={{ display: "flex", flexDirection: "column", gap: 2 }}><span style={{ font: "400 16px/20px var(--font-sans)" }}>{v}</span><span style={{ font: "400 12px/16px var(--font-sans)", color: "rgb(98,90,89)" }}>{lb}</span></span>)}
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", gap: 2, padding: "10px 14px", borderRadius: 16, background: "#fff", boxShadow: "inset 0 0 0 1px rgba(13,12,12,.08),0 4px 14px rgba(30,18,12,.06)" }}>
+          <span style={{ display: "flex", alignItems: "center", gap: 6, font: "700 11px/14px var(--font-sans)", letterSpacing: ".08em", textTransform: "uppercase", color: "rgb(98,90,89)" }}><i className="ph-fill ph-lightning" style={{ fontSize: 12 }} />Quick estimate</span>
+          <span style={{ font: "300 28px/1.1 var(--font-sans)" }}>~{shortPrice(l.qe.value)}</span>
+          <span style={{ font: "400 13px/18px var(--font-sans)", color: "rgb(98,90,89)" }}>{shortPrice(l.qe.lo)} – {shortPrice(l.qe.hi)} · from nearby sales</span>
+        </div>
+        <div style={{ display: "flex", gap: 10, paddingBottom: 12 }}>
+          {tile("Max build", "/ui/act-target.svg", `${maxBuild}%`, "rgb(147,89,75)")}
+          {tile("Profit potential", "/ui/act-chart.svg", profit > 0 ? shortPrice(profit) : "None", "rgb(13,87,57)")}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 /** "What others see": the same homes as plain white price pills, no signal. */

@@ -127,13 +127,16 @@ function OfferSheet({ onClose, onDone, feature, title, kicker, onToast, preview,
   const [plan, setPlan] = useState<"monthly" | "yearly">(W.default);
   const [promo, setPromo] = useState("");
   const [busy, setBusy] = useState(false);
+  // A required paywall can't be dismissed: a click outside or Escape pulses the main button
+  // instead (18 Dec toolbar comment), so it's clear what to do.
+  const [nudge, setNudge] = useState(0);
   const go = () => { setBusy(true); setTimeout(() => { if (trial) billing.startTrial(); else billing.startPlan(); setBusy(false); onDone(); }, 700); };
   const head = title ?? (trial ? `Try ${P.name} for free` : s.status === "expired" ? `Keep going with ${P.name}` : `Start ${P.name}`);
   const save = Math.round((1 - W.yearlyPerMonth.amount / W.monthly.amount) * 100);
   const billed = plan === "yearly" ? `Billed as ${money(W.yearlyTotal)}/year.` : `Billed as ${money(W.monthly)}/month.`;
   const toast = (t: string) => onToast?.(t, "neutral");
   useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); if (!required) onClose(); } };
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); if (!required) onClose(); else setNudge(n => n + 1); } };
     window.addEventListener("keydown", k, true);
     return () => window.removeEventListener("keydown", k, true);
   }, [onClose, required]);
@@ -157,7 +160,7 @@ function OfferSheet({ onClose, onDone, feature, title, kicker, onToast, preview,
   return createPortal(
     // A required paywall (new web sign-ups, 18 Dec: "they can't get in, but they see some of it
     // in the background") can't be dismissed and veils the map more lightly.
-    <div onClick={required ? undefined : onClose} style={{ position: "fixed", inset: 0, zIndex: 420, background: required ? "rgba(23,17,16,.2)" : "rgba(23,17,16,.32)", backdropFilter: required ? "blur(2px)" : undefined, WebkitBackdropFilter: required ? "blur(2px)" : undefined, display: "flex", alignItems: "center", justifyContent: "center", padding: 16, animation: "fadeIn .2s ease both" }}>
+    <div onClick={required ? () => setNudge(n => n + 1) : onClose} style={{ position: "fixed", inset: 0, zIndex: 420, background: required ? "rgba(23,17,16,.2)" : "rgba(23,17,16,.32)", backdropFilter: required ? "blur(2px)" : undefined, WebkitBackdropFilter: required ? "blur(2px)" : undefined, display: "flex", alignItems: "center", justifyContent: "center", padding: 16, animation: "fadeIn .2s ease both" }}>
       <div role="dialog" aria-label={head} onClick={e => e.stopPropagation()} className="no-scrollbar"
         style={{ position: "relative", width: 880, maxWidth: "100%", maxHeight: "calc(100vh - 32px)", overflowY: "auto", display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(380px,1fr))", borderRadius: 28, background: PAPER, boxShadow: "0 24px 70px rgba(30,18,12,.28)", animation: "flowRise .45s cubic-bezier(.2,.8,.2,1) both" }}>
         {!required && <button onClick={onClose} aria-label="Close" style={{ position: "absolute", right: 14, top: 14, zIndex: 1, width: 36, height: 36, border: "none", borderRadius: 9999, background: "rgb(241,239,238)", color: INK, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}><i className="ph-bold ph-x" /></button>}
@@ -198,7 +201,8 @@ function OfferSheet({ onClose, onDone, feature, title, kicker, onToast, preview,
             <span style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><span>Due today</span><b style={{ fontWeight: 700 }}>{trial ? money({ amount: 0, currency: "USD" }) : plan === "yearly" ? money(W.yearlyTotal) : money(W.monthly)}</b></span>
             <span style={{ display: "flex", justifyContent: "space-between", gap: 8, color: MUTED }}><span>{trial ? `From ${new Date(Date.now() + days * 864e5).toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : "Then"}</span><span>{plan === "yearly" ? `${money(W.yearlyTotal)}/year` : `${money(W.monthly)}/month`}</span></span>
           </div>
-          <button onClick={go} disabled={busy} style={{ ...btnPrimary, alignSelf: "stretch", height: 54, fontSize: 16 }}>
+          <style>{`@keyframes bzNudge { 0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(18,18,18,.35) } 30% { transform: scale(1.04) } 60% { transform: scale(.99) } 100% { transform: scale(1); box-shadow: 0 0 0 14px rgba(18,18,18,0) } }`}</style>
+          <button key={nudge} onClick={go} disabled={busy} style={{ ...btnPrimary, alignSelf: "stretch", height: 54, fontSize: 16, animation: nudge ? "bzNudge .6s cubic-bezier(.2,.8,.2,1) 2" : undefined }}>
             {busy && <i className="ph-bold ph-circle-notch" style={{ animation: "spin .8s linear infinite" }} />}{busy ? "Starting" : trial ? `Start ${days}-day free trial` : `Start ${P.name}`}
           </button>
           <span style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, font: "400 13px/18px var(--font-sans)", color: MUTED, textAlign: "center" }}>
