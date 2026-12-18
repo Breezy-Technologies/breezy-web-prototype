@@ -46,6 +46,7 @@ import { ContinueFromPhone, HandoffTip, WelcomeWeb, type Tip, type Welcome } fro
 import { JOURNEYS, PHONE_MAP, landing as handoffLanding, phoneContinue, phoneSession, type Landing } from "@/lib/handoff/journeys";
 import { Checklist, Coach, CoachStep, EarnedToast } from "@/components/home/GetStarted";
 import { RadarAlerts } from "@/components/home/RadarAlerts";
+import { HomeTour } from "@/components/home/HomeTour";
 import { FirstSearchCelebration, claimFirstSearch } from "@/components/home/FirstSearch";
 
 const GAP = 12;
@@ -764,18 +765,25 @@ export default function HomeWeb() {
   // lands and can't be dismissed (Jimsy: new users get in only with the free trial; the map
   // stays visible behind it). Once the trial starts, "Your Market Radar is set up" turns on
   // the email alerts, then Make Breezy yours opens. bz-signup: "paywall" → "alerts" → gone.
+  // First the freebie tour on the For you cards (18 Dec toolbar comments: on Home, before the
+  // paywall; bz-signup "tour"), then the paywall.
   const [radarAsk, setRadarAsk] = useState<{ area: string; n: number } | null>(null);
+  const [homeTour, setHomeTour] = useState(false);
+  const signupInfo = () => { let info = { area: place.name, n: 1 }; try { info = { ...info, ...JSON.parse(sessionStorage.getItem("bz-radar") || "{}") }; } catch {} return info; };
+  const signupPaywall = (delay = 700) => setTimeout(() => paywall.open({ kind: "offer", required: true, then: () => {
+    try { sessionStorage.setItem("bz-signup", "alerts"); } catch {}
+    setTimeout(() => setRadarAsk(signupInfo()), 900);
+  } }), delay);
   useEffect(() => {
-    let st: string | null = null, info = { area: place.name, n: 1 };
-    try { st = sessionStorage.getItem("bz-signup"); info = { ...info, ...JSON.parse(sessionStorage.getItem("bz-radar") || "{}") }; } catch {}
-    if (st === "alerts") { setRadarAsk(info); return; }
+    let st: string | null = null;
+    try { st = sessionStorage.getItem("bz-signup"); } catch {}
+    if (st === "alerts") { setRadarAsk(signupInfo()); return; }
+    if (st === "tour") { const t = setTimeout(() => setHomeTour(true), 1400); return () => clearTimeout(t); }
     if (st !== "paywall") return;
-    const t = setTimeout(() => paywall.open({ kind: "offer", required: true, then: () => {
-      try { sessionStorage.setItem("bz-signup", "alerts"); } catch {}
-      setTimeout(() => setRadarAsk(info), 900);
-    } }), 700);
+    const t = signupPaywall();
     return () => clearTimeout(t);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const homeTourDone = () => { setHomeTour(false); try { sessionStorage.setItem("bz-signup", "paywall"); } catch {} signupPaywall(400); };
   const radarDone = (on: boolean) => {
     setRadarAsk(null);
     try { sessionStorage.removeItem("bz-signup"); sessionStorage.setItem(NUDGE_KEY, "1"); } catch {}
@@ -1090,6 +1098,7 @@ export default function HomeWeb() {
       <Coach steps={coachSteps} task={tour?.task} paused={coachPaused} onExit={getStarted.end} />
       <Checklist left={navW + 12} onStart={startTask} />
       {tip && <HandoffTip tip={tip} onTour={tip.onTour} onClose={() => setTip(null)} />}
+      {homeTour && view === "home" && !sel && <HomeTour items={forYou} onHover={setHoverId} onDone={homeTourDone} />}
       {radarAsk && <RadarAlerts email={user.email} area={radarAsk.area} n={radarAsk.n} onDone={radarDone} />}
       {welcome && <WelcomeWeb {...welcome} onContinue={() => { setWelcome(null); welcome.after?.(); }} onTour={() => { setWelcome(null); showAround(); }} />}
       <EarnedToast onNext={startTask} hold={!!firstSearch} />

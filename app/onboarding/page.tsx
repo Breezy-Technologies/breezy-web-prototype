@@ -3,10 +3,12 @@
 // activation-ab.vercel.app/control; 16 Dec design sync, Jimsy: "follow the mobile thing, the
 // builder first", use the web's room to show a bit more, hint at the scoring).
 //
-//   landing → market → scan → builder → ready → signup → name → comps → ub → roi → heat → /home
+//   landing → market → scan → builder → ready → signup → name → heat → /home
 //
-// /home then opens the paywall straight away, which a new web sign-up can't dismiss
-// (bz-signup = "paywall"), and once the trial starts, the Market Radar email alerts.
+// /home then plays the freebie tour on the For you cards (18 Dec toolbar comments: the
+// walkthrough happens on Home, before the paywall), then opens the paywall, which a new web
+// sign-up can't dismiss (bz-signup = "tour" → "paywall"), and once the trial starts, the
+// Market Radar email alerts.
 // Web-specific: no fake OS dialogs (near me = the demo location), Google / Apple / email
 // sign-up, existing iPhone users log in with the QR (/login), Stripe on the paywall.
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -21,18 +23,19 @@ import { ANCHOR_STYLE, useAnchors } from "@/components/map/anchors";
 import { radarLabel } from "@/components/home/RadarPin";
 import { GAZETTEER } from "@/lib/places";
 import { Listing, OPP, OppType, fullPrice, shortPrice } from "@/lib/fake";
-import { compsFor } from "@/lib/comps";
+import { DetailPanel } from "@/components/home/DetailPanel";
 import { billing } from "@/lib/billing";
 import { ringBBox, metersPerDegLat, metersPerDegLng } from "@/lib/geo";
 import { heatWave, heatWaveEnd } from "@/lib/map/layers";
 
-const STEPS = ["landing", "market", "scan", "builder", "ready", "signup", "name", "comps", "ub", "roi", "heat"] as const;
+const STEPS = ["landing", "market", "scan", "builder", "ready", "signup", "name", "heat"] as const;
 type Step = (typeof STEPS)[number];
-type Tour = "comps" | "ub" | "roi";
 /** Wider than the old 420 px panel (16 Dec sync: "make the panel slightly wider, add some more information"). */
 const PANEL = 480, PAD = 24;
 /** Onboarding cameras stay at or under this zoom, so the base map draws no house numbers (16 Dec sync). */
 const MAX_Z = 15.2;
+/** The product's property panel width (Home's detail panel). */
+const DOCK_W = 420;
 
 /** The mobile Market Radar builder's ten signals, in its order and with its copy. The two
  *  thresholds follow the web's tags (High ROI from 45%, Underbuilt from 55%: lib/fake.ts). */
@@ -51,11 +54,6 @@ const SIGNALS: { k: SigK; lb: string; q: string; d: string }[] = [
 ];
 const MIN_PICKS = 5;
 
-const TOUR: Record<Tour, { title: string; body: string }> = {
-  comps: { title: "Comps on the go", body: "Get property values backed by market data, so you can make your next call with confidence." },
-  ub: { title: "See what could be built", body: "Uncover build potential with zoning insights that reveal what a property could become." },
-  roi: { title: "Uncover hidden value", body: "Show clients what a property could return as a resale or a rental." },
-};
 
 const panelS = (w = PANEL): React.CSSProperties => ({ position: "fixed", left: PAD, top: PAD, bottom: PAD, width: w, maxWidth: `calc(100vw - ${PAD * 2}px)`, zIndex: 40, display: "flex", flexDirection: "column", gap: 20, padding: "84px 36px 32px", borderRadius: 32, background: "var(--paper)", boxShadow: "0 0 0 .5px rgba(13,12,12,.06),0 24px 60px rgba(30,18,12,.16)", overflowY: "auto", transition: "width .35s cubic-bezier(.2,.8,.2,1)" });
 const titleS: React.CSSProperties = { font: "300 36px/1.14 var(--font-sans)", letterSpacing: "-.02em", textWrap: "balance" } as React.CSSProperties;
@@ -71,6 +69,8 @@ export default function Onboarding() {
   const go = (s: Step) => setStep(s);
   const back = () => setStep(STEPS[Math.max(0, si - (step === "scan" ? 2 : 1))]);
   const pw = step === "builder" ? 540 : PANEL;
+  /** The landing's docked property panel is open (the map makes room for it). */
+  const [dock, setDock] = useState(false);
 
   useEffect(() => { setInset({ left: 0, top: 0, radius: 0 }); }, [setInset]);
 
@@ -94,20 +94,13 @@ export default function Onboarding() {
     if (bb) map.fitBounds([[bb[0], bb[1]], [bb[2], bb[3]]], { padding: { left: padLeft, right: 90, top: 100, bottom: 70 }, duration, maxZoom: MAX_Z });
     else map.flyTo({ center: app.place.center, zoom: 13.4, duration });
   };
-  const tourL = (k: Tour): Listing => {
-    const want: OppType | null = k === "ub" ? "ub" : k === "roi" ? "roi" : null;
-    return (want && opps.find(l => l.opp === want)) || opps[k === "comps" ? 0 : k === "ub" ? 3 : 5] || app.listings[0];
-  };
   useEffect(() => {
     if (!map || !ready) return;
     setAreaRings(step === "landing" || step === "market" ? null : app.rings);
     setHeat(step === "heat" ? "roi" : "none");
-    if (step === "comps" || step === "ub" || step === "roi") {
-      const l = tourL(step);
-      // The property sits just right of the panel, with room for its card beside it.
-      map.flyTo({ center: [l.lng, l.lat], zoom: MAX_Z + 0.4, offset: [PAD + PANEL + 90 - map.getContainer().clientWidth / 2, 0], duration: 1400 });
-    } else fitArea();
-  }, [step, ready, app.rings, app.place.id, pw]); // eslint-disable-line react-hooks/exhaustive-deps
+    // The landing's property panel docks beside the side panel: the map shifts to make room.
+    fitArea(PAD + pw + 40 + (step === "landing" && dock ? DOCK_W + 16 : 0), 900);
+  }, [step, ready, app.rings, app.place.id, pw, dock]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- scan: the radar sweep reveals the pins, then the flow moves on by itself ----
   const [rN, setRN] = useState(0);
@@ -168,7 +161,7 @@ export default function Onboarding() {
     if (!skip) {
       billing.set({ status: "none", segment: "new2", trialDay: 0 });
       try {
-        sessionStorage.setItem("bz-signup", "paywall");
+        sessionStorage.setItem("bz-signup", "tour");
         sessionStorage.setItem("bz-web-signup", "1");
         sessionStorage.setItem("bz-radar", JSON.stringify({ area: app.place.name, n: Math.max(1, added) }));
       } catch {}
@@ -188,7 +181,7 @@ export default function Onboarding() {
         </div>
       )}
 
-      {step === "landing" && <Landing opps={opps} onNearMe={pickSL} onManual={() => go("market")} />}
+      {step === "landing" && <Landing opps={opps} onDock={setDock} onNearMe={pickSL} onManual={() => go("market")} />}
 
       {step === "market" && (
         <Where style={{ ...panelS(), justifyContent: "center", gap: 22 }} title="Where's your market?" body="We'll show you properties within a 1.5 mile radius." onPick={async p => { await app.choosePlace(p); go("scan"); }} />
@@ -199,22 +192,21 @@ export default function Onboarding() {
       {step === "builder" && <Builder opps={opps} all={app.listings} area={app.place.name} ans={ans} setAns={setAns} onDone={() => go("ready")} onBack={back} />}
 
       {step === "ready" && <>
-        <OppPins pulse items={opps} shown={() => true} lit={onTypes} labels />
-        <div style={{ ...panelS(), justifyContent: "flex-end" }}>
+        {/* For this step only, the pins turn into alert bells, as on mobile (18 Dec toolbar comment). */}
+        <BellPins items={opps} on={onTypes} />
+        {/* The mobile panel (18 Dec toolbar comment: match it): the photos on a sand card with the
+            count, the title and line centred, Show me opportunities. */}
+        <div style={{ ...panelS(), justifyContent: "center", alignItems: "stretch", textAlign: "center", gap: 18 }}>
           <BackBtn onClick={back} />
-          <PhotoStack ls={opps.filter(onTypes).slice(0, 3)} />
-          <span style={titleS}>Your next opportunity won&apos;t wait</span>
-          <span style={bodyS}>Market Radar watches for them and tells you when it&apos;s time to make the call.</span>
-          <div style={{ display: "flex", flexDirection: "column", gap: 2, padding: "8px 14px", borderRadius: 18, background: "rgb(247,244,242)" }}>
-            <span style={{ ...smallS, padding: "6px 0 4px" }}>Your radar in {app.place.name}</span>
-            {SIGNALS.filter(s => ans[s.k]).map(s => (
-              <span key={s.k} style={{ display: "flex", alignItems: "center", gap: 10, height: 36, boxShadow: "inset 0 -1px 0 rgba(13,12,12,.06)" }}>
-                <SigIcon k={s.k} size={24} /><span style={{ flex: 1, font: "400 14px/18px var(--font-sans)" }}>{s.lb}</span>
-                <span style={{ font: "700 14px/18px var(--font-sans)", fontVariantNumeric: "tabular-nums" }}>{s.k === "owner" ? "All" : opps.filter(l => l.opp === s.k).length}</span>
-              </span>
-            ))}
+          <div style={{ position: "relative", height: 168, borderRadius: 24, background: "rgb(244,240,237)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+            <div style={{ position: "relative", width: 230, marginTop: 14 }}>
+              <PhotoStack ls={opps.filter(onTypes).slice(0, 3)} />
+              <span style={{ position: "absolute", left: "calc(50% + 34px)", top: -14, zIndex: 3, width: 34, height: 34, borderRadius: 9999, background: "rgb(214,53,41)", boxShadow: "0 0 0 6px rgba(214,53,41,.18)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", font: "700 16px/1 var(--font-sans)" }}>{opps.filter(onTypes).length}</span>
+            </div>
           </div>
-          <button className="btn-dark" style={{ height: 52 }} onClick={() => go("signup")}>Show me opportunities</button>
+          <span style={{ ...titleS, fontSize: 32, marginTop: 10 }}>Your next opportunity won&apos;t wait</span>
+          <span style={bodyS}>Market Radar watches for them and tells you when it&apos;s time to make the call.</span>
+          <button className="btn-dark" style={{ height: 52, marginTop: 8 }} onClick={() => go("signup")}>Show me opportunities</button>
         </div>
       </>}
 
@@ -225,10 +217,9 @@ export default function Onboarding() {
 
       {step === "name" && <>
         <OppPins items={opps} shown={() => true} lit={onTypes} />
-        <NameStep prefill={via === "email" ? null : app.user.name} onBack={back} onDone={() => go("comps")} />
+        <NameStep prefill={via === "email" ? null : app.user.name} onBack={back} onDone={() => go("heat")} />
       </>}
 
-      {(step === "comps" || step === "ub" || step === "roi") && <TourStep k={step} l={tourL(step)} onBack={back} onNext={() => go(step === "comps" ? "ub" : step === "ub" ? "roi" : "heat")} />}
 
       {step === "heat" && <>
         {wave && <OppPins items={opps} shown={() => true} lit={onTypes} delay={waveDelay} />}
@@ -248,7 +239,7 @@ export default function Onboarding() {
 // Landing: "What others see" (plain price pins) → "What Breezy sees" (the signal pins with
 // their labels), then a property card cycles through the signals. The mobile's splash and
 // v3others / v3see screens, on the real map with a wide panel.
-function Landing({ opps, onNearMe, onManual }: { opps: Listing[]; onNearMe: () => void; onManual: () => void }) {
+function Landing({ opps, onNearMe, onManual, onDock }: { opps: Listing[]; onNearMe: () => void; onManual: () => void; onDock: (on: boolean) => void }) {
   const [mode, setMode] = useState<"others" | "breezy">("others");
   const [auto, setAuto] = useState(true);
   const [ci, setCi] = useState(-1);
@@ -264,17 +255,33 @@ function Landing({ opps, onNearMe, onManual }: { opps: Listing[]; onNearMe: () =
     if (mode !== "breezy" || !cycle.length) { setCi(-1); return; }
     let i = 0;
     const first = setTimeout(() => setCi(0), 1600);
-    const id = setInterval(() => { i = (i + 1) % cycle.length; setCi(i); }, 3200);
+    const id = setInterval(() => { i = (i + 1) % cycle.length; setCi(i); }, 4200);
     return () => { clearTimeout(first); clearInterval(id); };
   }, [mode, cycle.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const sel = ci >= 0 ? cycle[ci] : null;
+  // Wide enough for the side panel, the property panel and some map (else no dock).
+  const [wide, setWide] = useState(true);
+  useEffect(() => { const f = () => setWide(window.innerWidth >= 1180); f(); window.addEventListener("resize", f); return () => window.removeEventListener("resize", f); }, []);
+  const docked = !!sel && wide;
+  useEffect(() => { onDock(docked); }, [docked]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => onDock(false), []); // eslint-disable-line react-hooks/exhaustive-deps
   const seg = (m: "others" | "breezy", lb: string) => (
-    <button onClick={() => { setAuto(false); setMode(m); }} style={{ height: 32, padding: "0 14px", border: "none", borderRadius: 9999, cursor: "pointer", font: "700 13px/16px var(--font-sans)", background: mode === m ? "var(--ink)" : "transparent", color: mode === m ? "var(--paper)" : "var(--fg-2)", transition: "background .25s, color .25s" }}>{lb}</button>
+    <button onClick={() => { setAuto(false); setMode(m); }} style={{ height: 32, padding: "0 14px", whiteSpace: "nowrap", border: "none", borderRadius: 9999, cursor: "pointer", font: "700 13px/16px var(--font-sans)", background: mode === m ? "var(--ink)" : "transparent", color: mode === m ? "var(--paper)" : "var(--fg-2)", transition: "background .25s, color .25s" }}>{lb}</button>
   );
   return <>
     {mode === "others" ? <PricePills items={show} /> : <OppPins pulse items={show} shown={() => true} labels selId={sel?.id} lit={l => !sel || l.id === sel.id || true} />}
-    {sel && <PropCard key={sel.id} l={sel} />}
-    <div style={{ position: "fixed", left: `calc(50% + ${(PAD + PANEL) / 2}px)`, top: 22, transform: "translateX(-50%)", zIndex: 45, display: "flex", gap: 2, padding: 3, borderRadius: 9999, background: "var(--paper)", boxShadow: "0 6px 18px rgba(30,18,12,.12)" }}>
+    {/* The product's property panel (18 Dec toolbar comment), docked beside the side panel: the
+        quick estimate, Max build and Profit potential as in the product. A preview: it follows
+        the cycling pin and takes no clicks. */}
+    {docked && (
+      <div style={{ position: "fixed", left: PAD + PANEL + 16, top: PAD, bottom: PAD, width: DOCK_W, zIndex: 39, pointerEvents: "none", animation: "dockIn .5s cubic-bezier(.2,.8,.2,1) both" }}>
+        <div key={sel!.id} style={{ height: "100%", animation: "fadeIn .35s ease both" }}>
+          <DetailPanel l={sel!} onClose={() => {}} onGetComps={() => {}} />
+        </div>
+      </div>
+    )}
+    <style>{`@keyframes dockIn { from { opacity: 0; transform: translateX(-24px) } to { opacity: 1; transform: none } }`}</style>
+    <div style={{ position: "fixed", left: `calc(50% + ${(PAD + PANEL + (docked ? DOCK_W + 16 : 0)) / 2}px)`, top: 22, transform: "translateX(-50%)", zIndex: 45, transition: "left .5s cubic-bezier(.2,.8,.2,1)", display: "flex", gap: 2, padding: 3, borderRadius: 9999, background: "var(--paper)", boxShadow: "0 6px 18px rgba(30,18,12,.12)" }}>
       {seg("others", "What others see")}{seg("breezy", "What Breezy sees")}
     </div>
     <div style={{ ...panelS(), gap: 18, padding: 36 }}>
@@ -308,37 +315,6 @@ function PricePills({ items }: { items: Listing[] }) {
           <span style={{ position: "absolute", left: 0, top: 0, transform: "translate(-50%,-50%)", height: 26, padding: "0 10px", display: "flex", alignItems: "center", borderRadius: 9999, background: "#fff", boxShadow: "0 2px 8px rgba(30,18,12,.16)", font: "700 12px/26px var(--font-sans)", whiteSpace: "nowrap", animation: `fadeIn .35s ease ${i * 40}ms backwards` }}>{shortPrice(l.price)}</span>
         </div>
       ))}
-    </MapOverlay>
-  );
-}
-
-/** The landing's cycling card, beside its pin: what Breezy saw, plus a hint of the scoring. */
-function PropCard({ l }: { l: Listing }) {
-  const { map } = useMapCtx();
-  const tick = useMapTick();
-  void tick;
-  if (!map) return null;
-  const p = map.project([l.lng, l.lat]);
-  const c = map.getContainer(), W = 340, H = 150;
-  // Beside the pin, on the side with room, never under the panel or off the screen.
-  const right = p.x + 34 + W <= c.clientWidth - 16;
-  const x = Math.max(PAD + PANEL + 16, right ? p.x + 34 : p.x - 34 - W);
-  const y = Math.min(Math.max(p.y - 20 - H / 2, 76), c.clientHeight - H - 16);
-  return (
-    <MapOverlay>
-      <div style={{ position: "absolute", left: x, top: y, width: W, pointerEvents: "none" }}>
-      <div style={{ display: "flex", flexDirection: "column", gap: 10, padding: 12, borderRadius: 20, background: "var(--paper)", boxShadow: "0 18px 40px rgba(30,18,12,.2)", animation: "hvPop .3s ease both" }}>
-        <div style={{ display: "flex", gap: 12 }}>
-          <span style={{ flex: "none", width: 64, height: 64, borderRadius: 12, background: `url(${l.photos[0]}) center/cover` }} />
-          <span style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
-            <span style={{ font: "700 14px/19px var(--font-sans)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{l.addr}</span>
-            <span style={{ font: "700 15px/20px var(--font-sans)" }}>{fullPrice(l.price)} <span style={{ fontWeight: 400, fontSize: 12, color: "var(--fg-2)" }}>/ ${Math.round(l.price / Math.max(1, l.sqft)).toLocaleString()} per ft²</span></span>
-            <span style={{ alignSelf: "flex-start", marginTop: 2, display: "flex", alignItems: "center", gap: 6, height: 26, padding: "0 10px 0 4px", borderRadius: 9999, boxShadow: "inset 0 0 0 1px rgba(13,12,12,.14)", font: "400 12px/26px var(--font-sans)" }}><SignalDot type={l.opp} size={18} icon={10} />{radarLabel(l)}</span>
-          </span>
-        </div>
-        <Teaser l={l} />
-      </div>
-      </div>
     </MapOverlay>
   );
 }
@@ -562,86 +538,6 @@ function NameStep({ prefill, onBack, onDone }: { prefill: string | null; onBack:
 }
 
 // ---------------------------------------------------------------------------
-// The freebie tour (mobile: Comps on the go / See what could be built / Uncover hidden value).
-// Web shows the detail on the card straight away (no "Learn more" flip: 16 Dec sync, Jimsy:
-// "no one will press that button").
-function TourStep({ k, l, onBack, onNext }: { k: Tour; l: Listing; onBack: () => void; onNext: () => void }) {
-  const { map } = useMapCtx();
-  const tick = useMapTick();
-  void tick;
-  const T = TOUR[k], i = ["comps", "ub", "roi"].indexOf(k);
-  const p = map ? map.project([l.lng, l.lat]) : { x: 0, y: 0 };
-  const cs = useMemo(() => k === "comps" ? compsFor(l) : null, [k, l]);
-  const byRight = Math.round(l.sqft / Math.max(0.05, 1 - l.ub / 100));
-  const profit = (l.price * l.roi) / 100;
-  return <>
-    <div style={{ ...panelS(), top: "auto", gap: 14 }}>
-      <BackBtn onClick={onBack} />
-      <div style={{ display: "flex", gap: 5 }}>{[0, 1, 2].map(d => <span key={d} style={{ height: 4, width: d === i ? 22 : 16, borderRadius: 9999, background: d === i ? "var(--clay-dark)" : "rgba(147,89,75,.25)" }} />)}</div>
-      <FreebieArt k={k} />
-      <span style={titleS}>{T.title}</span>
-      <span style={bodyS}>{T.body}</span>
-      <button className="btn-dark" style={{ height: 52, marginTop: 6 }} onClick={onNext}>Next<i className="ph-bold ph-arrow-right" /></button>
-    </div>
-    <OppPins items={[l]} shown={() => true} />
-    <MapOverlay>
-      {/* Vertically centred on the pin, kept inside the screen (the card is up to ~500 px tall). */}
-      <div style={{ position: "absolute", left: p.x + 40, top: Math.min(Math.max(p.y - 250, 76), (map ? map.getContainer().clientHeight : 900) - 516), width: 380, pointerEvents: "auto" }}>
-      <div key={k} style={{ display: "flex", flexDirection: "column", gap: 12, padding: 12, borderRadius: 24, background: "var(--paper)", boxShadow: "0 24px 60px rgba(30,18,12,.22)", animation: "riseIn .5s cubic-bezier(.2,.8,.2,1) .5s both" }}>
-        <div style={{ position: "relative", height: 170, borderRadius: 16, background: `url(${l.photos[0]}) center/cover` }} />
-        <span style={{ padding: "0 4px", display: "flex", flexDirection: "column", gap: 2 }}>
-          <span style={{ font: "700 15px/20px var(--font-sans)" }}>{l.addr}</span>
-          <span style={{ font: "400 13px/18px var(--font-sans)", color: "var(--fg-2)" }}>{fullPrice(l.price)} · {l.beds} bd · {l.baths} ba · {l.sqft.toLocaleString()} ft² · built {l.built}</span>
-        </span>
-        {k === "comps" && cs && <>
-          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2, padding: "12px 10px", borderRadius: 14, background: "rgb(232,243,237)" }}>
-            <span style={{ font: "700 24px/30px var(--font-sans)", color: "rgb(52,128,90)" }}>{fullPrice(l.qe.value)}</span>
-            <span style={smallS}>Market value estimate based on the strongest comps</span>
-          </div>
-          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-            <Chip c="rgb(147,89,75)">{cs.sold.length} sold</Chip><Chip c="rgb(70,155,112)">{cs.active.length} active</Chip>
-          </div>
-          {cs.sold.slice(0, 3).map(c => (
-            <span key={c.i} style={{ display: "flex", alignItems: "center", gap: 10, padding: "0 4px" }}>
-              <span style={{ flex: "none", width: 36, height: 28, borderRadius: 6, background: `url(${c.photo}) center/cover` }} />
-              <span style={{ flex: 1, minWidth: 0, font: "400 13px/17px var(--font-sans)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{c.addr}</span>
-              <span style={{ font: "700 13px/17px var(--font-sans)" }}>{shortPrice(c.price)}</span>
-              <span style={{ height: 22, padding: "0 8px", borderRadius: 9999, background: "rgb(244,238,250)", font: "700 11px/22px var(--font-sans)", color: "rgb(105,76,113)" }}>✦ {c.score}%</span>
-            </span>
-          ))}
-        </>}
-        {k === "ub" && <>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "12px 14px", borderRadius: 14, background: "rgb(247,240,236)" }}>
-            <span style={{ display: "flex", flexDirection: "column" }}><span style={{ font: "700 20px/26px var(--font-sans)", color: "rgb(147,89,75)" }}>{l.sqft.toLocaleString()} → {byRight.toLocaleString()} ft²</span><span style={smallS}>Room to grow</span></span>
-            <span style={{ font: "700 22px/1 var(--font-sans)" }}>{l.ub}%</span>
-          </div>
-          {[["Existing home", l.sqft], ["Addition & remodel", Math.round((l.sqft + byRight) / 2)], ["Teardown & rebuild", byRight]].map(([lb, v]) => (
-            <Row key={String(lb)} lb={String(lb)} v={`${Number(v).toLocaleString()} ft²`} />
-          ))}
-        </>}
-        {k === "roi" && <>
-          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2, padding: "12px 10px", borderRadius: 14, background: "rgb(232,243,237)" }}>
-            <span style={{ font: "700 24px/30px var(--font-sans)", color: "rgb(52,128,90)" }}>{fullPrice(profit)}</span>
-            <span style={smallS}>{l.roi}% return over 16 months</span>
-          </div>
-          <Row lb="Buy · estimated purchase price" v={shortPrice(l.price)} />
-          <Row lb="Improve · build cost" v={shortPrice(l.price * 0.6)} />
-          <Row lb="Sell · after-build value" v={shortPrice(l.price * 1.6 + profit)} />
-        </>}
-      </div>
-      </div>
-    </MapOverlay>
-  </>;
-}
-
-const Chip = ({ c, children }: { c: string; children: React.ReactNode }) => <span style={{ height: 24, padding: "0 10px", borderRadius: 9999, background: c, color: "#fff", font: "700 12px/24px var(--font-sans)" }}>{children}</span>;
-const Row = ({ lb, v }: { lb: string; v: string }) => (
-  <span style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "9px 12px", borderRadius: 10, background: "rgb(247,243,241)" }}>
-    <span style={{ font: "400 13px/18px var(--font-sans)" }}>{lb}</span><span style={{ font: "400 17px/1.2 var(--font-sans)" }}>{v}</span>
-  </span>
-);
-
-// ---------------------------------------------------------------------------
 
 function BackBtn({ onClick }: { onClick: () => void }) {
   return <button onClick={onClick} type="button" aria-label="Back" style={{ position: "absolute", left: 28, top: 28, width: 40, height: 40, border: "none", borderRadius: 9999, background: "rgb(244,241,240)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}><i className="ph-bold ph-arrow-left" /></button>;
@@ -697,22 +593,36 @@ function GoogleG() {
   );
 }
 
-// Tour art above the heading: AI comps star (canvas sparkle.gif), the Underbuilt isometric
-// render, the ROI graduated meter (V5 canvas gauge).
-function FreebieArt({ k }: { k: Tour }) {
-  const box: React.CSSProperties = { flex: "none", height: 120, display: "flex", alignItems: "center", justifyContent: "flex-start", animation: "fadeIn .4s ease backwards" };
-  if (k === "comps") return <div key={k} style={box}><img src="/iso/sparkle.gif" alt="" style={{ width: 120, height: 120, margin: "0 0 0 -22px" }} /></div>;
-  if (k === "ub") return <div key={k} style={box}><img src="/iso/build.png" alt="" style={{ height: 120, margin: "0 0 0 -10px", mixBlendMode: "multiply", animation: "isoFloat .6s cubic-bezier(.2,.8,.2,1) backwards" }} /></div>;
-  const A = [[46, 126, 187], [124, 175, 209], [173, 209, 227], [247, 236, 178], [249, 203, 110], [240, 146, 78], [233, 86, 58], [206, 25, 25]], n = 19;
-  const at = (t: number) => { const x = t * (A.length - 1), i = Math.min(A.length - 2, Math.floor(x)), f = x - i, a = A[i], b = A[i + 1]; return `rgb(${a.map((v, q) => Math.round(v + (b[q] - v) * f)).join(",")})`; };
+/** The radar-ready step's pins (mobile): the radar's homes as red alert bells with their label;
+ *  the rest as white price pills with a small red bell. */
+function BellPins({ items, on }: { items: Listing[]; on: (l: Listing) => boolean }) {
+  const { map } = useMapCtx();
+  const anchor = useAnchors();
+  if (!map) return null;
+  const bell = <svg width="28" height="32" viewBox="0 0 28 32" style={{ position: "absolute", left: 0, top: 0 }}><defs><linearGradient id="bzBell" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#E08F88" /><stop offset="1" stopColor="#C34137" /></linearGradient></defs><path d="M14 31c-1-2.6-3.2-4.9-6.1-7A13 13 0 1 1 20.1 24c-2.9 2.1-5.1 4.4-6.1 7Z" fill="url(#bzBell)" stroke="rgba(18,18,18,.24)" /></svg>;
   return (
-    <div key={k} style={box}>
-      <div style={{ position: "relative", width: 118, height: 64, transform: "scale(1.5)", transformOrigin: "0 50%" }}>
-        {Array.from({ length: n }, (_, i) => (
-          <span key={i} style={{ position: "absolute", left: "50%", top: 6, width: 5, height: 13, borderRadius: 2.5, transformOrigin: "50% 52px", transform: `translateX(-50%) rotate(${(-90 + i * (180 / (n - 1))).toFixed(2)}deg)`, animation: `segLight .14s linear ${(0.5 + i * 0.058).toFixed(3)}s both`, background: at(i / (n - 1)) }} />
-        ))}
-        <span style={{ position: "absolute", left: "50%", top: 14, width: 7, height: 44, transformOrigin: "50% 44px", transform: "translateX(-50%) rotate(52deg)", animation: "needleSwing 1.15s cubic-bezier(.2,.8,.2,1) .5s both", background: "linear-gradient(180deg,rgb(233,86,58),rgb(226,71,45))", clipPath: "polygon(43% 0,57% 0,100% 100%,0 100%)" }} />
-      </div>
-    </div>
+    <MapOverlay>
+      {items.map((l, i) => {
+        const lit = on(l);
+        return (
+          <div key={l.id} ref={anchor(l.id, [l.lng, l.lat])} style={{ ...ANCHOR_STYLE, zIndex: lit ? 21 : 20 }}>
+            {lit ? (
+              <span style={{ position: "absolute", left: 0, top: 0, transform: "translate(-50%,calc(-100% + 12px))", display: "flex", flexDirection: "column", alignItems: "center", animation: `wavePop .55s cubic-bezier(.2,.8,.2,1) ${i * 60}ms backwards` }}>
+                <span style={{ position: "relative", width: 28, height: 32, zIndex: 1 }}>
+                  <span style={{ position: "absolute", left: 3, top: 3, width: 22, height: 22, borderRadius: 9999, zIndex: -1, background: "rgba(214,53,41,.35)", animation: `sigPulse 2.2s cubic-bezier(.2,.6,.3,1) ${(l.id % 7) * 0.3}s infinite` }} />
+                  {bell}
+                  <i className="ph-fill ph-bell" style={{ position: "absolute", left: 6, top: 6, width: 16, height: 16, fontSize: 15, lineHeight: "16px", textAlign: "center", color: "#fff" }} />
+                </span>
+                <span style={{ marginTop: -2, height: 20, display: "flex", alignItems: "center", padding: "0 8px", borderRadius: 9999, whiteSpace: "nowrap", background: "var(--paper)", boxShadow: "0 1px 2px rgba(30,18,12,.1),0 4px 12px rgba(30,18,12,.16)", font: "700 12px/1.26 var(--font-sans)" }}>{radarLabel(l)}</span>
+              </span>
+            ) : (
+              <span style={{ position: "absolute", left: 0, top: 0, transform: "translate(-50%,-50%)", height: 26, padding: "0 10px 0 4px", display: "flex", alignItems: "center", gap: 6, borderRadius: 9999, background: "#fff", boxShadow: "0 2px 8px rgba(30,18,12,.16)", font: "700 12px/26px var(--font-sans)", whiteSpace: "nowrap", animation: "fadeIn .35s ease backwards" }}>
+                <span style={{ width: 18, height: 18, borderRadius: 9999, background: "linear-gradient(180deg,#E08F88,#C34137)", display: "flex", alignItems: "center", justifyContent: "center" }}><i className="ph-fill ph-bell" style={{ fontSize: 10, color: "#fff" }} /></span>{shortPrice(l.price)}
+              </span>
+            )}
+          </div>
+        );
+      })}
+    </MapOverlay>
   );
 }
