@@ -3,7 +3,7 @@
 // activation-ab.vercel.app/control; 16 Dec design sync, Jimsy: "follow the mobile thing, the
 // builder first", use the web's room to show a bit more, hint at the scoring).
 //
-//   landing → market → scan → builder → ready → signup → name → heat → /home
+//   landing → market → scan → builder → ready → signup → name → /home
 //
 // /home then plays the freebie tour on the For you cards (18 Dec toolbar comments: the
 // walkthrough happens on Home, before the paywall), then opens the paywall, which a new web
@@ -26,9 +26,8 @@ import { Listing, OPP, OppType, fullPrice, listingDetail, shortPrice } from "@/l
 import { ledger, siteOf, upsideOf } from "@/lib/roi";
 import { billing } from "@/lib/billing";
 import { ringBBox, metersPerDegLat, metersPerDegLng } from "@/lib/geo";
-import { heatWave, heatWaveEnd } from "@/lib/map/layers";
 
-const STEPS = ["landing", "market", "scan", "builder", "ready", "signup", "name", "heat"] as const;
+const STEPS = ["landing", "market", "scan", "builder", "ready", "signup", "name"] as const;
 type Step = (typeof STEPS)[number];
 /** Wider than the old 420 px panel (16 Dec sync: "make the panel slightly wider, add some more information"). */
 const PANEL = 480, PAD = 24;
@@ -100,7 +99,7 @@ export default function Onboarding() {
   useEffect(() => {
     if (!map || !ready) return;
     setAreaRings(step === "landing" || step === "market" ? null : app.rings);
-    setHeat(step === "heat" ? "roi" : "none");
+    setHeat("none");
     fitArea(PAD + pw + 40, 900);
   }, [step, ready, app.rings, app.place.id, pw]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -117,38 +116,6 @@ export default function Onboarding() {
     opps.slice(0, step === "scan" ? rN : opps.length).forEach(l => { c[l.opp] = (c[l.opp] || 0) + 1; });
     return c;
   }, [opps, rN, step]);
-
-  // ---- heat map: hexes and pins roll out from the middle of the pins like a wave ----
-  const WAVE_MS = 2400;
-  const [wave, setWave] = useState<{ c: [number, number]; rmax: number } | null>(null);
-  useEffect(() => {
-    if (step !== "heat" || !map || !ready) return;
-    const pts = opps.map(l => [l.lng, l.lat] as [number, number]);
-    const bb = pts.length ? ringBBox([pts]) : null;
-    const c: [number, number] = bb ? [(bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2] : app.place.center;
-    heatWave(map, c, 0, 1);
-    let raf = 0, t0 = 0;
-    const start = setTimeout(() => {
-      const b = map.getBounds();
-      const kx = metersPerDegLng(c[1]);
-      const rmax = b ? Math.max(...[[b.getWest(), b.getNorth()], [b.getEast(), b.getNorth()], [b.getWest(), b.getSouth()], [b.getEast(), b.getSouth()]].map(([x, y]) => Math.hypot((x - c[0]) * kx, (y - c[1]) * metersPerDegLat))) : 4000;
-      setWave({ c, rmax });
-      const band = rmax * 0.18;
-      const tickF = (t: number) => {
-        if (!t0) t0 = t;
-        const k = Math.min(1, (t - t0) / WAVE_MS);
-        heatWave(map, c, k * (rmax + band), band);
-        if (k < 1) raf = requestAnimationFrame(tickF); else heatWaveEnd(map);
-      };
-      raf = requestAnimationFrame(tickF);
-    }, 1300);
-    return () => { clearTimeout(start); cancelAnimationFrame(raf); heatWaveEnd(map); setWave(null); };
-  }, [step, map, ready]); // eslint-disable-line react-hooks/exhaustive-deps
-  const waveDelay = (l: Listing) => {
-    if (!wave) return 0;
-    const d = Math.hypot((l.lng - wave.c[0]) * metersPerDegLng(wave.c[1]), (l.lat - wave.c[1]) * metersPerDegLat);
-    return Math.round((d / wave.rmax) * WAVE_MS);
-  };
 
   // ---- account ----
   const [via, setVia] = useState<"google" | "apple" | "email">("google");
@@ -200,7 +167,7 @@ export default function Onboarding() {
             count, the title and line centred, Show me opportunities. */}
         <div style={{ ...panelS(), justifyContent: "center", alignItems: "stretch", textAlign: "center", gap: 18 }}>
           <BackBtn onClick={back} />
-          <div style={{ position: "relative", height: 168, borderRadius: 24, background: "rgb(244,240,237)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <div style={{ position: "relative", height: 168, display: "flex", alignItems: "center", justifyContent: "center" }}>
             <div style={{ position: "relative", width: 230, marginTop: 14 }}>
               <PhotoStack ls={opps.filter(onTypes).slice(0, 3)} />
               <span style={{ position: "absolute", left: "calc(50% + 34px)", top: -14, zIndex: 3, width: 34, height: 34, borderRadius: 9999, background: "rgb(214,53,41)", boxShadow: "0 0 0 6px rgba(214,53,41,.18)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", font: "700 16px/1 var(--font-sans)" }}>{opps.filter(onTypes).length}</span>
@@ -219,20 +186,10 @@ export default function Onboarding() {
 
       {step === "name" && <>
         <OppPins items={opps} shown={() => true} lit={onTypes} />
-        <NameStep prefill={via === "email" ? null : app.user.name} onBack={back} onDone={() => go("heat")} />
+        <NameStep prefill={via === "email" ? null : app.user.name} onBack={back} onDone={() => finish()} />
       </>}
 
 
-      {step === "heat" && <>
-        {wave && <OppPins items={opps} shown={() => true} lit={onTypes} delay={waveDelay} />}
-        <div style={{ ...panelS(), top: "auto", gap: 16 }}>
-          <BackBtn onClick={back} />
-          <span style={titleS}>See where the upside is</span>
-          <span style={bodyS}>The heat map shades ROI and build potential block by block, so you know where to look first. Switch layers any time from the map.</span>
-          <HeatKey />
-          <button className="btn-dark" style={{ height: 52, marginTop: 6 }} onClick={() => finish()}>Go to my map<i className="ph-bold ph-arrow-right" /></button>
-        </div>
-      </>}
     </>
   );
 }
@@ -281,8 +238,8 @@ function Landing({ opps, onNearMe, onManual }: { opps: Listing[]; onNearMe: () =
         {sel ? <LiteProperty key={sel.id} l={sel} i={ci} n={cycle.length} ms={STEP_MS} /> : <LiteIntro ls={opps} others={mode === "others"} />}
       </div>
       <div style={{ flex: "none", display: "flex", flexDirection: "column", gap: 10, padding: "16px 28px 22px", boxShadow: "inset 0 1px 0 rgba(13,12,12,.06)" }}>
-        <span style={{ ...titleS, fontSize: 30 }}>Your next deal lives here</span>
-        <span style={{ ...bodyS, fontSize: 15, lineHeight: "21px" }}>Get property insights to spot potential and move on the right opportunities faster.</span>
+        <span style={{ ...titleS, fontSize: 30, textAlign: "center" }}>Your next deal lives here</span>
+        <span style={{ ...bodyS, fontSize: 15, lineHeight: "21px", textAlign: "center" }}>Get property insights to spot potential and move on the right opportunities faster.</span>
         <button className="btn-dark" style={{ height: 48, marginTop: 4 }} onClick={() => { setBusy(true); setTimeout(onNearMe, 700); }}>
           {busy ? <span style={{ width: 16, height: 16, borderRadius: 9999, border: "2px solid rgba(255,255,255,.3)", borderTopColor: "#fff", animation: "spin .8s linear infinite" }} /> : <i className="ph-bold ph-navigation-arrow" />}
           {busy ? "Finding you…" : "Find opportunities near me"}
@@ -319,7 +276,7 @@ function LiteProperty({ l, i, n, ms }: { l: Listing; i: number; n: number; ms: n
   );
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 10, animation: "fadeIn .4s ease both" }}>
-      <div style={{ position: "relative", height: 168, borderRadius: 20, overflow: "hidden", background: `url(${l.photos[0]}) center/cover` }}>
+      <div style={{ position: "relative", height: 236, borderRadius: 20, overflow: "hidden", background: `url(${l.photos[0]}) center/cover` }}>
         <div aria-label={`Home ${i + 1} of ${n}`} style={{ position: "absolute", left: 12, right: 12, top: 12, display: "flex", gap: 4 }}>
           {Array.from({ length: n }, (_, k) => (
             <span key={k} style={{ flex: 1, height: 3, borderRadius: 9999, background: "rgba(255,255,255,.45)", overflow: "hidden" }}>
@@ -329,7 +286,7 @@ function LiteProperty({ l, i, n, ms }: { l: Listing; i: number; n: number; ms: n
         </div>
         <span style={{ position: "absolute", left: 12, bottom: 12, display: "flex", alignItems: "center", gap: 6, height: 28, padding: "0 12px 0 4px", borderRadius: 9999, background: "rgba(253,252,252,.92)", font: "700 12px/28px var(--font-sans)" }}><SignalDot type={l.opp} size={20} icon={11} />{radarLabel(l)}</span>
       </div>
-      <div style={{ padding: "0 6px", display: "flex", flexDirection: "column", gap: 10 }}>
+      <div style={{ padding: "8px 6px 0", display: "flex", flexDirection: "column", gap: 10 }}>
         <span style={{ font: "300 22px/1.2 var(--font-sans)", letterSpacing: "-.01em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{l.addr}</span>
         <div style={{ display: "flex", justifyContent: "space-between" }}>
           {stats.map(([v, lb]) => <span key={lb} style={{ display: "flex", flexDirection: "column", gap: 2 }}><span style={{ font: "400 16px/20px var(--font-sans)" }}>{v}</span><span style={{ font: "400 12px/16px var(--font-sans)", color: "rgb(98,90,89)" }}>{lb}</span></span>)}
@@ -605,15 +562,6 @@ function PhotoStack({ ls }: { ls: Listing[] }) {
   );
 }
 
-function HeatKey() {
-  const C = ["rgb(160,176,190)", "rgb(214,214,210)", "rgb(232,206,190)", "rgb(206,150,128)", "rgb(160,96,80)"];
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-      <span style={{ display: "flex", height: 10, borderRadius: 9999, overflow: "hidden" }}>{C.map(c => <span key={c} style={{ flex: 1, background: c }} />)}</span>
-      <span style={{ display: "flex", justifyContent: "space-between", ...smallS, fontSize: 12 }}><span>Lower ROI</span><span>Higher ROI</span></span>
-    </div>
-  );
-}
 
 function RadarSweep({ active }: { active: boolean }) {
   return (

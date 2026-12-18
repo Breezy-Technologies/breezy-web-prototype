@@ -90,12 +90,16 @@ function Coach({ anchor, onDone }: { anchor: HTMLElement | null; onDone: () => v
 /** The spotlight (dim with a rounded hole round `target`, white ring, callout beside it).
  *  `target` is read every frame, so it follows scrolling; it hides while a modal is up
  *  ([data-blocks-hint]) or while the target is scrolled out of its list ([data-cards]). */
-export function Spotlight({ target, title, body, kicker = "Breezy AI", step, cta, skip, onDone, onSkip, onOutside, radius = 999, pad = 4, watch }: {
+export function Spotlight({ target, title, body, kicker = "Breezy AI", step, cta, skip, onDone, onSkip, onOutside, radius = 999, pad = 4, watch, also }: {
   target: () => HTMLElement | null; title: string; body: React.ReactNode; kicker?: string; step?: string; cta?: string; skip?: string;
+  /** More elements lit through the dim, each with the same white ring (e.g. a card's pin and its
+   *  preview on the map, Home's walkthrough). They're shown, not clickable. */ also?: () => (HTMLElement | null)[];
   onDone?: () => void; onSkip?: () => void; onOutside?: () => void; radius?: number; pad?: number;
   /** Called every frame with the target, e.g. to notice that it changed. */ watch?: (el: HTMLElement) => void;
 }) {
   const [b, setB] = useState<{ x: number; y: number; w: number; h: number; hide: boolean } | null>(null);
+  const [xs, setXs] = useState<{ x: number; y: number; w: number; h: number; r: number }[]>([]);
+  const al = useRef(also); al.current = also;
   const w = useRef(watch); w.current = watch;
   useEffect(() => {
     let raf = 0;
@@ -105,6 +109,8 @@ export function Spotlight({ target, title, body, kicker = "Breezy AI", step, cta
         const a = el.getBoundingClientRect(); const box = el.closest("[data-cards]")?.getBoundingClientRect();
         setB({ x: a.left - pad, y: a.top - pad, w: a.width + pad * 2, h: a.height + pad * 2, hide: !a.width || !!document.querySelector("[data-blocks-hint]") || (!!box && (a.top < box.top || a.bottom > box.bottom)) });
         w.current?.(el);
+        const more = (al.current?.() || []).filter((e): e is HTMLElement => !!e).map(e => { const r = e.getBoundingClientRect(); return { x: r.left - 6, y: r.top - 6, w: r.width + 12, h: r.height + 12, r: Math.min(18, r.height / 2 + 6) }; }).filter(r => r.w > 12);
+        setXs(prev => prev.length === more.length && prev.every((p, i) => Math.abs(p.x - more[i].x) < .5 && Math.abs(p.y - more[i].y) < .5 && Math.abs(p.w - more[i].w) < .5) ? prev : more);
       } else setB(null);
       raf = requestAnimationFrame(place);
     };
@@ -123,7 +129,17 @@ export function Spotlight({ target, title, body, kicker = "Breezy AI", step, cta
   const ax = Math.max(16, Math.min(W - 28, b.x + b.w / 2 - cx - 6));
   return createPortal(
     <div style={{ position: "fixed", inset: 0, zIndex: 900, pointerEvents: "none" }}>
-      <div className="cw-anim" style={{ position: "fixed", left: b.x, top: b.y, width: b.w, height: b.h, borderRadius: radius, boxShadow: "0 0 0 2px rgb(253,252,252),0 0 0 7px rgba(253,252,252,.22),0 0 0 300vmax rgba(18,15,14,.52)", animation: "cw-dim .25s ease both" }} />
+      {xs.length ? <>
+        {/* Several holes: the dim is an SVG mask, the rings are drawn on top. */}
+        <svg className="cw-anim" width="100%" height="100%" style={{ position: "fixed", inset: 0, animation: "cw-dim .25s ease both" }}>
+          <defs><mask id="bz-spot">
+            <rect width="100%" height="100%" fill="#fff" />
+            {[{ x: b.x, y: b.y, w: b.w, h: b.h, r: Math.min(radius, b.h / 2) }, ...xs].map((h, i) => <rect key={i} x={h.x} y={h.y} width={h.w} height={h.h} rx={h.r} fill="#000" />)}
+          </mask></defs>
+          <rect width="100%" height="100%" fill="rgba(18,15,14,.52)" mask="url(#bz-spot)" />
+        </svg>
+        {[{ x: b.x, y: b.y, w: b.w, h: b.h, r: Math.min(radius, b.h / 2) }, ...xs].map((h, i) => <div key={i} style={{ position: "fixed", left: h.x, top: h.y, width: h.w, height: h.h, borderRadius: h.r, boxShadow: "0 0 0 2px rgb(253,252,252),0 0 0 7px rgba(253,252,252,.22)" }} />)}
+      </> : <div className="cw-anim" style={{ position: "fixed", left: b.x, top: b.y, width: b.w, height: b.h, borderRadius: radius, boxShadow: "0 0 0 2px rgb(253,252,252),0 0 0 7px rgba(253,252,252,.22),0 0 0 300vmax rgba(18,15,14,.52)", animation: "cw-dim .25s ease both" }} />}
       {shield({ left: 0, top: 0, right: 0, height: Math.max(0, b.y) })}
       {shield({ left: 0, top: b.y + b.h, right: 0, bottom: 0 })}
       {shield({ left: 0, top: b.y, width: Math.max(0, b.x), height: b.h })}

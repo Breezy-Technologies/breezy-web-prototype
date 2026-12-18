@@ -176,7 +176,6 @@ export default function HomeWeb() {
   }, [COL]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const sel = selId != null ? listings.find(l => l.id === selId) || null : parcel ? parcel.listing : soloL;
-  const hover = hoverId != null ? listings.find(l => l.id === hoverId) || null : null;
   const forYou = useMemo(() => {
     const on = Object.entries(picks).filter(([, v]) => v).map(([k]) => k);
     if (on.length) return listings.filter(l => on.includes(l.opp));
@@ -192,6 +191,8 @@ export default function HomeWeb() {
     const pick = new Set([...some, ...listings.filter(l => story(l) && !half(l)), ...listings.filter(l => !story(l))].slice(0, 10));
     return listings.filter(l => pick.has(l));
   }, [listings, picks]);
+  // The hovered home: a listing, or a For you item (the Home walkthrough lights feed homes that aren't in the listings).
+  const hover = hoverId != null ? listings.find(l => l.id === hoverId) || forYou.find(l => l.id === hoverId) || null : null;
   // Special pins (review feedback): only while Home's "For you" tab is showing. They
   // follow the feed's signal filter, and a pin reverts to a plain white pill once its
   // detail has been opened. Picked signals also limit which pins are on the map.
@@ -1098,7 +1099,7 @@ export default function HomeWeb() {
       <Coach steps={coachSteps} task={tour?.task} paused={coachPaused} onExit={getStarted.end} />
       <Checklist left={navW + 12} onStart={startTask} />
       {tip && <HandoffTip tip={tip} onTour={tip.onTour} onClose={() => setTip(null)} />}
-      {homeTour && view === "home" && !sel && <HomeTour items={forYou} onHover={setHoverId} onDone={homeTourDone} />}
+      {homeTour && view === "home" && !sel && <HomeTour items={forYou} onHover={setHoverId} onDone={homeTourDone} mapLeft={GAP + COL + GAP} />}
       {radarAsk && <RadarAlerts email={user.email} area={radarAsk.area} n={radarAsk.n} onDone={radarDone} />}
       {welcome && <WelcomeWeb {...welcome} onContinue={() => { setWelcome(null); welcome.after?.(); }} onTour={() => { setWelcome(null); showAround(); }} />}
       <EarnedToast onNext={startTask} hold={!!firstSearch} />
