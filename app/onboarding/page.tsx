@@ -21,7 +21,8 @@ import { SignalDot } from "@/components/PinPalette";
 import { MapOverlay } from "@/components/map/Overlay";
 import { ANCHOR_STYLE, useAnchors } from "@/components/map/anchors";
 import { radarLabel } from "@/components/home/RadarPin";
-import { GAZETTEER } from "@/lib/places";
+import { GAZETTEER, isCovered } from "@/lib/places";
+import { journeyAt, readJourney, takeJourneyParam } from "@/lib/protoJourneys";
 import { Listing, OPP, OppType, fullPrice, listingDetail, shortPrice } from "@/lib/fake";
 import { ledger, siteOf, upsideOf } from "@/lib/roi";
 import { billing } from "@/lib/billing";
@@ -66,6 +67,36 @@ export default function Onboarding() {
   const go = (s: Step) => setStep(s);
   const back = () => setStep(STEPS[Math.max(0, si - (step === "scan" ? 2 : 1))]);
   const pw = step === "builder" ? 540 : PANEL;
+  // ---- the journey selector (components/JourneyPanel): jump to any screen ----
+  const [jk, setJk] = useState(0); // remounts the step so its starting state applies
+  const [jv, setJv] = useState<{ landing?: "others" | "breezy"; building?: boolean; sent?: boolean }>({});
+  /** A returning user personalizing their radar from Home: builder → ready → back to Home, no sign-up. */
+  const [returning, setReturning] = useState(false);
+  /** The market picked is outside coverage (California + Dallas). */
+  const [errPlace, setErrPlace] = useState<string | null>(null);
+  const jump = (k: string) => {
+    setReturning(k === "builder-returning"); setErrPlace(null); setJv({}); setJk(n => n + 1);
+    if (k === "landing-others") { setJv({ landing: "others" }); setStep("landing"); }
+    else if (k === "landing") { setJv({ landing: "breezy" }); setStep("landing"); }
+    else if (k === "market-err") { setErrPlace("Austin, Texas"); setStep("market"); }
+    else if (k === "building") { setJv({ building: true }); setStep("builder"); }
+    else if (k === "builder-returning") setStep("builder");
+    else if (k === "code") { setJv({ sent: true }); setStep("signup"); }
+    else if ((STEPS as readonly string[]).includes(k)) setStep(k as Step);
+  };
+  useEffect(() => {
+    const k = takeJourneyParam(); if (k) jump(k);
+    const on = (e: Event) => jump((e as CustomEvent).detail as string);
+    window.addEventListener("bz-journey", on);
+    return () => window.removeEventListener("bz-journey", on);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const key = step === "landing" ? (jv.landing === "others" ? "landing-others" : "landing")
+      : step === "market" && errPlace ? "market-err"
+      : step === "builder" ? (returning ? "builder-returning" : jv.building ? "building" : "builder")
+      : step === "signup" && jv.sent ? "code" : step;
+    journeyAt(`onboarding:${key}`);
+  }, [step, errPlace, returning, jv]);
 
   useEffect(() => { setInset({ left: 0, top: 0, radius: 0 }); }, [setInset]);
 
@@ -128,13 +159,26 @@ export default function Onboarding() {
     app.setPicks(skip ? {} : picks);
     app.finishOnboarding();
     if (!skip) {
-      billing.set({ status: "none", segment: "new2", trialDay: 0 });
+      // The journey's plan (Journeys panel): Locked = no trial yet, the paywall can't be closed;
+      // Free trial = already trialing, Home skips the paywall.
+      const trial = readJourney().plan === "trial";
+      billing.set(trial ? { status: "trial", segment: "new2", trialDay: 1 } : { status: "none", segment: "new2", trialDay: 0 });
+      try { if (trial) sessionStorage.setItem("bz-signup-trial", "1"); else sessionStorage.removeItem("bz-signup-trial"); } catch {}
       try {
         sessionStorage.setItem("bz-signup", "tour");
         sessionStorage.setItem("bz-web-signup", "1");
         sessionStorage.setItem("bz-radar", JSON.stringify({ area: app.place.name, n: Math.max(1, added) }));
       } catch {}
     }
+    router.push("/home");
+  };
+
+  /** A returning user's radar: saved, then straight back to Home (they already have an account). */
+  const finishReturning = () => {
+    const picks: Partial<Record<OppType, boolean>> = {};
+    SIGNALS.forEach(s => { if (s.k !== "owner" && ans[s.k]) picks[s.k] = true; });
+    app.setPicks(picks); app.finishOnboarding();
+    try { sessionStorage.removeItem("bz-signup"); sessionStorage.setItem("bz-radar-set", "1"); } catch {}
     router.push("/home");
   };
 
@@ -150,15 +194,16 @@ export default function Onboarding() {
         </div>
       )}
 
-      {step === "landing" && <Landing opps={opps} onNearMe={pickSL} onManual={() => go("market")} />}
+      {step === "landing" && <Landing key={jk} startMode={jv.landing} opps={opps} onNearMe={pickSL} onManual={() => go("market")} />}
 
-      {step === "market" && (
-        <Where style={{ ...panelS(), justifyContent: "center", gap: 22 }} title="Where's your market?" body="We'll show you properties within a 1.5 mile radius." onPick={async p => { await app.choosePlace(p); go("scan"); }} />
+      {step === "market" && (errPlace
+        ? <MarketErr place={errPlace} onBack={() => setErrPlace(null)} onSilverLake={pickSL} />
+        : <Where style={{ ...panelS(), justifyContent: "center", gap: 22 }} title="Where's your market?" body="We'll show you properties within a 1.5 mile radius." onPick={async p => { if (!isCovered(p)) { setErrPlace(p.label); return; } await app.choosePlace(p); go("scan"); }} />
       )}
 
       {step === "scan" && <Scan opps={opps} n={rN} counts={counts} area={app.place.name} onNext={() => go("builder")} onBack={back} />}
 
-      {step === "builder" && <Builder opps={opps} all={app.listings} area={app.place.name} ans={ans} setAns={setAns} onDone={() => go("ready")} onBack={back} />}
+      {step === "builder" && <Builder key={jk} startBuilding={jv.building} opps={opps} all={app.listings} area={app.place.name} ans={ans} setAns={setAns} onDone={() => go("ready")} onBack={back} />}
 
       {step === "ready" && <>
         {/* For this step only, the pins turn into alert bells, as on mobile (18 Dec toolbar comment). */}
@@ -175,13 +220,13 @@ export default function Onboarding() {
           </div>
           <span style={{ ...titleS, fontSize: 32, marginTop: 10 }}>Your next opportunity won&apos;t wait</span>
           <span style={bodyS}>Market Radar watches for them and tells you when it&apos;s time to make the call.</span>
-          <button className="btn-dark" style={{ height: 52, marginTop: 8 }} onClick={() => go("signup")}>Show me opportunities</button>
+          <button className="btn-dark" style={{ height: 52, marginTop: 8 }} onClick={() => (returning ? finishReturning() : go("signup"))}>Show me opportunities</button>
         </div>
       </>}
 
       {step === "signup" && <>
         <OppPins pulse items={opps} shown={() => true} lit={onTypes} labels />
-        <SignUp onBack={back} onDone={v => { setVia(v); go("name"); }} />
+        <SignUp key={jk} startSent={jv.sent} onBack={back} onDone={v => { setVia(v); go("name"); }} />
       </>}
 
       {step === "name" && <>
@@ -198,9 +243,9 @@ export default function Onboarding() {
 // Landing: "What others see" (plain price pins) → "What Breezy sees" (the signal pins with
 // their labels), then a property card cycles through the signals. The mobile's splash and
 // v3others / v3see screens, on the real map with a wide panel.
-function Landing({ opps, onNearMe, onManual }: { opps: Listing[]; onNearMe: () => void; onManual: () => void }) {
-  const [mode, setMode] = useState<"others" | "breezy">("others");
-  const [auto, setAuto] = useState(true);
+function Landing({ opps, onNearMe, onManual, startMode }: { opps: Listing[]; onNearMe: () => void; onManual: () => void; startMode?: "others" | "breezy" }) {
+  const [mode, setMode] = useState<"others" | "breezy">(startMode || "others");
+  const [auto, setAuto] = useState(startMode !== "others" && startMode !== "breezy");
   const [ci, setCi] = useState(-1);
   const [busy, setBusy] = useState(false);
   const show = opps.slice(0, 16);
@@ -389,10 +434,11 @@ function Scan({ opps, n, counts, area, onNext, onBack }: { opps: Listing[]; n: n
 // The Market Radar builder: one card per signal (the mobile's ten), Add to radar / Not now,
 // "n of 10 added · Add at least 5", Add everything. Wider than mobile, each card shows a real
 // home from the scan with a hint of its scoring, and the map lights that signal's pins.
-function Builder({ opps, all, area, ans, setAns, onDone, onBack }: { opps: Listing[]; all: Listing[]; area: string; ans: Partial<Record<SigK, boolean>>; setAns: React.Dispatch<React.SetStateAction<Partial<Record<SigK, boolean>>>>; onDone: () => void; onBack: () => void }) {
+function Builder({ opps, all, area, ans, setAns, onDone, onBack, startBuilding }: { startBuilding?: boolean; opps: Listing[]; all: Listing[]; area: string; ans: Partial<Record<SigK, boolean>>; setAns: React.Dispatch<React.SetStateAction<Partial<Record<SigK, boolean>>>>; onDone: () => void; onBack: () => void }) {
   const [i, setI] = useState(0);
   const [swipe, setSwipe] = useState<"L" | "R" | null>(null);
   const [building, setBuilding] = useState(false);
+  useEffect(() => { if (startBuilding) { setI(SIGNALS.length); setBuilding(true); const t = setTimeout(onDone, 1900); return () => clearTimeout(t); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const s = SIGNALS[Math.min(i, SIGNALS.length - 1)];
   const added = SIGNALS.filter(x => ans[x.k]).length;
   const ex = s.k === "owner" ? opps[2] || all[0] : opps.find(l => l.opp === s.k) || all.find(l => l.opp === s.k) || null;
@@ -480,9 +526,9 @@ function Builder({ opps, all, area, ans, setAns, onDone, onBack }: { opps: Listi
 // ---------------------------------------------------------------------------
 // Sign up: Google, Apple or email (a 6-digit code, no password). Existing iPhone users log in
 // with the QR (/login). Mobile: "Find your next deal · Create your free account".
-function SignUp({ onBack, onDone }: { onBack: () => void; onDone: (via: "google" | "apple" | "email") => void }) {
-  const [email, setEmail] = useState("");
-  const [sent, setSent] = useState(false);
+function SignUp({ onBack, onDone, startSent }: { onBack: () => void; onDone: (via: "google" | "apple" | "email") => void; startSent?: boolean }) {
+  const [email, setEmail] = useState(startSent ? "james.carter@compass.com" : "");
+  const [sent, setSent] = useState(!!startSent);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const ok = /\S+@\S+\.\S+/.test(email);
@@ -540,6 +586,33 @@ function NameStep({ prefill, onBack, onDone }: { prefill: string | null; onBack:
 }
 
 // ---------------------------------------------------------------------------
+
+/** The market picked is outside coverage (mobile: "Market outside coverage"). Web: get emailed
+ *  when it goes live, or explore Silver Lake (the demo market) in the meantime. */
+function MarketErr({ place, onBack, onSilverLake }: { place: string; onBack: () => void; onSilverLake: () => void }) {
+  const [email, setEmail] = useState("");
+  const [done, setDone] = useState(false);
+  const city = place.split(",")[0];
+  return (
+    <div style={{ ...panelS(), justifyContent: "center", gap: 16 }}>
+      <BackBtn onClick={onBack} />
+      <img src="/iso/empty-search.png" alt="" style={{ alignSelf: "flex-start", height: 112, marginLeft: -8 }} />
+      <span style={titleS}>We&apos;re not in {city} yet</span>
+      <span style={bodyS}>Breezy covers California and Dallas today, and we&apos;re adding markets every month. We&apos;ll email you when {city} goes live.</span>
+      {done ? (
+        <span style={{ display: "flex", alignItems: "center", gap: 10, padding: "14px 16px", borderRadius: 16, background: "rgb(232,243,237)", font: "400 14px/19px var(--font-sans)" }}><i className="ph-fill ph-check-circle" style={{ fontSize: 20, color: "rgb(49,140,96)" }} />You&apos;re on the list for {city}.</span>
+      ) : (
+        <form onSubmit={e => { e.preventDefault(); if (/\S+@\S+\.\S+/.test(email)) setDone(true); }} style={{ display: "flex", gap: 8 }}>
+          <input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="Your email" aria-label="Email" style={{ flex: 1, minWidth: 0, height: 52, padding: "0 18px", border: "none", borderRadius: 9999, background: "rgb(244,241,240)", font: "400 16px/22px var(--font-sans)", outline: "none" }} />
+          <button type="submit" className="btn-soft" style={{ height: 52 }}>Notify me</button>
+        </form>
+      )}
+      <span style={{ display: "flex", alignItems: "center", gap: 12, ...smallS }}><span style={{ flex: 1, height: 1, background: "rgba(13,12,12,.1)" }} />or<span style={{ flex: 1, height: 1, background: "rgba(13,12,12,.1)" }} /></span>
+      <button className="btn-dark" style={{ height: 52 }} onClick={onSilverLake}><i className="ph-bold ph-navigation-arrow" />Explore Silver Lake, Los Angeles</button>
+      <button className="btn-soft" style={{ height: 52 }} onClick={onBack}>Try another market</button>
+    </div>
+  );
+}
 
 function BackBtn({ onClick }: { onClick: () => void }) {
   return <button onClick={onClick} type="button" aria-label="Back" style={{ position: "absolute", left: 28, top: 28, width: 40, height: 40, border: "none", borderRadius: 9999, background: "rgb(244,241,240)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}><i className="ph-bold ph-arrow-left" /></button>;

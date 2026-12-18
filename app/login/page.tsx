@@ -18,6 +18,7 @@ import { ringBBox } from "@/lib/geo";
 import { Where, RadarSummary } from "@/components/onboarding/Scan";
 import { OppPins } from "@/components/onboarding/OppPins";
 import { JOURNEYS, JourneyId, isJourney, journeyPick, landing, phoneSession } from "@/lib/handoff/journeys";
+import { journeyAt, readJourney, takeJourneyParam } from "@/lib/protoJourneys";
 
 type Mode = "qr" | "email" | "sent" | "code" | "approved";
 const EMAIL_LINK = "your email link";
@@ -59,6 +60,15 @@ export default function LoginPage() {
     setIsLocal(local);
     if (local) handoff.lanOrigin().then(setLan);
   }, []);
+  // Journeys panel: open on a mode (?j= or the bz-journey event): QR, email link, code, or the iPhone confirm.
+  useEffect(() => {
+    const go = (k: string) => { if (k === "email" || k === "code" || k === "qr") { setMode(k); setPhone(false); } if (k === "phone") { setMode("qr"); setPhone(true); } };
+    const k = takeJourneyParam(); if (k) go(k);
+    const on = (e: Event) => go((e as CustomEvent).detail as string);
+    window.addEventListener("bz-journey", on);
+    return () => window.removeEventListener("bz-journey", on);
+  }, []);
+  useEffect(() => { if (mode === "qr" || mode === "email" || mode === "code") journeyAt(`login:${phone && mode === "qr" ? "phone" : mode}`); }, [mode, phone]);
 
   // Signed in: a check and who approved, a beat, then the map in context.
   // The approval says where the phone left off: /home opens there (`landing`).
@@ -68,6 +78,8 @@ export default function LoginPage() {
     handoff.signIn({ by: who, via }, stay);
     if (isJourney(j)) { landing.set(j, who); setOpening(openingLine(j)); }
     finishOnboarding();
+    // Journeys panel, returning user: Home opens on "Welcome back" (the trial-ended paywall, or Home).
+    try { if (readJourney().user === "returning" && !isJourney(j)) sessionStorage.setItem("bz-welcome-back", "1"); } catch {}
     setTimeout(() => router.push("/home"), 1300);
   }, [stay, router, finishOnboarding]);
 

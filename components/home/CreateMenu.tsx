@@ -49,6 +49,8 @@ export function CreateButton({ variant, expanded, navW, locked, onPick }: { vari
   // opening Create closes the Make Breezy yours checklist (it sits in the same spot)
   const toggle = () => { place(); getStarted.show(false); setOpen(o => !o); };
   useCreateShortcut(() => { place(); getStarted.show(false); setOpen(true); });
+  // The Journeys panel (components/JourneyPanel) opens it on "Create menu".
+  useEffect(() => { const on = () => { place(); getStarted.show(false); setOpen(true); }; window.addEventListener("bz-create-open", on); return () => window.removeEventListener("bz-create-open", on); }, []);
   useEffect(() => {
     if (!open) return;
     const close = (e: MouseEvent) => { if (!(e.target as HTMLElement).closest("[data-create]")) setOpen(false); };

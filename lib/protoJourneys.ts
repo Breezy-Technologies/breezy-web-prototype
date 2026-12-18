@@ -1,0 +1,116 @@
+// The prototype's journey selector (18 Dec, William: as in Ann's mobile prototype,
+// activation-ab.vercel.app/control: a Settings panel with New / Returning user and the plan,
+// and a Screens list to jump to any step). The web versions of the mobile journeys:
+//   Onboarding (new user / returning user × Locked / Free trial), Create new, Owner details,
+//   Unlock reports, Get started checklist.
+// Mobile's "ROI toggle" (the Homeowner / Investor flip on the map) has no web design yet.
+// A screen is a route plus a key: the panel navigates there (?j=<key>) or, already on the
+// route, fires a `bz-journey` event the page handles (app/onboarding, app/home, app/login).
+
+export type JourneyId = "onboarding" | "create" | "owner" | "reports" | "checklist";
+export type User = "new" | "returning";
+export type Plan = "locked" | "trial";
+export type Route = "onboarding" | "home" | "login" | "link";
+export type Screen = { key: string; label: string; route: Route; section?: string; note?: string };
+
+export const JOURNEYS: { id: JourneyId; label: string; blurb: string }[] = [
+  { id: "onboarding", label: "Onboarding", blurb: "Sign up or log in, the Market Radar, the freebie tour and the paywall" },
+  { id: "create", label: "Create new", blurb: "Home with the Create menu: buyer search, area, Underbuilt, comps" },
+  { id: "owner", label: "Owner details", blurb: "Unlock an owner's contact details with the monthly allowance" },
+  { id: "reports", label: "Unlock reports", blurb: "Max Build and ROI reports with the monthly allowance, then buy more" },
+  { id: "checklist", label: "Get started checklist", blurb: "Make Breezy yours: the four guided tasks on Home" },
+];
+
+export function userNote(user: User, plan: Plan) {
+  if (user === "new") return plan === "locked"
+    ? "Signs up through onboarding, then must start the free trial to get in (the paywall can't be closed)."
+    : "Signs up through onboarding, already on the free trial: no paywall after the tour.";
+  return plan === "locked"
+    ? "Has an account, trial ended: logs in with the iPhone, the paywall opens on Home and can be closed, then free browsing with features locked."
+    : "Has an account, on the trial: logs in with the iPhone and lands on Home.";
+}
+
+export function screens(j: JourneyId, user: User): Screen[] {
+  if (j === "onboarding" && user === "new") return [
+    { key: "landing-others", label: "What others see", route: "onboarding", section: "Onboarding" },
+    { key: "landing", label: "What Breezy sees", route: "onboarding" },
+    { key: "market", label: "Enter your market", route: "onboarding" },
+    { key: "market-err", label: "Market outside coverage", route: "onboarding" },
+    { key: "scan", label: "Scanning", route: "onboarding" },
+    { key: "builder", label: "Market Radar builder", route: "onboarding" },
+    { key: "building", label: "Building your radar", route: "onboarding" },
+    { key: "ready", label: "Radar ready", route: "onboarding" },
+    { key: "signup", label: "Sign up", route: "onboarding" },
+    { key: "code", label: "Check your email", route: "onboarding" },
+    { key: "name", label: "Your name", route: "onboarding" },
+    { key: "tour", label: "Freebie tour", route: "home", section: "On Home" },
+    { key: "tour-heat", label: "Heat map", route: "home" },
+    { key: "paywall", label: "Free trial paywall", route: "home" },
+    { key: "alerts", label: "Market Radar email alerts", route: "home" },
+    { key: "checklist", label: "Home, Make Breezy yours", route: "home" },
+  ];
+  if (j === "onboarding") return [
+    { key: "qr", label: "Log in with a QR code", route: "login", section: "Log in" },
+    { key: "email", label: "Email me a link", route: "login" },
+    { key: "code", label: "Use a 6-digit code", route: "login" },
+    { key: "phone", label: "iPhone: confirm the log in", route: "login" },
+    { key: "welcome-back", label: "Welcome back (trial ended paywall or Home)", route: "home", section: "On Home" },
+    { key: "radar-prompt", label: "Personalize your Market Radar", route: "home" },
+    { key: "builder-returning", label: "Market Radar builder", route: "onboarding" },
+    { key: "free-browse", label: "Free browsing (trial ended)", route: "home" },
+  ];
+  if (j === "create") return [
+    { key: "home", label: "Home", route: "home" },
+    { key: "create", label: "Create menu", route: "home" },
+    { key: "create-start", label: "Start a saved search", route: "home" },
+    { key: "create-buyer", label: "Who's this search for?", route: "home" },
+    { key: "create-area", label: "Just an area", route: "home" },
+    { key: "create-ub", label: "Underbuilt search", route: "home" },
+    { key: "create-comps", label: "Comps report", route: "home" },
+  ];
+  if (j === "owner") return [
+    { key: "prop", label: "Property", route: "home" },
+    { key: "contact", label: "Contact owner, unlocked", route: "home" },
+    { key: "contact-last", label: "Last contact this month", route: "home" },
+    { key: "contact-out", label: "Out of contacts", route: "home" },
+  ];
+  if (j === "reports") return [
+    { key: "prop", label: "Property", route: "home" },
+    { key: "rep-ub", label: "Build potential, 5 reports", route: "home" },
+    { key: "rep-roi", label: "ROI, 5 reports", route: "home" },
+    { key: "rep-last", label: "Last report", route: "home" },
+    { key: "rep-out", label: "Out of reports", route: "home" },
+    { key: "reports", label: "Reports", route: "home" },
+  ];
+  return [
+    { key: "checklist", label: "Get started checklist", route: "home" },
+    { key: "gs-buyer", label: "Set up a buyer search", route: "home" },
+    { key: "gs-contact", label: "Contact an owner", route: "home" },
+    { key: "gs-comps", label: "Run your first comp", route: "home" },
+    { key: "gs-underbuilt", label: "Find underbuilt lots", route: "home" },
+  ];
+}
+
+// ---- the selection, kept for the session ----
+export type JourneyState = { j: JourneyId; user: User; plan: Plan; at?: string; open: boolean };
+const KEY = "bz-journey";
+export const DEFAULT_JOURNEY: JourneyState = { j: "onboarding", user: "new", plan: "locked", open: true };
+export function readJourney(): JourneyState {
+  try { return { ...DEFAULT_JOURNEY, ...JSON.parse(sessionStorage.getItem(KEY) || "{}") }; } catch { return DEFAULT_JOURNEY; }
+}
+export function writeJourney(s: JourneyState) {
+  try { sessionStorage.setItem(KEY, JSON.stringify(s)); } catch {}
+  window.dispatchEvent(new CustomEvent("bz-journey-state", { detail: s }));
+}
+/** A page says which screen it's on (`route:key`), so the panel lights it. */
+export function journeyAt(id: string) {
+  if (typeof window === "undefined") return;
+  const s = readJourney(); if (s.at === id) return;
+  writeJourney({ ...s, at: id });
+}
+/** The screen a page was opened on (?j=), once. */
+export function takeJourneyParam(): string | null {
+  const p = new URLSearchParams(location.search), j = p.get("j");
+  if (j) { p.delete("j"); history.replaceState(null, "", location.pathname + (p.toString() ? "?" + p : "")); }
+  return j;
+}

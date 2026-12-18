@@ -19,9 +19,9 @@ const CARDS = [
 ] as const;
 const HEAT = { title: "See where the upside is", body: "The heat map shades ROI and build potential block by block, so you know where to look first. Switch layers here any time." };
 
-export function HomeTour({ items, onHover, onDone, mapLeft = 520 }: { items: Listing[]; onHover: (id: number | null) => void; onDone: () => void; /** Where the free map starts (px from the left), to centre the home in it. */ mapLeft?: number }) {
+export function HomeTour({ items, onHover, onDone, mapLeft = 520, startAt = 0 }: { /** The step to start on (Journeys panel: 3 = the heat map). */ startAt?: number; items: Listing[]; onHover: (id: number | null) => void; onDone: () => void; /** Where the free map starts (px from the left), to centre the home in it. */ mapLeft?: number }) {
   const { map, setHeat } = useMapCtx();
-  const [i, setI] = useState(0);
+  const [i, setI] = useState(startAt);
   // One card per step: any home for comps, then the feed's Underbuilt and High ROI homes
   // (else the next cards), never the same card twice.
   const picks = useMemo(() => {

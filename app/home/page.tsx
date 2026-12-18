@@ -38,7 +38,7 @@ import { LOTS } from "@/lib/silverlake";
 import { Filters, SortKey, fDef, fDims, homeOk, sortListings } from "@/lib/filters";
 import { Area, DEFAULT_PLACE, Place, areaSq, drawnPlace, isCovered, resolveArea, searchPlaces, viewportPlace } from "@/lib/places";
 import { BBox, LngLat, hashStr, pointInRings, ringBBox } from "@/lib/geo";
-import { accessNow, paywall, reportKey, spend, useEntitlements } from "@/lib/billing";
+import { accessNow, billing, paywall, reportKey, spend, useEntitlements, usePaywallReq } from "@/lib/billing";
 import { BillingHost } from "@/components/billing/Paywall";
 import { PromoCard } from "@/components/billing/PromoCard";
 import { DESKTOP_CREDITS, REWARDS, REWARDS_KEY, getStarted, taskOf, useGetStarted, type Task } from "@/lib/getStarted";
@@ -47,6 +47,9 @@ import { JOURNEYS, PHONE_MAP, landing as handoffLanding, phoneContinue, phoneSes
 import { Checklist, Coach, CoachStep, EarnedToast } from "@/components/home/GetStarted";
 import { RadarAlerts } from "@/components/home/RadarAlerts";
 import { HomeTour } from "@/components/home/HomeTour";
+import { RadarPrompt } from "@/components/home/RadarPrompt";
+import { PRICING } from "@/lib/pricing.config";
+import { journeyAt, readJourney, takeJourneyParam } from "@/lib/protoJourneys";
 import { FirstSearchCelebration, claimFirstSearch } from "@/components/home/FirstSearch";
 
 const GAP = 12;
@@ -784,7 +787,30 @@ export default function HomeWeb() {
     const t = signupPaywall();
     return () => clearTimeout(t);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const homeTourDone = () => { setHomeTour(false); try { sessionStorage.setItem("bz-signup", "paywall"); } catch {} signupPaywall(400); };
+  // On the Free trial plan (Journeys panel) the sign-up is already trialing: no paywall, straight to the alerts.
+  const homeTourDone = () => {
+    setHomeTour(false);
+    let trial = false; try { trial = !!sessionStorage.getItem("bz-signup-trial"); } catch {}
+    if (trial) { try { sessionStorage.setItem("bz-signup", "alerts"); } catch {} setTimeout(() => setRadarAsk(signupInfo()), 500); return; }
+    try { sessionStorage.setItem("bz-signup", "paywall"); } catch {} signupPaywall(400);
+  };
+  const [tourAt, setTourAt] = useState(0);
+  const [radarPrompt, setRadarPrompt] = useState(false);
+  // Trial ended or churned (16 Dec sync, Jimsy): the paywall comes up on each session's first
+  // visit, with its × (free browsing after). Closing it says what free browsing leaves.
+  const payReq = usePaywallReq();
+  const lapsedOpen = useRef(false);
+  useEffect(() => {
+    if (payReq) return;
+    if (lapsedOpen.current) { lapsedOpen.current = false; if (billing.get().status === "expired") showToast("Free browsing · Search, the map and your saved work stay open. Reports, owner contacts and AI need Agents Pro.", "neutral"); }
+  }, [payReq]); // eslint-disable-line react-hooks/exhaustive-deps
+  const lapsedPaywall = (delay = 900) => setTimeout(() => { lapsedOpen.current = true; paywall.open({ kind: "offer" }); }, delay);
+  useEffect(() => {
+    if (billing.get().status !== "expired") return;
+    try { if (sessionStorage.getItem("bz-lapsed-shown")) return; sessionStorage.setItem("bz-lapsed-shown", "1"); } catch {}
+    const t = lapsedPaywall(1200);
+    return () => clearTimeout(t);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const radarDone = (on: boolean) => {
     setRadarAsk(null);
     try { sessionStorage.removeItem("bz-signup"); sessionStorage.setItem(NUDGE_KEY, "1"); } catch {}
@@ -931,6 +957,69 @@ export default function HomeWeb() {
     }
     if (k === "Underbuilt") { if (rp.open) rp.close(); sv.setActive(null); closeDetail(); setIntent("underbuilt"); setSearching(true); }
   };
+
+  // ---- the Journeys panel (components/JourneyPanel): jump to any Home screen of a journey ----
+  const journeyGo = (k: string) => {
+    const feed = forYou.length ? forYou : listings, nth = (i: number) => feed[i % Math.max(1, feed.length)];
+    const reset = () => { setHomeTour(false); setRadarAsk(null); setRadarPrompt(false); paywall.close(); getStarted.end(); getStarted.show(false); setSearchStart(false); setBuyerWiz(false); if (rp.open) rp.close(); closeDetail(); setView("home"); setSearching(false); };
+    const signup = (st: string | null) => { try { if (st) sessionStorage.setItem("bz-signup", st); else sessionStorage.removeItem("bz-signup"); } catch {} };
+    const onPlan = () => { if (!ent.planOn) billing.preset("trial"); };
+    const open = (l: Listing | undefined, then?: (l: Listing) => void) => { if (!l) return; openListing(l.id); if (then) setTimeout(() => then(l), 1100); };
+    const clickContact = () => document.querySelector<HTMLElement>('[data-tour="contact-owner"]')?.click();
+    reset();
+    const A = PRICING.allowance;
+    switch (k) {
+      // Onboarding, new user: what happens on Home after the sign-up
+      case "tour": case "tour-heat": {
+        const trial = readJourney().plan === "trial";
+        billing.set(trial ? { status: "trial", segment: "new2", trialDay: 1 } : { status: "none", segment: "new2", trialDay: 0 });
+        try { if (trial) sessionStorage.setItem("bz-signup-trial", "1"); else sessionStorage.removeItem("bz-signup-trial"); } catch {}
+        signup("tour"); setTourAt(k === "tour" ? 0 : 3); setTimeout(() => setHomeTour(true), 300); break;
+      }
+      case "paywall": billing.set({ status: "none", segment: "new2", trialDay: 0 }); signup("paywall"); signupPaywall(300); break;
+      case "alerts": billing.set({ status: "trial", segment: "new2", trialDay: 1 }); signup("alerts"); setRadarAsk(signupInfo()); break;
+      case "checklist": signup(null); getStarted.show(true); break;
+      // Onboarding, returning user
+      case "welcome-back":
+        signup(null);
+        if (readJourney().plan === "locked") { billing.preset("expired"); lapsedPaywall(400); }
+        else { billing.preset("trial"); showToast(`Welcome back, ${user.name.split(" ")[0]}`, "positive"); let set = false; try { set = !!sessionStorage.getItem("bz-radar-set"); } catch {} if (!set) setTimeout(() => setRadarPrompt(true), 1400); }
+        break;
+      case "radar-prompt": signup(null); setRadarPrompt(true); break;
+      case "free-browse": billing.preset("expired"); showToast("Free browsing · Search, the map and your saved work stay open. Reports, owner contacts and AI need Agents Pro.", "neutral"); break;
+      // Create new
+      case "home": break;
+      case "create": setTimeout(() => window.dispatchEvent(new Event("bz-create-open")), 200); break;
+      case "create-start": navPick("Buyer search"); break;
+      case "create-buyer": navPick("Buyer search"); setTimeout(() => { setSearchStart(false); setBuyerWiz(true); }, 50); break;
+      case "create-area": startArea(); break;
+      case "create-ub": navPick("Underbuilt"); break;
+      case "create-comps": onPlan(); setTimeout(() => navPick("Comps"), 50); break;
+      // Owner details (one home each, so an owner unlocked on one screen doesn't carry over)
+      case "prop": onPlan(); open(nth(0)); break;
+      case "contact": billing.preset("trial"); open(nth(1), clickContact); break;
+      case "contact-last": billing.preset("trial"); billing.set({ used: { ...billing.get().used, contacts: A.contacts - 1 } }); open(nth(2), clickContact); break;
+      case "contact-out": billing.preset("trial"); billing.set({ used: { ...billing.get().used, contacts: A.contacts }, credits: { maxBuild: 0, roi: 0, contacts: 0 } }); open(nth(3), clickContact); break;
+      // Unlock reports
+      case "rep-ub": billing.preset("trial"); open(nth(4), l => openReport(l, "ub")); break;
+      case "rep-roi": billing.preset("trial"); open(nth(5), l => openReport(l, "roi")); break;
+      case "rep-last": billing.preset("trial"); billing.set({ used: { ...billing.get().used, maxBuild: A.maxBuild - 1, roi: A.roi - 1 } }); open(nth(6), l => openReport(l, "roi")); break;
+      case "rep-out": billing.preset("trial"); billing.set({ used: { ...billing.get().used, maxBuild: A.maxBuild, roi: A.roi }, credits: { maxBuild: 0, roi: 0, contacts: 0 } }); open(nth(7), l => openReport(l, "roi")); break;
+      case "reports": navPick("Reports"); break;
+      // Get started checklist
+      case "gs-buyer": case "gs-contact": case "gs-comps": case "gs-underbuilt": onPlan(); startTask(k.slice(3) as Task); break;
+    }
+  };
+  const journeyRef = useRef(journeyGo); journeyRef.current = journeyGo;
+  useEffect(() => {
+    let welcome = false; try { welcome = !!sessionStorage.getItem("bz-welcome-back"); sessionStorage.removeItem("bz-welcome-back"); } catch {}
+    const k = takeJourneyParam() || (welcome ? "welcome-back" : null);
+    // after the checklist nudge (~1.1 s), so the jump's reset closes it
+    const t = k ? setTimeout(() => { journeyAt(`home:${k}`); journeyRef.current(k); }, 1300) : undefined;
+    const on = (e: Event) => journeyRef.current((e as CustomEvent).detail as string);
+    window.addEventListener("bz-journey", on);
+    return () => { clearTimeout(t); window.removeEventListener("bz-journey", on); };
+  }, []);
   return (
     <>
       <SideNav expanded={navX} onToggle={() => setNavX(v => !v)} userName={user.name.split(" ")[0]}
@@ -1099,7 +1188,8 @@ export default function HomeWeb() {
       <Coach steps={coachSteps} task={tour?.task} paused={coachPaused} onExit={getStarted.end} />
       <Checklist left={navW + 12} onStart={startTask} />
       {tip && <HandoffTip tip={tip} onTour={tip.onTour} onClose={() => setTip(null)} />}
-      {homeTour && view === "home" && !sel && <HomeTour items={forYou} onHover={setHoverId} onDone={homeTourDone} mapLeft={GAP + COL + GAP} />}
+      {homeTour && view === "home" && !sel && <HomeTour key={tourAt} startAt={tourAt} items={forYou} onHover={setHoverId} onDone={homeTourDone} mapLeft={GAP + COL + GAP} />}
+      {radarPrompt && <RadarPrompt area={place.name} onClose={() => setRadarPrompt(false)} onGo={() => { setRadarPrompt(false); router.push("/onboarding?j=builder-returning"); }} />}
       {radarAsk && <RadarAlerts email={user.email} area={radarAsk.area} n={radarAsk.n} onDone={radarDone} />}
       {welcome && <WelcomeWeb {...welcome} onContinue={() => { setWelcome(null); welcome.after?.(); }} onTour={() => { setWelcome(null); showAround(); }} />}
       <EarnedToast onNext={startTask} hold={!!firstSearch} />
