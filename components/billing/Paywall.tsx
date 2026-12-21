@@ -257,17 +257,18 @@ function OfferSheet({ onClose, onDone, feature, title, kicker, onToast, preview,
           <button key={nudge} onClick={go} disabled={busy} style={{ ...btnPrimary, alignSelf: "stretch", height: 54, fontSize: 16, animation: nudge ? "bzNudge .6s cubic-bezier(.2,.8,.2,1) 2" : undefined }}>
             {busy && <i className="ph-bold ph-circle-notch" style={{ animation: "spin .8s linear infinite" }} />}{busy ? "Starting" : trial ? `Start ${days}-day free trial` : `Start ${P.name}`}
           </button>
-          <span style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, font: "400 13px/18px var(--font-sans)", color: MUTED, textAlign: "center" }}>
-            <i className="ph-bold ph-lock-simple" style={{ fontSize: 13, color: INK }} /><span>You&apos;ll continue securely with <b style={{ color: INK }}>Stripe</b>. Cancel anytime.</span>
-          </span>
           {/* Or buy reports one at a time, no plan (21 Dec, William; review: a tertiary CTA, more prominent
-              than the link it was). The entry paywall's other way in. */}
+              than the link it was). The entry paywall's other way in, right under the main CTA. */}
           {canBuy && (
             <button onClick={() => setView("reports")} className="st-hover"
               style={{ alignSelf: "stretch", height: 48, display: "flex", alignItems: "center", justifyContent: "center", gap: 8, border: "none", borderRadius: 9999, cursor: "pointer", background: "rgb(255,255,255)", boxShadow: "inset 0 0 0 1px rgba(18,18,18,.18)", font: "700 15px/20px var(--font-sans)", color: INK }}>
               <i className="ph-bold ph-files" style={{ fontSize: 16 }} />Buy reports instead<span style={{ fontWeight: 400, color: MUTED }}>· from {money(sku("rep-5").each ?? sku("rep-1").price)}</span>
             </button>
           )}
+          {/* The two CTAs stay together, the Stripe line under them (21 Dec toolbar comment). */}
+          <span style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, font: "400 13px/18px var(--font-sans)", color: MUTED, textAlign: "center" }}>
+            <i className="ph-bold ph-lock-simple" style={{ fontSize: 13, color: INK }} /><span>You&apos;ll continue securely with <b style={{ color: INK }}>Stripe</b>. Cancel anytime.</span>
+          </span>
           <span style={{ display: "flex", alignItems: "center", gap: 12, margin: "6px 0 0", font: "400 12px/16px var(--font-sans)", color: MUTED }}>
             <span style={{ flex: 1, height: 1, background: "rgba(18,18,18,.12)" }} />or<span style={{ flex: 1, height: 1, background: "rgba(18,18,18,.12)" }} />
           </span>
