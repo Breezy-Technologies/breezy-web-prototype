@@ -39,7 +39,8 @@ import { Filters, SortKey, fDef, fDims, homeOk, sortListings } from "@/lib/filte
 import { Area, DEFAULT_PLACE, Place, areaSq, drawnPlace, isCovered, resolveArea, searchPlaces, viewportPlace } from "@/lib/places";
 import { BBox, LngLat, hashStr, pointInRings, ringBBox } from "@/lib/geo";
 import { accessNow, billing, entryOf, paywall, reportKey, spend, useEntitlements } from "@/lib/billing";
-import { AssistantPage, NotesPage } from "@/components/home/AiPages";
+import { NotesPage } from "@/components/home/ai/NotesPage";
+import { AssistantPage } from "@/components/home/ai/AssistantPage";
 import { BillingHost } from "@/components/billing/Paywall";
 import { PromoCard } from "@/components/billing/PromoCard";
 import { DESKTOP_CREDITS, REWARDS, REWARDS_KEY, getStarted, taskOf, useGetStarted, type Task } from "@/lib/getStarted";

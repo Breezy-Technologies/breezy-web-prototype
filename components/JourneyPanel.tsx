@@ -39,13 +39,13 @@ export function JourneyPanel() {
   const kick: React.CSSProperties = { font: "700 11px/14px var(--font-sans)", letterSpacing: ".1em", textTransform: "uppercase", color: CLAY };
 
   if (onLogin ? !loginOpen : !s.open) return (
-    <button onClick={() => set({ open: true })} title="Prototype journeys" style={{ position: "fixed", right: 16, top: 16, zIndex: 1000, height: 34, padding: "0 14px 0 10px", display: "flex", alignItems: "center", gap: 8, border: "none", borderRadius: 9999, background: INK, color: "rgb(253,252,252)", font: "700 12px/16px var(--font-sans)", cursor: "pointer", boxShadow: "0 6px 18px rgba(30,18,12,.24)" }}>
+    <button data-journeys="" onClick={() => set({ open: true })} title="Prototype journeys" style={{ position: "fixed", right: 16, top: 16, zIndex: 1000, height: 34, padding: "0 14px 0 10px", display: "flex", alignItems: "center", gap: 8, border: "none", borderRadius: 9999, background: INK, color: "rgb(253,252,252)", font: "700 12px/16px var(--font-sans)", cursor: "pointer", boxShadow: "0 6px 18px rgba(30,18,12,.24)" }}>
       <i className="ph-bold ph-path" style={{ fontSize: 15 }} />Journeys
     </button>
   );
   let lastSection: string | undefined;
   return (
-    <aside aria-label="Prototype journeys" className="no-scrollbar" style={{ position: "fixed", right: 16, top: 16, zIndex: 1000, width: 252, maxHeight: route === "home" ? "calc(100vh - 360px)" : "calc(100vh - 32px)" /* on Home, above the map controls */, overflowY: "auto", display: "flex", flexDirection: "column", gap: 10 }}>
+    <aside data-journeys="" aria-label="Prototype journeys" className="no-scrollbar" style={{ position: "fixed", right: 16, top: 16, zIndex: 1000, width: 252, maxHeight: route === "home" ? "calc(100vh - 360px)" : "calc(100vh - 32px)" /* on Home, above the map controls */, overflowY: "auto", display: "flex", flexDirection: "column", gap: 10 }}>
       <div style={card}>
         <span style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <span style={kick}>Journeys</span>
