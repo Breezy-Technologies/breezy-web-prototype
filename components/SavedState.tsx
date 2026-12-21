@@ -9,6 +9,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import { DEFAULT_PLACE, Place } from "@/lib/places";
 import { Listing, makeListings } from "@/lib/fake";
 import { Filters } from "@/lib/filters";
+import { isReel } from "@/lib/reel";
 
 export type SavedSearch = {
   id: string; name: string; clients: string[]; newN: number;
@@ -42,7 +43,7 @@ export type AlertSet = { opts?: Record<string, string[]>; [id: string]: boolean 
 export const alertCount = (a?: AlertSet | null) => (a ? ALERT_DEFS.filter(d => a[d[0]]).length : 0);
 
 // The contacts list from the canvas contact picker (`C`): [name, tag].
-export const CONTACTS: [string, string][] = [["Steve Hall", "Buyer"], ["Sarah Holmes", ""], ["Aanya Sharma", ""], ["Liam Johnson", "Seller"], ["Zara Patel", ""], ["Hayley Turner", "Seller"], ["Maya Wong", "Buyer"], ["Alex Field", ""], ["Nia Chen", ""]];
+export const CONTACTS: [string, string][] = [["Steve Hall", "Buyer"], ...(isReel() ? [["Dana Smith", "Buyer"] as [string, string]] : []), ["Sarah Holmes", ""], ["Aanya Sharma", ""], ["Liam Johnson", "Seller"], ["Zara Patel", ""], ["Hayley Turner", "Seller"], ["Maya Wong", "Buyer"], ["Alex Field", ""], ["Nia Chen", ""]];
 export const CLIENT_PHOTOS: Record<string, string> = { "Steve Hall": "/photos/avatar-client.jpg" };
 export const initials = (n: string) => n.split(" ").map(w => w[0]).join("").slice(0, 2);
 export const forTxt = (cl: string[]) => cl.length ? "For " + (cl.length > 2 ? cl[0].split(" ")[0] + " +" + (cl.length - 1) : cl.map(n => cl.length > 1 ? n.split(" ")[0] : n).join(" & ")) : "Just for you";

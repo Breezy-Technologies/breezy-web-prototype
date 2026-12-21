@@ -47,6 +47,9 @@ import { ContinueFromPhone, HandoffTip, WelcomeWeb, type Tip, type Welcome } fro
 import { JOURNEYS, PHONE_MAP, landing as handoffLanding, phoneContinue, phoneSession, type Landing } from "@/lib/handoff/journeys";
 import { Checklist, Coach, CoachStep, EarnedToast } from "@/components/home/GetStarted";
 import { FirstSearchCelebration, claimFirstSearch } from "@/components/home/FirstSearch";
+import { ReelAlert, type ReelMatch } from "@/components/home/ReelAlert";
+import { useReel } from "@/components/useReel";
+import { isReel, HERO, REEL_BUYER } from "@/lib/reel";
 
 const GAP = 12;
 // Results column width per layout (1 / 2 / 3 columns of cards); Home and 1 column stay 388.
@@ -211,6 +214,20 @@ export default function HomeWeb() {
     const l = listings.find(x => x.id === id);
     if (l) frameSel(l);
   };
+  // Recording mode (lib/reel.ts, shot list at /reel): ?open=hero opens the hero home once its pin
+  // is on the map; ?heat=roi | ub starts with that heat layer on.
+  const reelOpened = useRef(false);
+  useEffect(() => {
+    if (!isReel() || !ready || reelOpened.current) return;
+    const q = new URLSearchParams(window.location.search);
+    const h = q.get("heat");
+    if (h === "roi" || h === "ub") setHeat(h);
+    if (q.get("open") !== "hero") { reelOpened.current = true; return; }
+    const hero = listings.find(l => l.apn === HERO.apn);
+    if (!hero) return;
+    reelOpened.current = true;
+    setTimeout(() => openListing(hero.id), 900);
+  }, [ready, listings]); // eslint-disable-line react-hooks/exhaustive-deps
   // Frame the selection in the free map space right of the detail panel (lib/map/frame.ts).
   const frameSel = (l: Listing | null, ring?: number[][], at?: [number, number]) => {
     if (!map) return;
@@ -296,7 +313,11 @@ export default function HomeWeb() {
     if (!firstSearch) showToast(`Search saved for ${first} · ${results.length} match${results.length === 1 ? "" : "es"}${r.notify ? ` · ${r.freq.toLowerCase()} alerts` : ""}${r.shareWithBuyer ? `, sent to ${first} too` : ""}`, "positive");
   }, [buyerSave]); // eslint-disable-line react-hooks/exhaustive-deps
   const afterBuyerSearch = (was: Intent) => {
-    if (was === "buyer" && getStarted.get().tour?.task !== "buyer") setTimeout(() => openSheet(), 450);
+    // Recording mode: the brief's buyer criteria (3+ beds, single family, up to $2M) go on once the
+    // area is picked (a new area search clears the filters), before the save sheet reads them.
+    if (was === "buyer" && isReel()) fs.setF({ ...fDef(), bedMin: REEL_BUYER.beds, types: { [REEL_BUYER.ptype]: true }, st: { Active: true }, pHi: REEL_BUYER.maxPrice / 50000 });
+    // The latest openSheet: the one in this closure still has the area from before the pick.
+    if (was === "buyer" && getStarted.get().tour?.task !== "buyer") setTimeout(() => openSheetRef.current(), 450);
     if (was === "underbuilt") { setHeat("ub"); fs.setF(st => ({ ub: Math.max(st.ub || 0, 40) })); showToast("Showing lots with 40%+ build potential", "positive"); }
   };
   // Comps intent: once the picked property is open, go straight into comps.
@@ -369,6 +390,7 @@ export default function HomeWeb() {
     fs.setDd(null); if (fs.fd) fs.closePanel(); setSortOpen(false); setSavedOpen(false);
     if (s) ss.openManage(s); else ss.openNew(buyerFor ? buyerFor.map(b => b.name) : [], buyerFor ? `${bFirsts.length > 1 ? buyerShort : buyerShort + "'s search"} · ${fieldAreas.map(a => a.label.split(",")[0]).slice(0, 2).join(" & ") || place.label.split(",")[0]}` : "");
   };
+  const openSheetRef = useRef(openSheet); openSheetRef.current = openSheet;
 
   // Share (`onShareProp` / `onSharePicked`): one property, or the picked set from the saved store.
   const shareOne = (l: Listing) => { setShareL(l); sh.shareProp(l.id); };
@@ -753,7 +775,7 @@ export default function HomeWeb() {
   }, [land, ready, offline]); // eslint-disable-line react-hooks/exhaustive-deps
   // "Continue from your iPhone" (the other way in): the phone's comps in progress, at the top of Home.
   const [contOff, setContOff] = useState(true);
-  useEffect(() => { setContOff(phoneContinue.done()); }, []);
+  useEffect(() => { setContOff(phoneContinue.done() || isReel()); }, []); // not in recording mode
   const contCard = !contOff && phone.comps && phone.compsReport && view === "home"
     ? <ContinueFromPhone l={phone.comps} n={phone.nComps} at={phone.compsReport.at} onContinue={continueComps} onDismiss={() => { phoneContinue.set(); setContOff(true); }} />
     : null;
@@ -807,7 +829,21 @@ export default function HomeWeb() {
   const nSearches = sv.searches.length, prevSearches = useRef(nSearches);
   // The first search saved this session is celebrated (1 Dec review: "let's close our first deal together").
   const [firstSearch, setFirstSearch] = useState<SavedSearch | null>(null);
-  useEffect(() => { if (nSearches > prevSearches.current) { getStarted.complete("buyer"); setBuyerFor(null); setAreaOnly(false); if (claimFirstSearch()) setFirstSearch(sv.searches[0]); } prevSearches.current = nSearches; }, [nSearches]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Recording mode (lib/reel.ts): the buyer-alert shot ends on new matches a few seconds after saving.
+  const [reelMatch, setReelMatch] = useState<ReelMatch | null>(null);
+  const reel = useReel();
+  const resultsRef = useRef(results); resultsRef.current = results;
+  const newMatchesSoon = (s: SavedSearch | undefined) => {
+    if (!s) return;
+    sv.setActive(s.id); // the results now belong to the saved search, so Save search steps aside
+    setTimeout(() => {
+      const items = resultsRef.current.slice(0, 3);
+      if (!items.length) return;
+      sv.updateSearch(s.id, { newN: items.length });
+      setReelMatch({ buyer: s.clients[0] || REEL_BUYER.name, items });
+    }, 3200);
+  };
+  useEffect(() => { if (nSearches > prevSearches.current) { getStarted.complete("buyer"); setBuyerFor(null); setAreaOnly(false); if (claimFirstSearch()) setFirstSearch(sv.searches[0]); if (isReel()) newMatchesSoon(sv.searches[0]); } prevSearches.current = nSearches; }, [nSearches]); // eslint-disable-line react-hooks/exhaustive-deps
   const nContacts = (ent.s.log || []).filter(u => u.f === "contacts").length, prevContacts = useRef(nContacts);
   useEffect(() => { if (nContacts > prevContacts.current) getStarted.complete("contact"); prevContacts.current = nContacts; }, [nContacts]);
   // The stage follows the app: a search closed without a pick goes back to Create; opening /
@@ -1070,7 +1106,7 @@ export default function HomeWeb() {
             Offline demo map
           </span>
         )}
-        {!onboarded && (
+        {!onboarded && !reel && (
           <button onClick={() => router.push("/onboarding")} className="btn-soft" style={{ position: "absolute", right: 20, top: 72, height: 36, fontSize: 13, background: "var(--paper)", pointerEvents: "auto", boxShadow: "0 4px 12px rgba(40,26,20,.1)" }}>
             <i className="ph-bold ph-play" />Replay onboarding
           </button>
@@ -1108,6 +1144,7 @@ export default function HomeWeb() {
       {tip && <HandoffTip tip={tip} onTour={tip.onTour} onClose={() => setTip(null)} />}
       {welcome && <WelcomeWeb {...welcome} onContinue={() => { setWelcome(null); welcome.after?.(); }} onTour={() => { setWelcome(null); showAround(); }} />}
       <EarnedToast onNext={startTask} hold={!!firstSearch} />
+      <ReelAlert m={reelMatch} onOpen={l => openListing(l.id)} onClose={() => setReelMatch(null)} />
       {firstSearch && <FirstSearchCelebration s={firstSearch} onClose={() => setFirstSearch(null)} />}
     </>
   );

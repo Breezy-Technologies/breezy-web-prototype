@@ -16,6 +16,7 @@ import type { Filters } from "./filters";
 import { lotListing } from "./fake";
 import { LOTS, type Lot } from "./silverlake";
 import HOOD from "./data/sl-hood.json";
+import { isReel, REEL_COMPS } from "./reel";
 
 export type Comp = {
   i: number; addr: string; price: number; ppsf: number; sqft: number; beds: number; baths: number;
@@ -67,7 +68,12 @@ const cache = new Map<string, { sold: Comp[]; active: Comp[] }>();
 /** `area`: a shape drawn on the map (Custom, lng/lat ring) replaces the radius: comps are
  *  the homes inside it. */
 export type CompArea = [number, number][] | null;
-export function compsFor(l: Listing, radius = DEFAULT_RADIUS, F?: Filters, area?: CompArea): { sold: Comp[]; active: Comp[] } { const x = compPool(l, radius, F, area); return { sold: x.sold.slice(0, 12), active: x.active.slice(0, 6) }; }
+export function compsFor(l: Listing, radius = DEFAULT_RADIUS, F?: Filters, area?: CompArea): { sold: Comp[]; active: Comp[] } {
+  const x = compPool(l, radius, F, area);
+  // Recording mode (lib/reel.ts): 5 sold + 2 active, so the comps shot fits the brief's 6–8.
+  if (isReel()) return { sold: x.sold.slice(0, REEL_COMPS.sold), active: x.active.slice(0, REEL_COMPS.active) };
+  return { sold: x.sold.slice(0, 12), active: x.active.slice(0, 6) };
+}
 export function compPool(l: Listing, radius = DEFAULT_RADIUS, F?: Filters, area?: CompArea): { sold: Comp[]; active: Comp[] } {
   const key = `${l.id}|${l.addr}|${l.sqft}|${l.beds}|${l.lotAc}|${area ? JSON.stringify(area) : radius}|${F ? JSON.stringify(F) : ""}`, hit = cache.get(key);
   if (hit) return hit;

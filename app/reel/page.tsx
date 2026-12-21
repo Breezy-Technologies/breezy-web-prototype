@@ -1,0 +1,56 @@
+"use client";
+// The shot list for the Nimbus / Inman sizzle reel (21 Dec; Jenell's brief of 17–18 Dec and her
+// storyboard for Alvin). Every link turns on recording mode (lib/reel.ts) for that browser tab and
+// starts the take already staged. Not part of the product: it's the recording crew's page.
+import { HERO, REEL_BUYER, REEL_COMPS } from "@/lib/reel";
+
+type Shot = { n: string; title: string; href: string; steps: string[] };
+
+const SHOTS: Shot[] = [
+  { n: "01", title: "Market Radar: the radar scans, pins pop in", href: "/onboarding?reel=1", steps: ["Pick the Silver Lake chip (or type Echo Park).", "Continue: the radar sweeps and the signal pins pop in round the area.", "Retake straight on the radar: /onboarding?reel=1&step=radar"] },
+  { n: "02", title: "Opportunity cards: swipe through them", href: "/onboarding?reel=1&step=cards", steps: ["Drag each card left or right (or the buttons).", "Expired, Withdrawn, Stale (160+ days), Underbuilt, High ROI, Back on market, Price drop. No foreclosure."] },
+  { n: "03", title: "Pin to property, with movement on the map", href: "/home?reel=1", steps: [`Find ${HERO.owner.mail.split(",")[0]}: the green High ROI pin west of Echo Park Lake, also the first card in For you.`, "Zoom in and out a little, hover it (the preview card), then click it: the lot lifts and the panel opens."] },
+  { n: "04", title: "Heat map: from the neighborhood down to the parcels", href: "/home?reel=1&heat=roi", steps: ["ROI heat is on. Start wide on the warm (clay) hexes.", "Zoom in slowly past zoom 16: the hexes hand over to parcels, each with its own score.", "Layers (bottom right) switches to Underbuilt for a second pass."] },
+  { n: "05", title: "Comps being run, one or two excluded", href: "/home?reel=1&open=hero", steps: ["Get comps on the quick estimate, Confirm the subject, Get AI comps.", `It checks nearby sales, then lands on ${REEL_COMPS.sold + REEL_COMPS.active} comps (${REEL_COMPS.sold} sold, ${REEL_COMPS.active} active).`, "Switch one or two Included toggles off: the estimate updates."] },
+  { n: "06", title: "Underbuilt report being run", href: "/home?reel=1&open=hero", steps: [`Click the Max build tile (${HERO.ub}% Underbuilt).`, "The report writes itself in: build potential, the buildable area on the lot map, the zoning rules.", "Use a fresh tab for each retake: a report that has run reopens whole."] },
+  { n: "07", title: "ROI report being run", href: "/home?reel=1&open=hero", steps: [`Click the Profit potential tile (${HERO.roi}% ROI).`, "The gauge and the build sizes write in; scroll down through the ledger."] },
+  { n: "08", title: "Owner contact behind the pin", href: "/home?reel=1&open=hero", steps: [`Contact owner: the panel scrolls to ${HERO.owner.name} and writes in ${HERO.owner.phone}, the email and the mailing address.`, "Demo details only: nothing real is on screen."] },
+  { n: "09", title: "Setting up a buyer alert, ending on new matches", href: "/home?reel=1", steps: [`Create, Buyer search, For a buyer, pick ${REEL_BUYER.name} (Dana Smith is in the contacts too), Continue.`, `Type ${REEL_BUYER.area} and pick it: the criteria (${REEL_BUYER.beds}+ beds, ${REEL_BUYER.ptype.toLowerCase()}, up to $${REEL_BUYER.maxPrice / 1e6}M) are set and Save search opens.`, `Save: about 3 s later "New matches for ${REEL_BUYER.name}" slides in. Click it to open the first match.`] },
+];
+
+export default function Reel() {
+  return (
+    <main style={{ position: "fixed", inset: 0, overflowY: "auto", background: "var(--paper)", zIndex: 50 }}>
+      <div style={{ maxWidth: 860, margin: "0 auto", padding: "56px 32px 80px", display: "flex", flexDirection: "column", gap: 28 }}>
+        <header style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          <span style={{ font: "700 12px/16px var(--font-sans)", letterSpacing: ".08em", textTransform: "uppercase", color: "var(--clay-dark)" }}>Recording mode</span>
+          <h1 style={{ margin: 0, font: "300 38px/44px var(--font-sans)", letterSpacing: "-.02em" }}>Sizzle reel shot list</h1>
+          <p style={{ margin: 0, font: "400 16px/24px var(--font-sans)", color: "var(--fg-2)" }}>
+            One agent&rsquo;s day in Silver Lake / Echo Park. Each link opens in recording mode: Unlimited plan, no paywall, guides,
+            promos or prototype tools, and one hero home ({HERO.owner.mail.split(",")[0]}: {HERO.ub}% Underbuilt, {HERO.roi}% ROI,
+            owner {HERO.owner.name} {HERO.owner.phone}). Open each take in a new tab so it starts fresh.
+          </p>
+          <p style={{ margin: 0, font: "400 14px/21px var(--font-sans)", color: "var(--fg-2)" }}>
+            Record at a 1920 × 1080 browser window on a Retina Mac (4K out), full screen, clean browser profile, Do Not Disturb on.
+            Leave recording mode with <a href="/home?reel=0" style={{ color: "var(--ink)" }}>/home?reel=0</a>.
+          </p>
+        </header>
+        {SHOTS.map(s => (
+          <section key={s.n} style={{ display: "flex", gap: 20, padding: 20, borderRadius: 20, background: "#fff", boxShadow: "0 0 0 .5px rgba(13,12,12,.08),0 6px 20px rgba(30,18,12,.06)" }}>
+            <span style={{ flex: "none", font: "300 28px/32px var(--font-sans)", color: "var(--clay)" }}>{s.n}</span>
+            <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 8 }}>
+              <span style={{ font: "700 17px/22px var(--font-sans)" }}>{s.title}</span>
+              <ol style={{ margin: 0, paddingLeft: 18, display: "flex", flexDirection: "column", gap: 4, font: "400 14px/20px var(--font-sans)", color: "var(--fg-2)" }}>
+                {s.steps.map((t, i) => <li key={i}>{t}</li>)}
+              </ol>
+            </div>
+            <a href={s.href} target="_blank" rel="noreferrer" className="btn-soft"
+              style={{ flex: "none", alignSelf: "center", display: "flex", alignItems: "center", gap: 6, height: 40, padding: "0 16px", borderRadius: 9999, background: "var(--ink)", color: "var(--paper)", font: "700 14px/18px var(--font-sans)", textDecoration: "none" }}>
+              Open take <i className="ph-bold ph-arrow-up-right" />
+            </a>
+          </section>
+        ))}
+      </div>
+    </main>
+  );
+}

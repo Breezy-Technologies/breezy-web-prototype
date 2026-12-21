@@ -18,6 +18,7 @@ import { UsageChip } from "../billing/Paywall";
 import { preloadUBReport } from "../report/UBReport";
 import { StatusTag } from "../StatusBadge";
 import { statusColor } from "@/lib/status";
+import { isReel } from "@/lib/reel";
 
 const TABS = ["Summary", "Specs", "Records", "Owners"] as const;
 type Tab = (typeof TABS)[number];
@@ -358,10 +359,11 @@ export function DetailPanel({ l, onClose, onGetComps, onFlow, alertN = 0, onBell
                       <span aria-hidden style={{ filter: "blur(4.5px)", userSelect: "none", pointerEvents: "none", color: INK, opacity: .7, whiteSpace: "nowrap" }}>{dummy}</span>
                     </span>
                   ))}
-                  <CreditLine text={cAcc === "allowance" ? `Uses 1 contact · ${ent.left("contacts")} of ${PRICING.allowance.contacts} left this month`
+                  {/* Recording mode (lib/reel.ts): no "Unlimited (internal)" strip in frame. */}
+                  {!(cAcc === "unlimited" && isReel()) && <CreditLine text={cAcc === "allowance" ? `Uses 1 contact · ${ent.left("contacts")} of ${PRICING.allowance.contacts} left this month`
                     : cAcc === "credit" ? `Uses 1 extra contact · ${ent.s.credits.contacts} left`
                     : cAcc === "locked" ? `No contacts left this month · ${sku("ct-10").label} for ${money(sku("ct-10").price)}`
-                    : cAcc === "plan" ? `Owner contacts are part of ${PRICING.plan.name}` : "Unlimited (internal)"} />
+                    : cAcc === "plan" ? `Owner contacts are part of ${PRICING.plan.name}` : "Unlimited (internal)"} />}
                 </div>}
           </div>
           <div style={css("display:flex;flex-direction:column;gap:24px;padding:24px 16px 0")}>

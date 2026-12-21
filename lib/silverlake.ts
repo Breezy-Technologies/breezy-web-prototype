@@ -10,6 +10,7 @@
 import data from "./data/silverlake.json";
 import { BBox, LngLat, metersPerDegLat, metersPerDegLng, rng, hashStr } from "./geo";
 import { demoRoi } from "./demoRoi";
+import { isReel, HERO } from "./reel";
 
 export type Lot = {
   apn: string; addr: string; zip: string; hood: string; zone: string;
@@ -24,6 +25,8 @@ export type Lot = {
 
 // ROI is the demo's (lib/demoRoi.ts, 2 Dec): it follows Underbuilt, so a lot with room to build pays.
 export const LOTS = (data as unknown as Lot[]).map(l => ({ ...l, roi: demoRoi(l.roi, l.ub) }));
+// Recording mode (lib/reel.ts): the hero lot carries the brief's figures (Underbuilt ~80%, ROI 150%+).
+if (isReel()) { const h = LOTS[HERO.index]; if (h && h.apn === HERO.apn) Object.assign(h, { ub: HERO.ub, roi: HERO.roi, st: "L" }); }
 
 /** The heat demo area: a circle around the lots. */
 export const HEAT_AREA = { center: [-118.2685, 34.0845] as LngLat, radius: 3000 };

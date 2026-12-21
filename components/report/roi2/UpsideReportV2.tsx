@@ -32,6 +32,7 @@ import { compsCase, dealKey, saveDeal, savedDeal, showRecords, takeSalePriceAsk 
 import "../upside.css";
 import "../upside-scenarios.css";
 import "./v2.css";
+import { isReel, HERO } from "@/lib/reel";
 
 export type Over = { left: number; top: number; width: number; bottom: number };
 
@@ -94,10 +95,12 @@ export function UpsideReportV2({ l, write, onComps, onGuidelines, over }: {
   // (live), or the scenario's 6 / 4 / 2 / 0 sales, sold two months ago at the planned size.
   const reading: ConfidenceReading = useMemo(() => {
     const at = { lat: parcel.lat, lon: parcel.lon };
-    if (def.sales !== undefined) {
-      if (!def.sales) return NO_READING;
+    // Recording mode (lib/reel.ts): the hero home reads as well backed (8 recent sales at its build size).
+    const n = def.sales !== undefined ? def.sales : isReel() && l.apn === HERO.apn ? 8 : undefined;
+    if (n !== undefined) {
+      if (!n) return NO_READING;
       const soldOn = new Date(Date.now() - 2 * MONTH_MS).toISOString().slice(0, 10);
-      const sales: CompLike[] = Array.from({ length: def.sales }, () => ({ ...at, sqft: reno.post.size, soldOn }));
+      const sales: CompLike[] = Array.from({ length: n }, () => ({ ...at, sqft: reno.post.size, soldOn }));
       return confidence(sales, at, reno.post.size, asOf);
     }
     const sales: CompLike[] = reno.post.pool.map(c => ({
@@ -105,7 +108,7 @@ export function UpsideReportV2({ l, write, onComps, onGuidelines, over }: {
       soldOn: new Date(Date.now() - Math.max(0.5, c.sm ?? 6) * MONTH_MS).toISOString().slice(0, 10),
     }));
     return sales.length ? confidence(sales, at, reno.post.size, asOf) : NO_READING;
-  }, [def, reno, parcel.lat, parcel.lon, asOf]);
+  }, [def, reno, parcel.lat, parcel.lon, asOf, l.apn]);
   parcel.images.comps = Array.from({ length: reading.count }, (_, i) => reno.post.pool[i]?.photo ?? l.photos[0]);
 
   // No comps at all (Pedro, 7 Dec): the last sale is the purchase price, or there is none on record

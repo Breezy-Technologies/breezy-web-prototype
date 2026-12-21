@@ -5,6 +5,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Place, GAZETTEER, searchPlaces } from "@/lib/places";
 import { OPP, OPP_TYPES, OppType } from "@/lib/fake";
 import { SignalDot } from "@/components/PinPalette";
+import { isReel } from "@/lib/reel";
 
 export function Where({ onPick, style, title = "Where do you mainly work?", body = "We'll scan the area you sell in for deals other agents miss, not just where you are right now.", logo = true, titleSize = 38 }: { onPick: (p: Place) => void; style: React.CSSProperties; title?: string; body?: string; logo?: boolean; titleSize?: number }) {
   const [q, setQ] = useState("");
@@ -68,7 +69,7 @@ export function RadarSummary({ label, n, total, counts, onHover, homes = "2,418"
             <span style={{ font: "400 14px/20px var(--font-sans)", color: "var(--fg-2)" }}>{done ? `Found in the last 30 days, across ${homes} homes.` : `Scanning ${homes} homes for deals other agents miss…`}</span>
           </div>
           <div style={{ display: "flex", flexDirection: "column" }}>
-            {OPP_TYPES.map(t => (
+            {OPP_TYPES.filter(t => !isReel() || (t !== "soon" && t !== "near")).map(t => ( // recording mode: the brief's signals only
               <div key={t} onMouseEnter={() => onHover(t)} onMouseLeave={() => onHover(null)} className="hover-row"
                 style={{ display: "flex", alignItems: "center", gap: 12, height: 44, margin: "0 -8px", padding: "0 8px", borderRadius: 10, cursor: "default", boxShadow: "inset 0 -1px 0 rgba(13,12,12,.06)" }}>
                 <SignalDot type={t} size={28} icon={15} ring="rgb(253,252,252)" ringW={2} shadow="0 2px 6px rgba(30,18,12,.18)" />

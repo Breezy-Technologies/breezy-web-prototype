@@ -8,6 +8,7 @@ import SL_HOMES from "./data/sl-homes.json";
 import { metersPerDegLat, metersPerDegLng } from "./geo";
 import { photosFor } from "./photos";
 import { demoRoi } from "./demoRoi";
+import { isReel, HERO } from "./reel";
 /** The heat circle's box, for a quick overlap test. */
 const HEAT_BOX: BBox = (() => { const [x, y] = HEAT_AREA.center, dx = HEAT_AREA.radius / metersPerDegLng(y), dy = HEAT_AREA.radius / metersPerDegLat; return [x - dx, y - dy, x + dx, y + dy]; })();
 
@@ -38,6 +39,8 @@ function withNewSignals<T extends Listing>(l: T, seed: string): T {
   if (l.opp !== "exp" && l.opp !== "wd" && l.opp !== "stale") return l;
   const h = hashStr("sig2:" + seed);
   if (h % 100 >= 40) return l;
+  // Recording mode: the brief keeps Back on market and drops About to expire / Nearby activity.
+  if (isReel()) { if (l.status !== "Active") return l; const w = OPP.bom.why; return { ...l, opp: "bom", oppWhy: w[(h >>> 12) % w.length] }; }
   let t = NEW_STATUS[(h >>> 8) % 3];
   if (t !== "near" && l.status !== "Active") t = "near";
   const w = OPP[t].why;
@@ -178,6 +181,7 @@ function lotToListing(l: Lot, id: number): Listing {
     feats: PFEATS.filter(() => R() < 0.35),
     noQe: false,
   };
+  if (isReel() && l.apn === HERO.apn) return { ...out, status: "Active", opp: "roi", oppWhy: `${l.roi}% ROI · ${l.ub}% underbuilt, room to add value`, owner: HERO.owner, isNew: true, ptype: "Single family" };
   return withNewSignals(out, l.apn);
 }
 /** The real lot at a point (its outline contains it, else the nearest centre within ~60 m). */
@@ -247,7 +251,8 @@ const COUNTY_HOMES = (SL_HOMES as unknown as HomeRow[]).map(r => ({ c: [r[1], r[
 const homeListing = (r: HomeRow) => countyListing(r[0], { a: r[3], z: r[4], t: r[5], lf: r[6], s: r[7], b: r[8], ba: r[9], y: r[10], ub: r[11], roi: r[12] }, [r[1], r[2]], []);
 type PoolItem = { c: LngLat; rank: number; listing: () => Listing };
 const PIN_POOL: PoolItem[] = [
-  ...RANKED_PIN_LOTS.map(({ l, i }) => ({ c: l.c, rank: lotRank(l.apn), listing: () => lotListing(l, i) })),
+  // Recording mode: the hero home ranks first, so its pin is always on the map.
+  ...RANKED_PIN_LOTS.map(({ l, i }) => ({ c: l.c, rank: isReel() && l.apn === HERO.apn ? -1 : lotRank(l.apn), listing: () => lotListing(l, i) })),
   ...COUNTY_HOMES.map(h => ({ c: h.c, rank: h.rank, listing: () => homeListing(h.row) })),
 ].sort((a, b) => a.rank - b.rank);
 

@@ -11,6 +11,7 @@ import { Place, GAZETTEER, searchPlaces } from "@/lib/places";
 import { Listing, OPP, OPP_TYPES, OppType, fullPrice, shortPrice } from "@/lib/fake";
 import { ringBBox, metersPerDegLat, metersPerDegLng } from "@/lib/geo";
 import { heatWave, heatWaveEnd } from "@/lib/map/layers";
+import { isReel } from "@/lib/reel";
 
 const STEPS = ["where", "radar", "comps", "ub", "roi", "heat", "signup", "cards"] as const; // heat + market alerts merged (review feedback)
 type Step = (typeof STEPS)[number];
@@ -22,7 +23,7 @@ const FREE: Record<"comps" | "ub" | "roi", { kick: string; title: string; body: 
   roi: { kick: "ROI impact", title: "See tomorrow's price today", body: "Get profit estimates and compare investment opportunities for each home.", opp: "roi", right: "How the deal pencils out" },
 };
 
-const CARDS: { k: OppType | "fc"; ic: string; lb: string; q: string; plain: string; ph: string; tag: string; soon?: boolean }[] = [
+const ALL_CARDS: { k: OppType | "fc"; ic: string; lb: string; q: string; plain: string; ph: string; tag: string; soon?: boolean }[] = [
   { k: "exp", ic: "hourglass-low", lb: "Recently expired", q: "Homes whose listing just ended without selling", plain: "The owner wanted to sell and still might. You can be the next agent they hear from.", ph: "prop-b", tag: "Listing ended · 9 days ago" },
   { k: "wd", ic: "sign-out", lb: "Withdrawn", q: "Homes taken off the market before they sold", plain: "Often the price or the agent wasn't right. A fresh plan can bring the owner back.", ph: "prop-c", tag: "Off market · 6 days ago" },
   { k: "stale", ic: "clock-countdown", lb: "Stale listing", q: "Homes for sale more than 160 days", plain: "Long listings wear sellers down. They're usually open to a new approach.", ph: "prop-d", tag: "On market · 170 days" },
@@ -31,6 +32,10 @@ const CARDS: { k: OppType | "fc"; ic: string; lb: string; q: string; plain: stri
   { k: "fc", ic: "gavel", lb: "Foreclosure", q: "Owners behind on mortgage payments", plain: "These owners may need to sell quickly and will want help.", ph: "prop-f", tag: "Notice filed", soon: true },
   { k: "drop", ic: "arrow-down", lb: "Price drop", q: "Homes that cut their price 10% or more", plain: "A big recent cut usually means a seller ready to move.", ph: "prop-g", tag: "$1.65m → $1.5m" },
 ];
+// Recording mode (lib/reel.ts; Jenell's brief): foreclosures are retired, Back on market takes their place.
+const CARDS = isReel()
+  ? ALL_CARDS.map(c => c.k === "fc" ? { k: "bom" as OppType, ic: "arrow-counter-clockwise", lb: "Back on market", q: "Homes listed again after a sale fell through", plain: "The seller is still motivated and the clock restarted. A quick call can win the listing.", ph: "prop-f", tag: "Back on market · 2 days ago" } : c)
+  : ALL_CARDS;
 
 const panel: React.CSSProperties = { position: "fixed", left: PAD, top: PAD, bottom: PAD, width: PANEL, zIndex: 40, display: "flex", flexDirection: "column", gap: 24, padding: 32, borderRadius: 28, background: "var(--paper)", boxShadow: "0 0 0 .5px rgba(13,12,12,.06),0 24px 60px rgba(30,18,12,.16)", overflowY: "auto" };
 const kickS: React.CSSProperties = { font: "700 12px/16px var(--font-sans)", letterSpacing: ".08em", textTransform: "uppercase", color: "var(--clay-dark)" };
@@ -48,6 +53,12 @@ export default function Onboarding() {
   const prev = () => setStep(STEPS[Math.max(0, si - 1)]);
 
   useEffect(() => { setInset({ left: 0, top: 0, radius: 0 }); }, [setInset]);
+  // Recording mode: ?step=<radar | cards | …> starts a take on that step (/reel lists them).
+  useEffect(() => {
+    if (!isReel()) return;
+    const q = new URLSearchParams(window.location.search).get("step") as Step | null;
+    if (q && STEPS.includes(q)) setStep(q);
+  }, []);
 
   // Opportunities = the first 24 listings, ordered by angle so the radar sweep reveals them clockwise.
   const opps = useMemo(() => {

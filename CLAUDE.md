@@ -246,6 +246,16 @@ Breezy users sign up on the iPhone (Meta ads, Apple or phone sign-in, no passwor
 - Paywall: View Web / Holiday (previews); Use in the journey: Web / Holiday
 - Log in (QR): the log in screen, the iPhone's 6-digit code screen, Log out
 
+## Recording mode for the sizzle reel (21 Dec; `lib/reel.ts`, shot list at `/reel`)
+
+Marketing (Jenell, with Sigal / Jimsy, 17–18 Dec) needs screen recordings of web for the Nimbus / Inman sizzle reel; Alvin animates from her storyboard. `?reel=1` on any page turns recording mode on for the tab (sessionStorage `bz-reel`; `?reel=0` off). **`/reel`** lists the nine takes with a link each (radar, swipe cards, pin → property, heat map, comps, Underbuilt, ROI, owner contact, buyer alert) and how to play them. While on:
+- **Clean frame:** the plan is Unlimited in memory only (never saved to `bz-billing`), so no paywall, holiday gift, promo card or usage strips ("Unlimited (internal)" hidden); no Make Breezy yours nudge, checklist, Coach overlay or "Nice work" toast (`getStarted` set), no match-% / Include guides, first-search celebration, Continue from your iPhone card, Replay onboarding, trial card, Getting started row, Dev menu or scenario switchers.
+- **Hero home:** 1648 Coronado St (Pedro's lot 1895, `HERO`): Active, 82% Underbuilt, 156% ROI (the v2 gauge calibrates to it), owner John Smith (323) 555-0142, High confidence (8 sales), ranked first in `PIN_POOL` so its pin is always on the map. `/home?reel=1&open=hero` opens it; `&heat=roi|ub` starts with heat on.
+- **Signals:** the brief's eight. About to expire / Nearby activity don't appear (the hashed share becomes Back on market on Active homes, else keeps its signal); onboarding's Foreclosure card becomes Back on market (`?step=radar|cards` starts a take on that step).
+- **Comps:** 5 sold + 2 active (`REEL_COMPS`).
+- **Buyer alert:** Steve Hall (storyboard; Dana Smith from her list is in the contacts too). Picking the area sets Active, 3+ beds, single family, up to $2M; saving makes it the active search and ~3 s later `ReelAlert` slides in "3 new matches for Steve Hall" (click: the first match).
+- The opened Save search sheet now reads the area just picked (it read the previous one: stale closure, fixed for everyone).
+
 ## Heat palette (decided 17 Nov: the defaults)
 
 The floating "Heat: …" switcher was removed in the 17 Nov review. The map uses the defaults in `lib/heat/index.ts` (`DEFAULT_PREFS`): ROI **Breezy · slate → clay** (5 bands, diverging, no yellow so yellow pins stay distinct, top bands softened toward clay), Underbuilt **Breezy · sand → deep clay** (5 bands). A palette saved by the old switcher (localStorage `bz-heat-palette`) is ignored. The other palettes (Pedro's set, Pedro reduced) stay in `lib/heat/index.ts`; `setHeatPrefs` repaints for the session from the console. Pedro's scale maths is ported as-is in `lib/heat/scale.ts`.

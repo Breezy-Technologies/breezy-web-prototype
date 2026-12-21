@@ -6,6 +6,7 @@ import { AllowanceRing, BillingDevPanel, TrialCard } from "../billing/Paywall";
 import { CreateButton, CreateStyle } from "./CreateMenu";
 import { Ring } from "./GetStarted";
 import { getStarted, useGetStarted } from "@/lib/getStarted";
+import { useReel } from "../useReel";
 
 // Reports (30 Nov): a place, not a footer link, with the iPhone tab bar's icon; Inman News
 // takes the tab bar's newspaper (Figma "Breezify 📱Mobile", Tab bar - icons 5159:1052).
@@ -76,6 +77,7 @@ export type DevAction = { label: string; icon: string; run: () => void; group?: 
 export function SideNav({ expanded, onToggle, active = "Map", onPick, userName, dev = [] }: { expanded: boolean; onToggle: () => void; active?: string; onPick?: (k: string) => void; userName: string; dev?: DevAction[] }) {
   const [navStyle, setNavStyle] = useNavStyle();
   const { planOn, s: bill } = useEntitlements();
+  const reel = useReel(); // recording mode: no trial card or Dev menu in frame
   const lockOf = (k: string) => !planOn && GATED.has(k);
   const [planDev, setPlanDev] = useState(false);
   const devAll: DevAction[] = [
@@ -150,7 +152,7 @@ export function SideNav({ expanded, onToggle, active = "Map", onPick, userName, 
       )}
       <div style={{ flex: 1 }} />
       <div style={{ display: "flex", flexDirection: "column", gap: 6, padding: "8px 8px 16px" }}>
-        <TrialCard expanded={expanded} />
+        {!reel && <TrialCard expanded={expanded} />}
         {FOOT.map(([k, ic, dot]) => (
           <button key={k} title={k} onClick={() => onPick?.(k)} className="btn-ghost" style={{ display: "flex", alignItems: "center", gap: 12, height: 40, padding: 0, border: "none", whiteSpace: "nowrap" }}>
             <span style={{ position: "relative", flex: "none", width: 40, height: 40, borderRadius: 9999, background: "rgba(13,12,12,.07)", display: "flex", alignItems: "center", justifyContent: "center" }}>
@@ -160,7 +162,7 @@ export function SideNav({ expanded, onToggle, active = "Map", onPick, userName, 
             {expanded && <span style={{ font: "700 15px/20px var(--font-sans)", color: "rgb(77,71,69)" }}>{k}</span>}
           </button>
         ))}
-        {dev.length > 0 && <DevMenu actions={devAll} expanded={expanded} />}
+        {dev.length > 0 && !reel && <DevMenu actions={devAll} expanded={expanded} />}
         {planDev && <BillingDevPanel left={(expanded ? NAV_W.expanded : NAV_W.collapsed) + 8} onClose={() => setPlanDev(false)} />}
         <button title={userName} className="btn-ghost" style={{ display: "flex", alignItems: "center", gap: 12, height: 40, padding: 0, border: "none", whiteSpace: "nowrap" }}>
           {expanded ? <span style={{ flex: "none", width: 40, height: 40, borderRadius: 9999, background: "url(/photos/avatar.jpg) center/cover", boxShadow: "0 0 0 2px var(--paper)" }} />
@@ -178,7 +180,8 @@ export function SideNav({ expanded, onToggle, active = "Map", onPick, userName, 
    hairline separates it from the places. */
 function GettingStartedRow({ expanded }: { expanded: boolean }) {
   const gs = useGetStarted();
-  if (gs.all) return null;
+  const reel = useReel();
+  if (gs.all || reel) return null;
   return (
     <>
       <button data-gs-open="" data-tour="getting-started" title="Getting started" onClick={() => getStarted.show(!gs.open)} className={gs.open ? "" : "btn-ghost"}

@@ -7,13 +7,18 @@
 import { useEffect, useRef, useState } from "react";
 import { Ic } from "./Ic";
 import { SCENARIOS as ROI_SCENARIOS } from "./scenarios";
+import { isReel } from "@/lib/reel";
 
 const FIGMA = "https://www.figma.com/design/MDKJ642qmZXRU8eCnDua8Q/Project-Nimbus--Core-?node-id=";
 
 type Scen = { id: string; group: string; label: string; figma?: string };
 
 /** `list` / `title` / `matrix`: another report's scenarios (Build guidelines); the ROI list by default. */
-export function ScenarioBar({ id, onChange, list = ROI_SCENARIOS, title = "ROI scenarios", matrix = "6571-35708" }: {
+/** The prototype's scenario switcher; hidden in recording mode (lib/reel.ts). */
+export function ScenarioBar(props: Parameters<typeof ScenarioBarInner>[0]) {
+  return isReel() ? null : <ScenarioBarInner {...props} />;
+}
+function ScenarioBarInner({ id, onChange, list = ROI_SCENARIOS, title = "ROI scenarios", matrix = "6571-35708" }: {
   id: string; onChange: (id: string) => void; list?: Scen[]; title?: string; matrix?: string;
 }) {
   const SCENARIOS = list;

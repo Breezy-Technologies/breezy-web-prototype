@@ -9,6 +9,7 @@
 // go into the mock billing state as contact credits.
 import { useSyncExternalStore } from "react";
 import { billing } from "./billing";
+import { isReel } from "./reel";
 
 export type Task = "buyer" | "contact" | "comps" | "underbuilt";
 export type Stage =
@@ -54,6 +55,8 @@ function load() {
   try { localStorage.removeItem(KEY); const s = JSON.parse(sessionStorage.getItem(KEY) || "null"); if (s && Array.isArray(s.done)) state = { ...state, done: s.done, desktop: !!s.desktop }; } catch {}
 }
 function set(next: Partial<State>) {
+  // Recording mode (lib/reel.ts): no guided overlay, checklist panel or "Nice work" toast in frame.
+  if (isReel()) next = { ...next, tour: null, open: false, last: null };
   state = { ...state, ...next };
   try { sessionStorage.setItem(KEY, JSON.stringify({ done: state.done, desktop: state.desktop })); } catch {}
   subs.forEach(f => f());
