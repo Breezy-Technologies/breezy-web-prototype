@@ -260,7 +260,7 @@ function Landing({ opps, onNearMe, onManual, startMode }: { opps: Listing[]; onN
   // Everything lives in the panel, nothing on the map (21 Dec, William: the map toggle was hard to
   // find). It opens on the heading, its line and "See what Breezy sees"; pressing it plays the pins'
   // lift and then reveals the rest: the wordmark and Log in, the property preview, the switch back
-  // to "What others see" and the two ways on.
+  // and the two ways on. No switch back afterwards (21 Dec toolbar comment).
   const [revealed, setRevealed] = useState(startMode === "breezy");
   const [ci, setCi] = useState(-1);
   const [busy, setBusy] = useState(false);
@@ -278,9 +278,6 @@ function Landing({ opps, onNearMe, onManual, startMode }: { opps: Listing[]; onN
   const pick = (l: Listing) => { const i = cycle.findIndex(x => x.id === l.id); if (i < 0) return; setMode("breezy"); setRevealed(true); setCi(i); setRound(r => r + 1); };
   const seeBreezy = () => { setMode("breezy"); setTimeout(() => setRevealed(true), 650); };
   const sel = ci >= 0 ? cycle[ci] : null;
-  const seg = (m: "others" | "breezy", lb: string) => (
-    <button onClick={() => setMode(m)} style={{ flex: 1, height: 36, padding: "0 12px", whiteSpace: "nowrap", border: "none", borderRadius: 9999, cursor: "pointer", font: "700 13px/16px var(--font-sans)", background: mode === m ? "var(--ink)" : "transparent", color: mode === m ? "var(--paper)" : "var(--fg-2)", transition: "background .25s, color .25s" }}>{lb}</button>
-  );
   const EASE = "cubic-bezier(.2,.8,.2,1)";
   return <>
     <LandingPins items={show} breezy={mode === "breezy"} selId={sel?.id} onPick={pick} />
@@ -304,9 +301,7 @@ function Landing({ opps, onNearMe, onManual, startMode }: { opps: Listing[]; onN
             <i className="ph-bold ph-sparkle" />See what Breezy sees
           </button>
         ) : <>
-          <div style={{ display: "flex", gap: 2, padding: 3, margin: "4px 0 2px", borderRadius: 9999, background: "rgb(241,238,236)", animation: "fadeIn .4s ease both" }}>
-            {seg("others", "What others see")}{seg("breezy", "What Breezy sees")}
-          </div>
+          {/* No switch back once the user sees what Breezy sees (21 Dec toolbar comment). */}
           <button className="btn-dark" style={{ height: 48, marginTop: 4, animation: `fadeIn .4s ease .1s both` }} onClick={() => { setBusy(true); setTimeout(onNearMe, 700); }}>
             {busy ? <span style={{ width: 16, height: 16, borderRadius: 9999, border: "2px solid rgba(255,255,255,.3)", borderTopColor: "#fff", animation: "spin .8s linear infinite" }} /> : <i className="ph-bold ph-navigation-arrow" />}
             {busy ? "Finding you…" : "Find opportunities near me"}
