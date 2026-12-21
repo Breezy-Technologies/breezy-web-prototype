@@ -257,6 +257,14 @@ function OfferSheet({ onClose, onDone, feature, title, kicker, onToast, preview,
           <span style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, font: "400 13px/18px var(--font-sans)", color: MUTED, textAlign: "center" }}>
             <i className="ph-bold ph-lock-simple" style={{ fontSize: 13, color: INK }} /><span>You&apos;ll continue securely with <b style={{ color: INK }}>Stripe</b>. Cancel anytime.</span>
           </span>
+          {/* Or buy reports one at a time, no plan (21 Dec, William; review: a tertiary CTA, more prominent
+              than the link it was). The entry paywall's other way in. */}
+          {canBuy && (
+            <button onClick={() => setView("reports")} className="st-hover"
+              style={{ alignSelf: "stretch", height: 48, display: "flex", alignItems: "center", justifyContent: "center", gap: 8, border: "none", borderRadius: 9999, cursor: "pointer", background: "rgb(255,255,255)", boxShadow: "inset 0 0 0 1px rgba(18,18,18,.18)", font: "700 15px/20px var(--font-sans)", color: INK }}>
+              <i className="ph-bold ph-files" style={{ fontSize: 16 }} />Buy reports instead<span style={{ fontWeight: 400, color: MUTED }}>· from {money(sku("rep-5").each ?? sku("rep-1").price)}</span>
+            </button>
+          )}
           <span style={{ display: "flex", alignItems: "center", gap: 12, margin: "6px 0 0", font: "400 12px/16px var(--font-sans)", color: MUTED }}>
             <span style={{ flex: 1, height: 1, background: "rgba(18,18,18,.12)" }} />or<span style={{ flex: 1, height: 1, background: "rgba(18,18,18,.12)" }} />
           </span>
@@ -266,12 +274,6 @@ function OfferSheet({ onClose, onDone, feature, title, kicker, onToast, preview,
               style={{ flex: 1, minWidth: 0, height: 44, padding: "0 14px", border: "none", borderRadius: 12, background: "rgb(255,255,255)", boxShadow: "inset 0 0 0 1px rgba(18,18,18,.14)", font: "400 14px/18px var(--font-sans)", color: INK, outline: "none" }} />
             <button type="submit" disabled={!promo.trim()} className="btn-soft" style={{ height: 44, padding: "0 16px", fontSize: 14, opacity: promo.trim() ? 1 : .55 }}>Apply</button>
           </form>
-          {/* Or buy reports one at a time, no plan (21 Dec, William): the entry paywall's other way in. */}
-          {canBuy && (
-            <button onClick={() => setView("reports")} className="btn-ghost" style={{ alignSelf: "center", display: "inline-flex", alignItems: "center", gap: 6, marginTop: 2, padding: "6px 10px", border: "none", borderRadius: 9999, background: "none", cursor: "pointer", font: "400 14px/18px var(--font-sans)", color: INK }}>
-              Just need a report? <b style={{ fontWeight: 700, textDecoration: "underline", textUnderlineOffset: 3 }}>Buy reports</b> from {money(sku("rep-5").each ?? sku("rep-1").price)}
-            </button>
-          )}
           </>}
         </div>
       </div>
