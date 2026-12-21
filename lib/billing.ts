@@ -1,5 +1,5 @@
 "use client";
-import { isReel } from "./reel";
+import { isReel, reelPlan } from "./reel";
 // Mock billing + entitlements for the Nimbus paywall. No payments: the state lives in
 // localStorage (`bz-billing`) and the Dev menu sets it (presets below). Components ask
 // `useEntitlements()` what a feature costs right now and spend it:
@@ -87,7 +87,12 @@ function load() {
     if (s) { const o = JSON.parse(s); state = { ...BASE, ...o, ...(o.v === 2 ? {} : { lockStyle: "tile", v: 2 }) }; }
   } catch {}
   // Recording mode (lib/reel.ts): everything open, nothing counted, no paywall or promo.
-  if (isReel()) state = { ...state, unlimited: true, status: "active", hadPlan: true, holiday: "claimed" };
+  if (isReel()) {
+    const pl = reelPlan();
+    state = pl === "new" ? { ...BASE, lockStyle: "tile", holiday: "claimed" }
+      : pl === "out" ? { ...BASE, lockStyle: "tile", status: "active", hadPlan: true, segment: "new2", used: { ...ZERO, maxBuild: PRICING.allowance.reports }, holiday: "claimed" }
+      : { ...state, unlimited: true, status: "active", hadPlan: true, holiday: "claimed" };
+  }
 }
 function set(next: Partial<BillingState>) {
   state = { ...state, ...next };

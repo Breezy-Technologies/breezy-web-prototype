@@ -28,6 +28,7 @@ import { ledger, siteOf, upsideOf } from "@/lib/roi";
 import { billing } from "@/lib/billing";
 import { ringBBox, metersPerDegLat, metersPerDegLng } from "@/lib/geo";
 import { isReel } from "@/lib/reel";
+import { useReel } from "@/components/useReel";
 
 const STEPS = ["landing", "market", "scan", "builder", "ready", "signup", "name"] as const;
 type Step = (typeof STEPS)[number];
@@ -66,6 +67,7 @@ export default function Onboarding() {
   const router = useRouter();
   const { map, ready, setInset, setHeat, setAreaRings } = useMapCtx();
   const app = useApp();
+  const reel = useReel(); // recording mode: no "Skip to app" demo shortcut in frame
   const [step, setStep] = useState<Step>("landing");
   const si = STEPS.indexOf(step);
   const go = (s: Step) => setStep(s);
@@ -198,9 +200,9 @@ export default function Onboarding() {
     <>
       {/* Progress: a slim pill once the flow has started (the landing is the brand moment). */}
       {step !== "landing" && (
-        <div style={{ position: "fixed", left: `calc(50% + ${(PAD + pw) / 2}px)`, top: 20, transform: "translateX(-50%)", zIndex: 45, display: "flex", alignItems: "center", gap: 10, height: 36, padding: "0 6px 0 14px", borderRadius: 9999, background: "var(--paper)", boxShadow: "0 6px 18px rgba(30,18,12,.12)", transition: "left .35s" }}>
+        <div style={{ position: "fixed", left: `calc(50% + ${(PAD + pw) / 2}px)`, top: 20, transform: "translateX(-50%)", zIndex: 45, display: "flex", alignItems: "center", gap: 10, height: 36, padding: reel ? "0 14px" : "0 6px 0 14px", borderRadius: 9999, background: "var(--paper)", boxShadow: "0 6px 18px rgba(30,18,12,.12)", transition: "left .35s" }}>
           <span style={{ display: "flex", gap: 3 }}>{STEPS.slice(1).map((_, k) => <span key={k} style={{ width: 14, height: 4, borderRadius: 9999, background: k < si - 1 ? "var(--ink)" : k === si - 1 ? "var(--clay)" : "rgba(18,18,18,.12)", transition: "background .3s" }} />)}</span>
-          <button onClick={() => finish(true)} className="btn-ghost" title="Demo shortcut: no paywall" style={{ height: 26, padding: "0 10px", font: "400 12px/16px var(--font-sans)", color: "var(--fg-2)" }}>Skip to app</button>
+          {!reel && <button onClick={() => finish(true)} className="btn-ghost" title="Demo shortcut: no paywall" style={{ height: 26, padding: "0 10px", font: "400 12px/16px var(--font-sans)", color: "var(--fg-2)" }}>Skip to app</button>}
         </div>
       )}
 
@@ -286,11 +288,12 @@ function Landing({ opps, onNearMe, onManual, startMode }: { opps: Listing[]; onN
         filled in as the pins rotate, then the copy and the actions. Before "See what Breezy sees"
         only the copy and that button show, centred; then the top grows in and the copy settles at the bottom. */}
     <div style={{ ...panelS(), padding: 0, gap: 0, overflow: "hidden" }}>
-      <div className="no-scrollbar" style={{ flex: "1 1 0", minHeight: 0, overflowY: revealed ? "auto" : "hidden", padding: "16px 16px 0", opacity: revealed ? 1 : 0, transform: revealed ? "none" : "translateY(-12px)", transition: `opacity .5s ease .25s, transform .6s ${EASE} .25s`, pointerEvents: revealed ? "auto" : "none" }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "4px 8px 12px" }}>
-          <span style={{ width: 76, height: 26, background: "var(--ink)", WebkitMask: "url(/brand/splash-wordmark.svg) left center/contain no-repeat", mask: "url(/brand/splash-wordmark.svg) left center/contain no-repeat" }} />
-          <a href="/login" className="btn-soft" style={{ height: 34, padding: "0 14px", fontSize: 14, textDecoration: "none" }}>Log in</a>
-        </div>
+      {/* The wordmark stays from the start (21 Dec); Log in comes in with the reveal. */}
+      <div style={{ flex: "none", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "20px 24px 12px" }}>
+        <span style={{ width: 76, height: 26, background: "var(--ink)", WebkitMask: "url(/brand/splash-wordmark.svg) left center/contain no-repeat", mask: "url(/brand/splash-wordmark.svg) left center/contain no-repeat" }} />
+        <a href="/login" className="btn-soft" style={{ height: 34, padding: "0 14px", fontSize: 14, textDecoration: "none", opacity: revealed ? 1 : 0, pointerEvents: revealed ? "auto" : "none", transition: "opacity .4s ease .25s" }} tabIndex={revealed ? 0 : -1}>Log in</a>
+      </div>
+      <div className="no-scrollbar" style={{ flex: "1 1 0", minHeight: 0, overflowY: revealed ? "auto" : "hidden", padding: "0 16px", opacity: revealed ? 1 : 0, transform: revealed ? "none" : "translateY(-12px)", transition: `opacity .5s ease .25s, transform .6s ${EASE} .25s`, pointerEvents: revealed ? "auto" : "none" }}>
         {sel ? <LiteProperty key={`${sel.id}-${round}`} l={sel} i={ci} n={cycle.length} ms={STEP_MS} /> : <LiteIntro ls={opps} others={mode === "others"} />}
       </div>
       <div style={{ flex: "none", display: "flex", flexDirection: "column", gap: 10, padding: "16px 28px 22px", boxShadow: revealed ? "inset 0 1px 0 rgba(13,12,12,.06)" : "none", transition: "box-shadow .4s" }}>

@@ -16,14 +16,23 @@ export function isReel(): boolean {
   if (typeof window === "undefined") return false;
   if (cached !== null) return cached;
   try {
-    const q = new URLSearchParams(window.location.search).get("reel");
-    if (q === "1") sessionStorage.setItem(KEY, "1");
+    const u = new URLSearchParams(window.location.search), q = u.get("reel");
+    if (q === "1") { sessionStorage.setItem(KEY, "1"); const pl = u.get("plan"); if (pl === "new" || pl === "out") sessionStorage.setItem(KEY + "-plan", pl); else sessionStorage.removeItem(KEY + "-plan"); }
     else if (q === "0") sessionStorage.removeItem(KEY);
     cached = sessionStorage.getItem(KEY) === "1";
     // The one-off guides and celebrations count as already seen, so none pops up mid-take.
     if (cached) for (const k of ["bz-gs-nudged", "bz-why-hint", "bz-include-guide", "bz-holiday", "bz-first-search", "bz-entry-gate"]) sessionStorage.setItem(k, "1");
   } catch { cached = false; }
   return cached;
+}
+
+/** The plan a take plays with (`&plan=` on a reel link, kept for the tab): "unlimited" (default:
+ *  nothing metered, no paywall), "new" (a new user: Home's entry paywall, which can't be closed,
+ *  with Start free trial and Buy reports), "out" (Agents Pro with its 5 reports used: Max build /
+ *  Profit potential lock and open the buy-reports options). Never saved to the billing state. */
+export function reelPlan(): "unlimited" | "new" | "out" {
+  if (!isReel()) return "unlimited";
+  try { const v = sessionStorage.getItem(KEY + "-plan"); return v === "new" || v === "out" ? v : "unlimited"; } catch { return "unlimited"; }
 }
 
 /** The hero property: one home that carries the comps, Underbuilt, ROI and owner shots. */
