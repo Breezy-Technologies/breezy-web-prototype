@@ -20,7 +20,7 @@ import { Where } from "@/components/onboarding/Scan";
 import { SignalDot } from "@/components/PinPalette";
 import { MapOverlay } from "@/components/map/Overlay";
 import { ANCHOR_STYLE, useAnchors } from "@/components/map/anchors";
-import { radarLabel } from "@/components/home/RadarPin";
+import { RadarPin, radarLabel } from "@/components/home/RadarPin";
 import { GAZETTEER, isCovered } from "@/lib/places";
 import { journeyAt, readJourney, takeJourneyParam } from "@/lib/protoJourneys";
 import { Listing, OPP, OppType, fullPrice, listingDetail, shortPrice } from "@/lib/fake";
@@ -280,7 +280,7 @@ function Landing({ opps, onNearMe, onManual, startMode }: { opps: Listing[]; onN
     <button onClick={() => { setAuto(false); setMode(m); }} style={{ height: 32, padding: "0 14px", whiteSpace: "nowrap", border: "none", borderRadius: 9999, cursor: "pointer", font: "700 13px/16px var(--font-sans)", background: mode === m ? "var(--ink)" : "transparent", color: mode === m ? "var(--paper)" : "var(--fg-2)", transition: "background .25s, color .25s" }}>{lb}</button>
   );
   return <>
-    {mode === "others" ? <PricePills items={show} /> : <OppPins pulse items={show} shown={() => true} labels selId={sel?.id} onPick={pick} />}
+    <LandingPins items={show} breezy={mode === "breezy"} selId={sel?.id} onPick={pick} />
     <div style={{ position: "fixed", left: `calc(50% + ${(PAD + PANEL) / 2}px)`, top: 22, transform: "translateX(-50%)", zIndex: 45, display: "flex", gap: 2, padding: 3, borderRadius: 9999, background: "var(--paper)", boxShadow: "0 6px 18px rgba(30,18,12,.12)" }}>
       {seg("others", "What others see")}{seg("breezy", "What Breezy sees")}
     </div>
@@ -362,18 +362,73 @@ function LiteProperty({ l, i, n, ms }: { l: Listing; i: number; n: number; ms: n
   );
 }
 
-/** "What others see": the same homes as plain white price pills, no signal. */
-function PricePills({ items }: { items: Listing[] }) {
+/** The landing's pins (21 Dec, William: "the pins lift and drop differently between the two
+ *  toggles", for the sizzle reel). Every home keeps one anchor with both faces on it, so a price
+ *  pill turns into its signal marker in place, in a wave out from the middle of the pins:
+ *  - to "What Breezy sees": the white price pill sinks into the map, then the signal marker lifts
+ *    out of the same spot with an overshoot, a soft shadow under it and a ring rippling at its foot;
+ *  - back to "What others see": the marker lifts away and the price pill drops back with a bounce.
+ *  First render plays the price pills dropping in. Transitions (not keyframes), so a toggle
+ *  pressed mid-wave reverses from where each pin is. */
+function LandingPins({ items, breezy, selId, onPick }: { items: Listing[]; breezy: boolean; selId?: number | null; onPick: (l: Listing) => void }) {
   const { map } = useMapCtx();
   const anchor = useAnchors();
+  // "init": first paint, only the visible face at its entry start; "prep": one frame after a
+  // switch, the incoming face jumps (no transition) to where it enters from, the outgoing face
+  // still showing; "go": both animate.
+  const [stage, setStage] = useState<"init" | "prep" | "go">("init");
+  const [flips, setFlips] = useState(0); // replays the ripple on each switch to Breezy
+  const was = useRef(breezy);
+  useEffect(() => {
+    if (was.current !== breezy) { was.current = breezy; setStage("prep"); if (breezy) setFlips(n => n + 1); }
+    let r2 = 0;
+    const r1 = requestAnimationFrame(() => { r2 = requestAnimationFrame(() => setStage("go")); });
+    return () => { cancelAnimationFrame(r1); cancelAnimationFrame(r2); };
+  }, [breezy]);
+  // Wave order: by distance from the middle of the pins, 55 ms apart.
+  const order = useMemo(() => {
+    if (!items.length) return new Map<number, number>();
+    const cx = items.reduce((t, l) => t + l.lng, 0) / items.length, cy = items.reduce((t, l) => t + l.lat, 0) / items.length;
+    const k = Math.cos((cy * Math.PI) / 180);
+    const r = [...items].sort((a, b) => Math.hypot((a.lng - cx) * k, a.lat - cy) - Math.hypot((b.lng - cx) * k, b.lat - cy));
+    return new Map(r.map((l, i) => [l.id, i]));
+  }, [items]);
   if (!map) return null;
+  const BOUNCE = "cubic-bezier(.34,1.56,.64,1)", SINK = "cubic-bezier(.55,0,.75,.2)";
+  const go = stage === "go";
+  const PILL = "translate(-50%,-50%)", PIN = "translate(-50%,calc(-100% + 12px))";
   return (
     <MapOverlay>
-      {items.map((l, i) => (
-        <div key={l.id} ref={anchor(l.id, [l.lng, l.lat])} style={{ ...ANCHOR_STYLE, zIndex: 20 }}>
-          <span style={{ position: "absolute", left: 0, top: 0, transform: "translate(-50%,-50%)", height: 26, padding: "0 10px", display: "flex", alignItems: "center", borderRadius: 9999, background: "#fff", boxShadow: "0 2px 8px rgba(30,18,12,.16)", font: "700 12px/26px var(--font-sans)", whiteSpace: "nowrap", animation: `fadeIn .35s ease ${i * 40}ms backwards` }}>{shortPrice(l.price)}</span>
-        </div>
-      ))}
+      <style>{`@keyframes bzLandRipple { 0% { opacity: .6; transform: translate(-50%,-50%) scale(.2) } 100% { opacity: 0; transform: translate(-50%,-50%) scale(2.6) } }`}</style>
+      {items.map(l => {
+        const d = (order.get(l.id) ?? 0) * 55, sel = selId === l.id;
+        const inT = (dur: number) => `transform ${dur}s ${BOUNCE} ${d + 140}ms, opacity .2s ease ${d + 140}ms`;
+        const outT = `transform .3s ${SINK} ${d}ms, opacity .22s ease ${d + 70}ms`;
+        // What others see: the white price pill. In: drops from above with a bounce. Out: sinks into the map.
+        const pill = !breezy
+          ? (go ? { transform: PILL, opacity: 1, transition: inT(0.55) } : { transform: `${PILL} translateY(-24px) scale(.8)`, opacity: 0, transition: "none" })
+          : (go ? { transform: `${PILL} translateY(8px) scale(.55,.35)`, opacity: 0, transition: outT } : stage === "prep" ? { transform: PILL, opacity: 1, transition: "none" } : { transform: PILL, opacity: 0, transition: "none" });
+        // What Breezy sees: the signal marker. In: rises out of the ground with an overshoot. Out: lifts off upward.
+        const pin = breezy
+          ? (go ? { transform: PIN, opacity: 1, transition: inT(0.6) } : { transform: `${PIN} translateY(16px) scale(.25)`, opacity: 0, transition: "none" })
+          : (go ? { transform: `${PIN} translateY(-28px) scale(.7)`, opacity: 0, transition: outT } : stage === "prep" ? { transform: PIN, opacity: 1, transition: "none" } : { transform: PIN, opacity: 0, transition: "none" });
+        const up = breezy && go;
+        return (
+          <div key={l.id} ref={anchor(l.id, [l.lng, l.lat])} style={{ ...ANCHOR_STYLE, zIndex: sel ? 30 : 20 }}>
+            {/* the ground shadow under a lifted marker */}
+            <span style={{ position: "absolute", left: 0, top: 0, width: 26, height: 8, borderRadius: "50%", background: "rgba(30,18,12,.28)", filter: "blur(2px)", pointerEvents: "none",
+              transform: `translate(-50%,-50%) scale(${up ? 1 : 0.2})`, opacity: up ? 1 : 0, transition: up ? `transform .5s ease ${d + 180}ms, opacity .4s ease ${d + 180}ms` : `transform .25s ease ${d}ms, opacity .2s ease ${d}ms` }} />
+            {up && flips > 0 && <span key={flips} style={{ position: "absolute", left: 0, top: 0, width: 34, height: 34, borderRadius: "50%", opacity: 0, pointerEvents: "none", boxShadow: "0 0 0 2px rgba(255,255,255,.95), 0 0 0 5px rgba(175,127,113,.35)", animation: `bzLandRipple .9s cubic-bezier(.2,.8,.2,1) ${d + 180}ms backwards` }} />}
+            <span style={{ position: "absolute", left: 0, top: 0, height: 26, padding: "0 10px", display: "flex", alignItems: "center", borderRadius: 9999, background: "#fff", boxShadow: "0 2px 8px rgba(30,18,12,.16)", font: "700 12px/26px var(--font-sans)", whiteSpace: "nowrap", pointerEvents: "none", transformOrigin: "50% 100%", ...pill }}>{shortPrice(l.price)}</span>
+            <button onClick={e => { e.stopPropagation(); if (breezy) onPick(l); }} tabIndex={breezy ? 0 : -1}
+              style={{ position: "absolute", left: 0, top: 0, display: "flex", padding: 0, border: "none", background: "none", cursor: breezy ? "pointer" : "default", pointerEvents: breezy ? "auto" : "none", transformOrigin: "50% 100%", ...pin }}>
+              <span style={{ display: "flex", transform: "scale(1.25)", transformOrigin: "50% 100%" }}>
+                <RadarPin l={l} kind={l.opp} label={radarLabel(l)} dark={sel} pulse={up && !sel} />
+              </span>
+            </button>
+          </div>
+        );
+      })}
     </MapOverlay>
   );
 }
