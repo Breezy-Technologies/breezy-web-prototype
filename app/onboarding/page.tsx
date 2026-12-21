@@ -255,7 +255,11 @@ export default function Onboarding() {
 // v3others / v3see screens, on the real map with a wide panel.
 function Landing({ opps, onNearMe, onManual, startMode }: { opps: Listing[]; onNearMe: () => void; onManual: () => void; startMode?: "others" | "breezy" }) {
   const [mode, setMode] = useState<"others" | "breezy">(startMode || "others");
-  const [auto, setAuto] = useState(startMode !== "others" && startMode !== "breezy");
+  // Everything lives in the panel, nothing on the map (21 Dec, William: the map toggle was hard to
+  // find). It opens on the heading, its line and "See what Breezy sees"; pressing it plays the pins'
+  // lift and then reveals the rest: the wordmark and Log in, the property preview, the switch back
+  // to "What others see" and the two ways on.
+  const [revealed, setRevealed] = useState(startMode === "breezy");
   const [ci, setCi] = useState(-1);
   const [busy, setBusy] = useState(false);
   const show = opps.slice(0, 16);
@@ -263,46 +267,52 @@ function Landing({ opps, onNearMe, onManual, startMode }: { opps: Listing[]; onN
   const cycle = show;
   const [round, setRound] = useState(0); // restarts the timer when a pin is picked again
   const STEP_MS = 5000;
-  useEffect(() => {
-    if (!auto) return;
-    const t = setTimeout(() => setMode("breezy"), 2600);
-    return () => clearTimeout(t);
-  }, [auto]);
   // One home every STEP_MS; picking a pin shows that home and starts its timer from there.
   useEffect(() => {
     if (mode !== "breezy" || !cycle.length) { setCi(-1); return; }
     const t = ci < 0 ? setTimeout(() => setCi(0), 900) : setTimeout(() => setCi(i => (i + 1) % cycle.length), STEP_MS);
     return () => clearTimeout(t);
   }, [mode, ci, round, cycle.length]);
-  const pick = (l: Listing) => { const i = cycle.findIndex(x => x.id === l.id); if (i < 0) return; setAuto(false); setMode("breezy"); setCi(i); setRound(r => r + 1); };
+  const pick = (l: Listing) => { const i = cycle.findIndex(x => x.id === l.id); if (i < 0) return; setMode("breezy"); setRevealed(true); setCi(i); setRound(r => r + 1); };
+  const seeBreezy = () => { setMode("breezy"); setTimeout(() => setRevealed(true), 650); };
   const sel = ci >= 0 ? cycle[ci] : null;
   const seg = (m: "others" | "breezy", lb: string) => (
-    <button onClick={() => { setAuto(false); setMode(m); }} style={{ height: 32, padding: "0 14px", whiteSpace: "nowrap", border: "none", borderRadius: 9999, cursor: "pointer", font: "700 13px/16px var(--font-sans)", background: mode === m ? "var(--ink)" : "transparent", color: mode === m ? "var(--paper)" : "var(--fg-2)", transition: "background .25s, color .25s" }}>{lb}</button>
+    <button onClick={() => setMode(m)} style={{ flex: 1, height: 36, padding: "0 12px", whiteSpace: "nowrap", border: "none", borderRadius: 9999, cursor: "pointer", font: "700 13px/16px var(--font-sans)", background: mode === m ? "var(--ink)" : "transparent", color: mode === m ? "var(--paper)" : "var(--fg-2)", transition: "background .25s, color .25s" }}>{lb}</button>
   );
+  const EASE = "cubic-bezier(.2,.8,.2,1)";
   return <>
     <LandingPins items={show} breezy={mode === "breezy"} selId={sel?.id} onPick={pick} />
-    <div style={{ position: "fixed", left: `calc(50% + ${(PAD + PANEL) / 2}px)`, top: 22, transform: "translateX(-50%)", zIndex: 45, display: "flex", gap: 2, padding: 3, borderRadius: 9999, background: "var(--paper)", boxShadow: "0 6px 18px rgba(30,18,12,.12)" }}>
-      {seg("others", "What others see")}{seg("breezy", "What Breezy sees")}
-    </div>
     {/* One panel (18 Dec toolbar comments): a light version of the property panel at the top,
-        filled in as the pins rotate, then the copy and the two actions pinned at the bottom. */}
+        filled in as the pins rotate, then the copy and the actions. Before "See what Breezy sees"
+        only the copy and that button show, centred; then the top grows in and the copy settles at the bottom. */}
     <div style={{ ...panelS(), padding: 0, gap: 0, overflow: "hidden" }}>
-      <div className="no-scrollbar" style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "16px 16px 0" }}>
+      <div className="no-scrollbar" style={{ flex: "1 1 0", minHeight: 0, overflowY: revealed ? "auto" : "hidden", padding: "16px 16px 0", opacity: revealed ? 1 : 0, transform: revealed ? "none" : "translateY(-12px)", transition: `opacity .5s ease .25s, transform .6s ${EASE} .25s`, pointerEvents: revealed ? "auto" : "none" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "4px 8px 12px" }}>
           <span style={{ width: 76, height: 26, background: "var(--ink)", WebkitMask: "url(/brand/splash-wordmark.svg) left center/contain no-repeat", mask: "url(/brand/splash-wordmark.svg) left center/contain no-repeat" }} />
           <a href="/login" className="btn-soft" style={{ height: 34, padding: "0 14px", fontSize: 14, textDecoration: "none" }}>Log in</a>
         </div>
         {sel ? <LiteProperty key={`${sel.id}-${round}`} l={sel} i={ci} n={cycle.length} ms={STEP_MS} /> : <LiteIntro ls={opps} others={mode === "others"} />}
       </div>
-      <div style={{ flex: "none", display: "flex", flexDirection: "column", gap: 10, padding: "16px 28px 22px", boxShadow: "inset 0 1px 0 rgba(13,12,12,.06)" }}>
+      <div style={{ flex: "none", display: "flex", flexDirection: "column", gap: 10, padding: "16px 28px 22px", boxShadow: revealed ? "inset 0 1px 0 rgba(13,12,12,.06)" : "none", transition: "box-shadow .4s" }}>
         <span style={{ ...titleS, fontSize: 30, textAlign: "center" }}>Your next deal lives here</span>
         <span style={{ ...bodyS, fontSize: 15, lineHeight: "21px", textAlign: "center" }}>Get property insights to spot potential and move on the right opportunities faster.</span>
-        <button className="btn-dark" style={{ height: 48, marginTop: 4 }} onClick={() => { setBusy(true); setTimeout(onNearMe, 700); }}>
-          {busy ? <span style={{ width: 16, height: 16, borderRadius: 9999, border: "2px solid rgba(255,255,255,.3)", borderTopColor: "#fff", animation: "spin .8s linear infinite" }} /> : <i className="ph-bold ph-navigation-arrow" />}
-          {busy ? "Finding you…" : "Find opportunities near me"}
-        </button>
-        <button className="btn-soft" style={{ height: 48 }} onClick={onManual}>Enter my market instead</button>
+        {!revealed ? (
+          <button className="btn-dark" style={{ height: 52, marginTop: 8, fontSize: 16 }} onClick={seeBreezy} disabled={mode === "breezy"}>
+            <i className="ph-bold ph-sparkle" />See what Breezy sees
+          </button>
+        ) : <>
+          <div style={{ display: "flex", gap: 2, padding: 3, margin: "4px 0 2px", borderRadius: 9999, background: "rgb(241,238,236)", animation: "fadeIn .4s ease both" }}>
+            {seg("others", "What others see")}{seg("breezy", "What Breezy sees")}
+          </div>
+          <button className="btn-dark" style={{ height: 48, marginTop: 4, animation: `fadeIn .4s ease .1s both` }} onClick={() => { setBusy(true); setTimeout(onNearMe, 700); }}>
+            {busy ? <span style={{ width: 16, height: 16, borderRadius: 9999, border: "2px solid rgba(255,255,255,.3)", borderTopColor: "#fff", animation: "spin .8s linear infinite" }} /> : <i className="ph-bold ph-navigation-arrow" />}
+            {busy ? "Finding you…" : "Find opportunities near me"}
+          </button>
+          <button className="btn-soft" style={{ height: 48, animation: `fadeIn .4s ease .18s both` }} onClick={onManual}>Enter my market instead</button>
+        </>}
       </div>
+      {/* Before the reveal: an empty spacer as tall as the top, so the copy sits centred. */}
+      <div style={{ flex: revealed ? "0 0 0" : "1 1 0", transition: `flex-grow .7s ${EASE}` }} />
     </div>
   </>;
 }
