@@ -179,7 +179,7 @@ export function ReportFlow({ l, kind: kind0, navW, cached, back = "Back to map",
     if (phase !== "report" || !feat || acc !== "allowance") return;
     ent.spend(feat, pk);
     const n = ent.left(feat) - 1;
-    onToast?.(`${PRICING.names[feat]} · ${n} of ${PRICING.allowance[feat]} left this month`, "neutral");
+    onToast?.(`${PRICING.names[feat]} · ${n} of ${PRICING.allowance.reports} reports left this month`, "neutral");
   }, [phase, kind, acc]); // eslint-disable-line react-hooks/exhaustive-deps
   // Docked: the report stays while the comps review / choice runs over it; the page slides it
   // away once comps start (dock.leaving), and Cancel leaves it as it was.

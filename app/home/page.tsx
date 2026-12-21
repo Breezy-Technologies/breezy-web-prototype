@@ -38,7 +38,7 @@ import { LOTS } from "@/lib/silverlake";
 import { Filters, SortKey, fDef, fDims, homeOk, sortListings } from "@/lib/filters";
 import { Area, DEFAULT_PLACE, Place, areaSq, drawnPlace, isCovered, resolveArea, searchPlaces, viewportPlace } from "@/lib/places";
 import { BBox, LngLat, hashStr, pointInRings, ringBBox } from "@/lib/geo";
-import { accessNow, paywall, reportKey, spend, useEntitlements } from "@/lib/billing";
+import { accessNow, billing, entryOf, paywall, reportKey, spend, useEntitlements } from "@/lib/billing";
 import { BillingHost } from "@/components/billing/Paywall";
 import { PromoCard } from "@/components/billing/PromoCard";
 import { DESKTOP_CREDITS, REWARDS, REWARDS_KEY, getStarted, taskOf, useGetStarted, type Task } from "@/lib/getStarted";
@@ -685,6 +685,8 @@ export default function HomeWeb() {
     const L = handoffLanding.take();
     if (!L) return;
     try { sessionStorage.setItem(NUDGE_KEY, "1"); } catch {}
+    // Logged in from the iPhone: that agent is already on a plan there, so no entry paywall here.
+    if (entryOf(billing.get()) === "new") billing.startTrial();
     setLand(L);
   }, []);
   const showAround = () => { setTip(null); getStarted.show(true); };
@@ -760,11 +762,46 @@ export default function HomeWeb() {
   // reset or Restart onboarding); not on review deep links (?report=).
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("report")) return;
+    // A new user meets the entry paywall first; the checklist follows once the trial starts (below).
+    if (entryOf(billing.get()) === "new") return;
     try { if (sessionStorage.getItem(NUDGE_KEY)) return; sessionStorage.setItem(NUDGE_KEY, "1"); } catch {}
     // Not over the holiday gift (an existing subscriber's first thing on login, components/billing/HolidayClaim).
     const t = setTimeout(() => { const g = getStarted.get(); if (!g.tour && g.done.length < 4 && !paywall.isOpen()) getStarted.show(true); }, 1100);
     return () => clearTimeout(t);
   }, []);
+  // The entry paywall (21 Dec; 16 Dec design sync, James): a new user (never on a trial, nothing
+  // bought) only gets in by starting the free trial or buying reports, so it can't be closed;
+  // the home stays visible, blurred, behind it. A lapsed user (trial ended, cancelled) sees it
+  // on every visit (once per session) and closes it into exploration mode. Not on review deep
+  // links (?report=) or an iPhone handoff (that user already has a plan on the phone).
+  const entry = entryOf(ent.s);
+  // Starts unset: the first render uses the server snapshot (a new user), not this browser's state.
+  const entryWas = useRef<ReturnType<typeof entryOf> | undefined>(undefined);
+  useEffect(() => {
+    if (land) return;
+    // Review deep links (?report=) open straight on the report: give a new visitor the trial.
+    if (new URLSearchParams(window.location.search).get("report")) { if (entryOf(billing.get()) === "new") billing.startTrial(); return; }
+    const e = entryOf(billing.get());
+    if (!e) return;
+    if (e === "lapsed") { try { if (sessionStorage.getItem("bz-entry-gate")) return; } catch {} }
+    const t = setTimeout(() => {
+      if (paywall.isOpen()) return;
+      if (e === "lapsed") { try { sessionStorage.setItem("bz-entry-gate", "1"); } catch {} }
+      paywall.open({ kind: "offer", gate: e });
+    }, 500);
+    return () => clearTimeout(t);
+  }, [entry, land]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Trial started (or reports bought) from the entry paywall: then the Make Breezy yours checklist.
+  useEffect(() => {
+    if (entryWas.current === undefined) { entryWas.current = entryOf(billing.get()); return; }
+    if (entryWas.current === "new" && entry !== "new") {
+      try { sessionStorage.setItem(NUDGE_KEY, "1"); } catch {}
+      const t = setTimeout(() => { const g = getStarted.get(); if (!g.tour && g.done.length < 4 && !paywall.isOpen()) getStarted.show(true); }, 900);
+      entryWas.current = entry;
+      return () => clearTimeout(t);
+    }
+    entryWas.current = entry;
+  }, [entry]);
   // Earned: a new saved search, an owner contacted (comps and Max build: see openFlow / the comps save).
   const nSearches = sv.searches.length, prevSearches = useRef(nSearches);
   // The first search saved this session is celebrated (1 Dec review: "let's close our first deal together").

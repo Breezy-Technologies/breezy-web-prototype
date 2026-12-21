@@ -43,33 +43,32 @@ export const PRICING = {
     trialDays: 14,
     default: "monthly" as "monthly" | "yearly",
   },
-  /** Monthly allowances; reset on the renewal date. */
-  allowance: { maxBuild: 5, roi: 5, contacts: 25 } satisfies Record<Metered, number>,
+  /** Monthly allowances; reset on the renewal date. **Reports are one pool (17 Dec; 16 Dec
+   *  handover sync, Christian: "you have 5 reports, you're using 3 out of 5"; James: "it's just
+   *  report")**: a Max Build (Underbuilt) and an ROI report each use one of the same 5. */
+  allowance: { reports: 5, contacts: 25 },
   /** What the plan includes, in the order the offer card lists it. */
   included: [
     ["Comps & notes", "Unlimited"],
     ["AI assistant", "Unlimited"],
     ["Market Radar alerts", "Unlimited"],
     ["Inman News", "Included"],
-    ["Max Build reports", "5 / month"],
-    ["ROI reports", "5 / month"],
+    ["Underbuilt & ROI reports", "5 / month"],
     ["Owner contacts", "25 / month"],
   ] as [string, string][],
   names: { maxBuild: "Max Build report", roi: "ROI report", contacts: "owner contact", comps: "Comps", assistant: "AI assistant", alerts: "Market Radar alerts", news: "Inman News" } satisfies Record<Feature, string>,
   /** Paid overages once the allowance runs out, bought as credits. */
   skus: [
-    { id: "mb-1", label: "Max Build report", adds: { maxBuild: 1 }, price: usd(55.9) },
-    { id: "mb-5", label: "5 Max Build reports", adds: { maxBuild: 5 }, price: usd(44.9 * 5), each: usd(44.9), vs: "mb-1" },
-    { id: "roi-1", label: "ROI report", adds: { roi: 1 }, price: usd(24.9) },
-    { id: "roi-5", label: "5 ROI reports", adds: { roi: 5 }, price: usd(19.9 * 5), each: usd(19.9), vs: "roi-1" },
-    { id: "both-1", label: "Max Build + ROI", adds: { maxBuild: 1, roi: 1 }, price: usd(79.9) },
-    { id: "both-5", label: "5 Max Build + ROI", adds: { maxBuild: 5, roi: 5 }, price: usd(63.9 * 5), each: usd(63.9), vs: "both-1" },
+    // One pool of reports (Underbuilt or ROI). TODO(pricing): placeholder prices (the mobile
+    // design's ROI figures) until a report price is set.
+    { id: "rep-1", label: "1 report", adds: { maxBuild: 1 }, price: usd(24.9) },
+    { id: "rep-5", label: "5 reports", adds: { maxBuild: 5 }, price: usd(19.9 * 5), each: usd(19.9), vs: "rep-1" },
     { id: "ct-10", label: "10 owner contacts", adds: { contacts: 10 }, price: usd(5) },
   ] as Sku[],
   /** Which SKUs the upsell sheet offers for each metered feature: [single, pack] pairs. */
   upsell: {
-    maxBuild: [["mb-1", "mb-5"], ["both-1", "both-5"]],
-    roi: [["roi-1", "roi-5"], ["both-1", "both-5"]],
+    maxBuild: [["rep-1", "rep-5"]],
+    roi: [["rep-1", "rep-5"]],
     contacts: [["ct-10"]],
   } as Record<Metered, string[][]>,
   /** Offers by user segment. `card`: a card is required upfront. */
@@ -89,6 +88,10 @@ export const PRICING = {
 
 export type Segment = keyof typeof PRICING.segments;
 
+/** The pool a metered feature draws from: Max Build and ROI share "reports". */
+export const poolOf = (f: Metered): "reports" | "contacts" => (f === "contacts" ? "contacts" : "reports");
+/** The monthly allowance a feature draws from (5 reports for Max Build or ROI, 25 contacts). */
+export const allowanceOf = (f: Metered) => PRICING.allowance[poolOf(f)];
 export const sku = (id: string) => PRICING.skus.find(s => s.id === id)!;
 export const money = (m: Money, period?: string) => `$${m.amount.toFixed(2)}${period ? `/${period}` : ""}`;
 /** Saving of a pack's per-report price against its single SKU, in whole percent. */

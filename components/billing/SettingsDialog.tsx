@@ -10,8 +10,8 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useApp } from "@/components/AppState";
-import { paywall, useEntitlements } from "@/lib/billing";
-import { type Metered, PRICING, money } from "@/lib/pricing.config";
+import { extraOf, paywall, useEntitlements, usedOf } from "@/lib/billing";
+import { type Metered, PRICING, allowanceOf, money } from "@/lib/pricing.config";
 import { BuyMoreSheet, CancelSheet, METER, METERS, UsageDetail, inDays } from "./Paywall";
 
 type Toast = (text: string, tone?: "positive" | "neutral" | "negative") => void;
@@ -128,7 +128,8 @@ function NoteCard({ children }: { children: React.ReactNode }) {
    price follows the new paywall ($39.00/month). No "credits" wording (17 Dec): bought extras
    read "+n extra". */
 const PLAN_PRICE = PRICING.paywall.monthly;
-const USAGE_LABEL: Record<Metered, string> = { maxBuild: "Build potential", roi: "ROI reports", contacts: "Owner contacts" };
+const USAGE_LABEL: Record<Metered, string> = { maxBuild: "Reports", roi: "Reports", contacts: "Owner contacts" };
+const USAGE_SUB: Partial<Record<Metered, string>> = { maxBuild: "Underbuilt or ROI" };
 const shortMonthDay = (d: Date) => d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 function Membership({ onBilling, onCancel, onBuy }: { onBilling: () => void; onCancel: () => void; onBuy: (f: Metered) => void }) {
   const { s, planOn, trialLeft } = useEntitlements();
@@ -182,7 +183,7 @@ function Membership({ onBilling, onCancel, onBuy }: { onBilling: () => void; onC
       {planOn && <Usage onBuy={onBuy} />}
       {!planOn && (
         <NoteCard>
-          <span>{s.status === "expired" ? "Your free trial has ended." : "There's no plan on this account."} Start {P.name} to get comps, {PRICING.allowance.maxBuild} Build potential and {PRICING.allowance.roi} ROI reports and {PRICING.allowance.contacts} owner contacts every month.</span>
+          <span>{s.status === "expired" ? "Your free trial has ended." : "There's no plan on this account."} Start {P.name} to get comps, {PRICING.allowance.reports} Underbuilt or ROI reports and {PRICING.allowance.contacts} owner contacts every month.</span>
           <button onClick={() => paywall.open({ kind: "offer" })} style={primaryBtn}>Upgrade Now</button>
         </NoteCard>
       )}
@@ -215,14 +216,14 @@ function Usage({ onBuy }: { onBuy: (f: Metered) => void }) {
         </div>
         {!s.unlimited && <button onClick={() => onBuy("maxBuild")} className="st-hover" style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "6px 4px", border: 0, background: "transparent", color: T.ink, font: font(400, 15, 20), cursor: "pointer" }}>Buy more<i className="ph ph-arrow-circle-right" style={{ fontSize: 18 }} /></button>}
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", border: hair, borderRadius: 20, background: "#fff" }}>
+      <div style={{ display: "grid", gridTemplateColumns: `repeat(${METERS.length},minmax(0,1fr))`, border: hair, borderRadius: 20, background: "#fff" }}>
         {METERS.map((f, i) => {
-          const limit = PRICING.allowance[f], used = Math.min(limit, s.used[f]);
+          const limit = allowanceOf(f), used = Math.min(limit, usedOf(s, f));
           const pct = s.unlimited ? 0 : Math.round((used / limit) * 100), low = !s.unlimited && used / limit >= 0.8;
-          const extra = s.credits[f];
+          const extra = extraOf(s, f);
           return (
             <div key={f} style={{ minWidth: 0, padding: "20px 22px 18px", borderLeft: i ? hair : 0 }}>
-              <div id={`u-${f}`} style={{ font: font(400, 16, 22), color: T.ink }}>{USAGE_LABEL[f]}</div>
+              <div id={`u-${f}`} style={{ font: font(400, 16, 22), color: T.ink }}>{USAGE_LABEL[f]}{USAGE_SUB[f] && <span style={{ marginLeft: 8, font: font(400, 13, 18), color: T.ter }}>{USAGE_SUB[f]}</span>}</div>
               <div role="progressbar" aria-labelledby={`u-${f}`} aria-valuemin={0} aria-valuemax={limit} aria-valuenow={used}
                 style={{ height: 6, margin: "12px 0 8px", borderRadius: 9999, background: "rgba(13,12,12,.08)", overflow: "hidden" }}>
                 <div style={{ width: `${pct}%`, height: "100%", borderRadius: 9999, background: low ? "#c8463a" : T.fill, transition: "width .4s ease" }} />
@@ -283,7 +284,7 @@ function Billing({ onToast, onBuy }: { onToast: Toast; onBuy: () => void }) {
             action={<button onClick={() => paywall.open({ kind: "offer" })} style={{ ...primaryBtn, flex: "none" }}>See {P.name}</button>} />
         )}
         <SubCard icon={<i className="ph ph-coins" style={{ fontSize: 22 }} />} plan="Extra reports & contacts" source="Bought as you need them · on top of your monthly allowance · no expiry"
-          facts={METERS.map(f => [METER[f].title, String(s.credits[f] || 0)] as [string, string])}
+          facts={METERS.map(f => [METER[f].title, String(extraOf(s, f))] as [string, string])}
           action={planOn ? <button onClick={onBuy} className="st-hover" style={{ ...outlineBtn, flex: "none" }}>Buy more</button> : undefined} />
       </div>
     </>
