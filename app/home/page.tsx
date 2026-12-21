@@ -39,6 +39,7 @@ import { Filters, SortKey, fDef, fDims, homeOk, sortListings } from "@/lib/filte
 import { Area, DEFAULT_PLACE, Place, areaSq, drawnPlace, isCovered, resolveArea, searchPlaces, viewportPlace } from "@/lib/places";
 import { BBox, LngLat, hashStr, pointInRings, ringBBox } from "@/lib/geo";
 import { accessNow, billing, entryOf, paywall, reportKey, spend, useEntitlements } from "@/lib/billing";
+import { AssistantPage, NotesPage } from "@/components/home/AiPages";
 import { BillingHost } from "@/components/billing/Paywall";
 import { PromoCard } from "@/components/billing/PromoCard";
 import { DESKTOP_CREDITS, REWARDS, REWARDS_KEY, getStarted, taskOf, useGetStarted, type Task } from "@/lib/getStarted";
@@ -908,6 +909,7 @@ export default function HomeWeb() {
       if (listings[0]) { alerts.close(); setParcel(null); setSelId(null); setSoloL({ ...listings[0], noQe: true }); }
     } },
   ];
+  const [aiPage, setAiPage] = useState<null | "notes" | "assistant">(null);
   const navPick = (k: string) => {
     setFromReports(false);
     // Make Breezy yours: a Create item not yet earned runs its guided version.
@@ -922,10 +924,10 @@ export default function HomeWeb() {
     // places and Run comps need an active trial / plan.
     if (k === "Settings") paywall.open({ kind: "plan" });
     if (k === "Inman News") paywall.open({ kind: "news" });
-    if (k === "AI Notes" || k === "Assistant") {
-      if (!ent.planOn) paywall.open({ kind: "offer", feature: "assistant" });
-      else showToast(`${k} isn't in the prototype yet`, "neutral");
-    }
+    // AI Notes / Assistant (21 Dec): their pages open for everyone; without a plan, past notes
+    // and chats stay readable and writing anything new opens the Agents Pro paywall (AiPages.tsx).
+    if (k === "AI Notes" || k === "Assistant") { if (rp.open) rp.close(); fs.closePanel(); fs.setDd(null); setSearching(false); setAiPage(k === "AI Notes" ? "notes" : "assistant"); }
+    else if (k !== "Settings" && k !== "Inman News") setAiPage(null);
     // Run comps: pick a property, then comps open on it. Find underbuilt: pick an area,
     // then results with the Underbuilt heat. Both start in the search step, like buyer search.
     if (k === "Comps") {
@@ -938,7 +940,9 @@ export default function HomeWeb() {
     <>
       <SideNav expanded={navX} onToggle={() => setNavX(v => !v)} userName={user.name.split(" ")[0]}
         dev={devActions}
-        active={(rp.open && !rp.out) || (fromReports && (!!flow || !!areaComps)) ? "Reports" : "Map"} onPick={navPick} />
+        active={aiPage === "notes" ? "AI Notes" : aiPage === "assistant" ? "Assistant" : (rp.open && !rp.out) || (fromReports && (!!flow || !!areaComps)) ? "Reports" : "Map"} onPick={navPick} />
+      {aiPage === "notes" && <NotesPage left={navW} />}
+      {aiPage === "assistant" && <AssistantPage left={navW} name={user.name.split(" ")[0]} />}
       {rp.open && <ReportsPage rp={rp} left={navW} onOpen={openSavedReport} onClose={rp.close}
         onShowOnMap={l => { rp.close(); openSavedProp(l); }} onShare={l => shareOne(l)} onNew={k => navPick(k)} />}
       <BillingHost onToast={showToast} />
