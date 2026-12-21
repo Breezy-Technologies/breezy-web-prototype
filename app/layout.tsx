@@ -3,6 +3,7 @@ import "./globals.css";
 import { MapProvider } from "@/components/map/MapProvider";
 import { AppStateProvider } from "@/components/AppState";
 import { SavedProvider } from "@/components/SavedState";
+import { JourneyPanel } from "@/components/JourneyPanel";
 
 export const metadata: Metadata = {
   title: "Breezy · Web prototype",
@@ -21,6 +22,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <AppStateProvider>
           <SavedProvider>
             <MapProvider>{children}</MapProvider>
+            <JourneyPanel />
           </SavedProvider>
         </AppStateProvider>
       </body>

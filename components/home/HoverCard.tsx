@@ -24,7 +24,7 @@ export function HoverCard({ l, onKeep, onLeave, onOpen }: { l: Listing; onKeep: 
   const nav = (d: number) => (e: React.MouseEvent) => { e.stopPropagation(); strip.current?.scrollBy({ left: d * strip.current.clientWidth, behavior: "smooth" }); };
   return (
     <MapOverlay>
-      <div onMouseEnter={onKeep} onMouseLeave={onLeave} onClick={onOpen}
+      <div data-hover-card={l.id} onMouseEnter={onKeep} onMouseLeave={onLeave} onClick={onOpen}
         style={{ position: "absolute", left, top, width: cw, zIndex: 70, pointerEvents: "auto", cursor: "pointer", borderRadius: 14, background: "var(--paper)", boxShadow: "0 0 4px rgba(0,0,0,.04),0 14px 34px rgba(24,14,10,.22)", transformOrigin: `50% ${above ? "100%" : "0"}`, animation: "hvPop .2s cubic-bezier(.2,.8,.2,1) both" }}>
         <div style={{ position: "relative", height: 132, borderRadius: "14px 14px 0 0", overflow: "hidden", background: "rgb(241,231,228)" }}>
           <div ref={strip} className="no-scrollbar" onScroll={e => setCi(Math.round(e.currentTarget.scrollLeft / Math.max(1, e.currentTarget.clientWidth)))}

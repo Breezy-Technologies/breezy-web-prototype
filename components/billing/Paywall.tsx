@@ -166,7 +166,8 @@ function OfferSheet({ onClose, onDone, feature, title, kicker, onToast, preview,
   const trialAgain = s.status === "none" && s.segment === "new2" && !s.hadPlan;
   // A new user can only get in by starting the trial or buying reports: no ×, no Escape, no backdrop click.
   const locked = gate === "new";
-  const shut = locked ? () => {} : onClose;
+  // A click outside or Escape pulses the main button instead (18 Dec toolbar comment), so it's clear what to do.
+  const shut = locked ? () => setNudge(n => n + 1) : onClose;
   // "Buy reports" (21 Dec, William): without a plan, reports can be bought one at a time instead
   // (the mobile "Buy reports" sheet, Figma 9081:8706; no "credit" wording). Not for plan holders.
   const canBuy = !!preview || !(s.status === "trial" || s.status === "active");
@@ -178,6 +179,7 @@ function OfferSheet({ onClose, onDone, feature, title, kicker, onToast, preview,
   const [plan, setPlan] = useState<"monthly" | "yearly">(W.default);
   const [promo, setPromo] = useState("");
   const [busy, setBusy] = useState(false);
+  const [nudge, setNudge] = useState(0);
   const go = () => { setBusy(true); setTimeout(() => { if (trial) billing.startTrial(); else billing.startPlan(); setBusy(false); onDone(); }, 700); };
   const head = title ?? (trial ? `Try ${P.name} for free` : s.status === "expired" ? `Keep going with ${P.name}` : `Start ${P.name}`);
   const save = Math.round((1 - W.yearlyPerMonth.amount / W.monthly.amount) * 100);
@@ -251,7 +253,8 @@ function OfferSheet({ onClose, onDone, feature, title, kicker, onToast, preview,
             <span style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><span>Due today</span><b style={{ fontWeight: 700 }}>{trial ? money({ amount: 0, currency: "USD" }) : plan === "yearly" ? money(W.yearlyTotal) : money(W.monthly)}</b></span>
             <span style={{ display: "flex", justifyContent: "space-between", gap: 8, color: MUTED }}><span>{trial ? `From ${new Date(Date.now() + days * 864e5).toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : "Then"}</span><span>{plan === "yearly" ? `${money(W.yearlyTotal)}/year` : `${money(W.monthly)}/month`}</span></span>
           </div>
-          <button onClick={go} disabled={busy} style={{ ...btnPrimary, alignSelf: "stretch", height: 54, fontSize: 16 }}>
+          <style>{`@keyframes bzNudge { 0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(18,18,18,.35) } 30% { transform: scale(1.04) } 60% { transform: scale(.99) } 100% { transform: scale(1); box-shadow: 0 0 0 14px rgba(18,18,18,0) } }`}</style>
+          <button key={nudge} onClick={go} disabled={busy} style={{ ...btnPrimary, alignSelf: "stretch", height: 54, fontSize: 16, animation: nudge ? "bzNudge .6s cubic-bezier(.2,.8,.2,1) 2" : undefined }}>
             {busy && <i className="ph-bold ph-circle-notch" style={{ animation: "spin .8s linear infinite" }} />}{busy ? "Starting" : trial ? `Start ${days}-day free trial` : `Start ${P.name}`}
           </button>
           <span style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, font: "400 13px/18px var(--font-sans)", color: MUTED, textAlign: "center" }}>
@@ -579,7 +582,7 @@ export function BillingHost({ onToast }: { onToast: Toast }) {
     // Dev menu → View paywall opens one version directly; otherwise the journey's setting
     // (Dev menu → Paywall → Use in the journey) decides.
     // (A saved "mobile" from before 27 Nov falls back to web.)
-    const version = r.version ?? (s.paywallStyle === "holiday" ? "holiday" : "web");
+    const version = r.gate ? "web" : r.version ?? (s.paywallStyle === "holiday" ? "holiday" : "web"); // the entry paywall is the web sheet (it has no × to hide on the holiday one)
     // The holiday paywall (26 Nov): Essential / Unlimited at full prices (no iPhone offer on the web).
     // A trial is on offer for previews, win-back and new users; otherwise the plan is bought now.
     const win = s.status === "none" ? winOffer(s.segment) : null;
