@@ -35,7 +35,7 @@ export default function Reel() {
           </p>
           <p style={{ margin: 0, font: "400 14px/21px var(--font-sans)", color: "var(--fg-2)" }}>
             Record at a 1920 × 1080 browser window on a Retina Mac (4K out), full screen, clean browser profile, Do Not Disturb on.
-            Leave recording mode with <a href="/home?reel=0" style={{ color: "var(--ink)" }}>/home?reel=0</a>.
+            Any page opened without <code>?reel=1</code> is the normal prototype, Dev menu included.
           </p>
         </header>
         {SHOTS.map(s => (
