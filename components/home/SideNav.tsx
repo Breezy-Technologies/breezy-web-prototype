@@ -96,6 +96,11 @@ export function SideNav({ expanded, onToggle, active = "Map", onPick, userName, 
     { group: "Paywall", label: "View: Holiday gift (web subscriber)", icon: "ph-gift", run: () => paywall.open({ kind: "holiday", preview: true }) },
     // Log in with the iPhone (27 Nov, William): the scan-to-link login (QR, email link, 6-digit
     // code) and the simulated iPhone. "Simulate phone" on the login screen approves the QR here.
+    // Reel (recording) mode (22 Dec, William: an entry point on main for screen recording). The shot
+    // list at /reel has a link per take; each turns recording mode on for that page (lib/reel.ts).
+    { group: "Reel (recording)", label: "Open the shot list", icon: "ph-film-strip", run: () => location.assign("/reel") },
+    { group: "Reel (recording)", label: "Record: onboarding landing", icon: "ph-film-slate", run: () => location.assign("/onboarding?reel=1") },
+    { group: "Reel (recording)", label: "Record: Home (Silver Lake)", icon: "ph-film-slate", run: () => location.assign("/home?reel=1") },
     { group: "Log in (QR)", label: "Log in screen (scan the QR)", icon: "ph-qr-code", run: () => location.assign("/login") },
     { group: "Log in (QR)", label: "iPhone: 6-digit code screen", icon: "ph-device-mobile", run: () => location.assign("/link?mode=code") },
     { group: "Log in (QR)", label: "Log out, then the log in screen", icon: "ph-sign-out", run: () => { handoff.signOut(); location.assign("/login"); } },
@@ -219,7 +224,7 @@ function DevMenu({ actions, expanded }: { actions: DevAction[]; expanded: boolea
   };
   const groups: string[] = [];
   actions.forEach(a => { const g = a.group || "Other"; if (!groups.includes(g)) groups.push(g); });
-  const ICON: Record<string, string> = { "Onboarding & activation": "ph-rocket-launch", "Plan & billing": "ph-credit-card", "Search states": "ph-magnifying-glass", Snackbars: "ph-chat-centered-text", Property: "ph-house-line", "Saved data": "ph-bookmark-simple", Reports: "ph-files", "Side nav": "ph-sidebar-simple", Other: "ph-dots-three" };
+  const ICON: Record<string, string> = { "Reel (recording)": "ph-film-strip", "Onboarding & activation": "ph-rocket-launch", "Plan & billing": "ph-credit-card", "Search states": "ph-magnifying-glass", Snackbars: "ph-chat-centered-text", Property: "ph-house-line", "Saved data": "ph-bookmark-simple", Reports: "ph-files", "Side nav": "ph-sidebar-simple", Other: "ph-dots-three" };
   const panel: React.CSSProperties = { position: "fixed", zIndex: 200, display: "flex", flexDirection: "column", padding: 6, borderRadius: 14, background: "var(--paper)", boxShadow: "inset 0 0 0 1px rgba(13,12,12,.12),0 12px 32px rgba(24,14,10,.16)" };
   const row: React.CSSProperties = { display: "flex", alignItems: "center", gap: 10, height: 34, padding: "0 10px", border: "none", borderRadius: 8, font: "400 13px/16px var(--font-sans)", color: "var(--ink)", cursor: "pointer", textAlign: "left", whiteSpace: "nowrap" };
   const items = cat ? actions.filter(a => (a.group || "Other") === cat.g) : [];

@@ -261,6 +261,7 @@ Breezy users sign up on the iPhone (Meta ads, Apple or phone sign-in, no passwor
 - Plan state… and Unlimited (internal) (paywall, see above)
 - Paywall: View Web / Holiday (previews); Use in the journey: Web / Holiday
 - Log in (QR): the log in screen, the iPhone's 6-digit code screen, Log out
+- **Reel (recording)** (22 Dec): Open the shot list (`/reel`), Record: onboarding landing (`/onboarding?reel=1`), Record: Home (`/home?reel=1`). Recording mode hides the Dev menu, so a plain page load brings it back (`lib/reel.ts`).
 
 ## Recording mode for the sizzle reel (21 Dec; `lib/reel.ts`, shot list at `/reel`)
 
