@@ -24,7 +24,7 @@ import { compsFor } from "@/lib/comps";
 import { UpsideReportV2 } from "./roi2/UpsideReportV2";
 import { askSalePrice } from "./roi2/compsCase";
 import { upsideOf } from "@/lib/roi";
-import { reportKey, useEntitlements } from "@/lib/billing";
+import { paywall, reportKey, useEntitlements } from "@/lib/billing";
 import { PRICING } from "@/lib/pricing.config";
 import { LockVeil } from "../billing/Paywall";
 
@@ -152,6 +152,17 @@ export function ReportFlow({ l, kind: kind0, navW, cached, back = "Back to map",
     setPhase(start(k));
   };
 
+  // A tab the agent switches to that costs a report asks first (23 Dec, William: the unlock dialog,
+  // as the property's tiles do; the mobile design has no frame for this). Already unlocked, included
+  // or bought this period: it switches at once. Other lock styles keep the veil over the report.
+  const pickAsk = (k: FlowKind, pre?: () => void) => {
+    const f = k === "ub" ? "maxBuild" as const : k === "roi" ? "roi" as const : null;
+    const a = f ? ent.access(f, pk) : null;
+    if (f && ent.s.lockStyle === "tile" && (a === "allowance" || a === "credit" || a === "locked" || a === "plan") && !(k === kind && phase === "report"))
+      return paywall.open({ kind: "unlock", feature: f, key: pk, then: () => { pre?.(); pick(k); } });
+    pre?.(); pick(k);
+  };
+
   // The detail panel's Max build / Profit potential tiles switch the docked report's tab.
   const firstKind = useRef(true);
   useEffect(() => { if (firstKind.current) { firstKind.current = false; return; } pick(kind0); if (dock?.min) dock.onMin(false); }, [kind0]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -196,7 +207,7 @@ export function ReportFlow({ l, kind: kind0, navW, cached, back = "Back to map",
       {TABS.map(([k, label, ico]) => {
         const on = k === kind;
         return (
-          <button key={k} onClick={() => pick(k)} style={css("flex:none;display:flex;align-items:center;gap:8px;height:40px;padding:0 16px 0 6px;border:none;border-radius:9999px;cursor:pointer;white-space:nowrap;font:700 15px/20px var(--font-sans);transition:background .25s ease,color .25s ease;"
+          <button key={k} onClick={() => pickAsk(k)} style={css("flex:none;display:flex;align-items:center;gap:8px;height:40px;padding:0 16px 0 6px;border:none;border-radius:9999px;cursor:pointer;white-space:nowrap;font:700 15px/20px var(--font-sans);transition:background .25s ease,color .25s ease;"
             + (on ? "background:rgb(17,16,16);color:rgb(253,252,252)" : "background:none;color:rgb(17,16,16)"))}>
             <span style={css("flex:none;width:28px;height:28px;border-radius:9999px;display:flex;align-items:center;justify-content:center;background:" + (on ? "rgba(253,252,252,.14)" : "rgb(245,240,238)"))}>
               <span style={css("width:14px;height:14px;background:" + (on ? "rgb(253,252,252)" : "rgb(74,45,37)") + `;-webkit-mask:url('/ui/${ico}.svg') center/contain no-repeat;mask:url('/ui/${ico}.svg') center/contain no-repeat`)} />
@@ -211,8 +222,8 @@ export function ReportFlow({ l, kind: kind0, navW, cached, back = "Back to map",
     <div style={{ position: "relative", flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
       {kind === "comps" && <CompsReport l={l} reveal={reveal} />}
       {kind === "ub" && <BuildGuidelines l={l} write={write} onComps={toComps} onToast={onToast} />}
-      {kind === "reno" && <RenovationComps l={l} write={write} onComps={toComps} onPrice={() => { askSalePrice(); pick("roi"); }} />}
-      {kind === "roi" && <UpsideReportV2 l={l} write={write} onComps={() => pick("reno")} onGuidelines={() => pick("ub")}
+      {kind === "reno" && <RenovationComps l={l} write={write} onComps={toComps} onPrice={() => pickAsk("roi", askSalePrice)} />}
+      {kind === "roi" && <UpsideReportV2 l={l} write={write} onComps={() => pick("reno")} onGuidelines={() => pickAsk("ub")}
         over={dock ? { left: navW + 12, top: dock.top, width: dock.left - 24, bottom: 12 } : null} />}
       {locked && <LockVeil key={kind} access={acc} feature={feat ?? "comps"} clear={ent.s.lockStyle === "blur" ? 0 : "42%"} onUnlock={unlock} onToast={onToast} />}
     </div>
