@@ -219,6 +219,10 @@ export type PaywallReq =
       /** Dev menu → View paywall: open this version directly, whatever the paywall setting. */ version?: PaywallVersion;
       /** Home's entry paywall (`entryOf`): "new" can't be dismissed; "lapsed" closes into exploration mode. */ gate?: "new" | "lapsed" }
   | { kind: "plan"; tab?: string }
+  /** Unlock a report (Figma Project Nimbus (Core) 10365:185277 "Unlock reports", 23 Dec): confirm
+   *  with reports left, buy reports when none are left, restart the plan when it has lapsed.
+   *  `step: "welcome"` opens on Welcome back after a restart. */
+  | { kind: "unlock"; feature: "maxBuild" | "roi"; key: string; then?: () => void; step?: "welcome" }
   | { kind: "winback" }
   | { kind: "news" }
   | { kind: "holiday"; /** Dev menu preview: nothing claimed. */ preview?: boolean }

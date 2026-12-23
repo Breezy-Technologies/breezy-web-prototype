@@ -76,10 +76,14 @@ export function screens(j: JourneyId, user: User): Screen[] {
   ];
   if (j === "reports") return [
     { key: "prop", label: "Property", route: "home" },
-    { key: "rep-ub", label: "Build potential, 5 reports", route: "home" },
-    { key: "rep-roi", label: "ROI, 5 reports", route: "home" },
-    { key: "rep-last", label: "Last report", route: "home" },
-    { key: "rep-out", label: "Out of reports", route: "home" },
+    // The mobile "Unlock reports" cases (23 Dec, Figma 10365:185277), with a plan and without.
+    { key: "rep-ub", label: "Build potential, 5 reports", route: "home", section: "Active subscription" },
+    { key: "rep-roi", label: "ROI, 5 reports", route: "home", section: "Active subscription" },
+    { key: "rep-last", label: "Last report", route: "home", section: "Active subscription" },
+    { key: "rep-out", label: "No reports left · Buy reports", route: "home", section: "Active subscription" },
+    { key: "rep-in-3", label: "Unlock with 3 reports left", route: "home", section: "Inactive subscription" },
+    { key: "rep-in-last", label: "Last report", route: "home", section: "Inactive subscription" },
+    { key: "rep-in-out", label: "No reports left · Buy or restart", route: "home", section: "Inactive subscription" },
     { key: "reports", label: "Reports", route: "home" },
   ];
   return [

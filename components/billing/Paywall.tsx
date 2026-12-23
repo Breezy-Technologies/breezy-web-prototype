@@ -11,7 +11,7 @@
 //  - TrialCard (side nav) and BillingDevPanel (Dev menu).
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { type Access, type BillingState, holidayDue, PAYWALL_VERSIONS, type PaywallVersion, PRESETS, billing, extraOf, paywall, trialLength, useBilling, useEntitlements, usePaywallReq } from "@/lib/billing";
+import { type Access, type BillingState, holidayDue, spend, PAYWALL_VERSIONS, type PaywallVersion, PRESETS, billing, extraOf, paywall, trialLength, useBilling, useEntitlements, usePaywallReq } from "@/lib/billing";
 import { SettingsDialog } from "./SettingsDialog";
 import { HolidayPaywall } from "./HolidayPaywall";
 import { HolidayClaim } from "./HolidayClaim";
@@ -570,6 +570,7 @@ export function BillingHost({ onToast }: { onToast: Toast }) {
   if (!r) return null;
   const close = () => paywall.close();
   if (r.kind === "plan") return <SettingsDialog tab={r.tab} onClose={close} onToast={onToast} />;
+  if (r.kind === "unlock") return <UnlockSheet key={`${r.feature}|${r.key}|${r.step ?? ""}`} req={r} onClose={close} onToast={onToast} />;
   if (r.kind === "winback") return <WinBack onClose={close} onToast={onToast} />;
   if (r.kind === "news") return <News onClose={close} onToast={onToast} />;
   if (r.kind === "holiday") return <HolidayClaim onClose={close}
@@ -597,6 +598,120 @@ export function BillingHost({ onToast }: { onToast: Toast }) {
   }
   return <UpsellSheet feature={r.feature} then={r.then} onClose={close} onToast={onToast} />;
 }
+/* ---------- Unlock a report (23 Dec; mobile "Unlock reports", Figma Project Nimbus (Core) 10365:185277) ----------
+ * One dialog for every case the mobile flow draws, with an active plan or without one:
+ *  - reports left: "Build potential / ROI for this property", Unlock now · 1 report,
+ *    "You have n reports · Resets Jan 3" ("Uses your last report" for the last one; no reset date without a plan);
+ *  - none left: Buy reports (1 report $79.90 / 5 reports at $63.90 each), "Added on top of your
+ *    monthly plan (resets …). These never expire." with a plan, "One-time purchase…" without one,
+ *    where Restart Agents Pro sits beside Buy (→ the Agents Pro paywall → Welcome back to Agents Pro);
+ *  - after buying: Reports added, then the same Unlock now.
+ * Web: a centred dialog over the property (Stripe, not Apple Pay), the steps follow on in place. */
+const UNLOCK = {
+  maxBuild: { ic: "ph-target", tint: "rgb(147,89,75)", bg: "rgb(246,236,232)", title: "Build potential for this property", sub: "See what you could build on this lot, with an Underbuilt score.", done: "Build potential" },
+  roi: { ic: "ph-chart-bar", tint: "rgb(70,155,112)", bg: "rgb(232,243,237)", title: "ROI for this property", sub: "See what you could build on this lot, what it would cost and your projected return.", done: "ROI" },
+} as const;
+const shortDate = () => { const d = new Date(); d.setMonth(d.getMonth() + 1); return d.toLocaleDateString("en-US", { month: "short", day: "numeric" }); };
+function UnlockSheet({ req, onClose, onToast }: { req: { feature: "maxBuild" | "roi"; key: string; then?: () => void; step?: "welcome" }; onClose: () => void; onToast: Toast }) {
+  const { s, planOn, left } = useEntitlements();
+  const f = req.feature, u = UNLOCK[f];
+  const total = (planOn ? left(f) : 0) + extraOf(s, f);
+  const [step, setStep] = useState<"confirm" | "buy" | "welcome">(req.step ?? (total > 0 ? "confirm" : "buy"));
+  const [added, setAdded] = useState(0);
+  const [rep, setRep] = useState("rep-1");
+  const [busy, setBusy] = useState(false);
+  const k = sku(rep);
+  const unlock = () => {
+    setBusy(true);
+    setTimeout(() => {
+      spend(f, req.key);
+      const n = Math.max(0, total - 1);
+      onToast(`${u.done} unlocked · ${n === 0 ? "No reports left" : `${n} report${n === 1 ? "" : "s"} left`}`, "positive");
+      onClose(); req.then?.();
+    }, 450);
+  };
+  const buy = () => {
+    setBusy(true);
+    setTimeout(() => {
+      if (planOn) billing.buy(rep); else billing.buyReports(rep);
+      setBusy(false); setAdded(sku(rep).adds.maxBuild ?? 1); setStep("confirm");
+    }, 800);
+  };
+  // Restart Agents Pro (no plan): the web paywall, then Welcome back, then back here to unlock.
+  const restart = () => paywall.open({ kind: "offer", feature: f, then: () => paywall.open({ kind: "unlock", feature: f, key: req.key, then: req.then, step: "welcome" }) });
+  const neverHad = !s.hadPlan && s.status === "none";
+  const foot = (t: string) => <span style={{ font: "400 13px/18px var(--font-sans)", color: MUTED, textAlign: "center" }}>{t}</span>;
+  const spin = busy && <i className="ph-bold ph-circle-notch" style={{ animation: "spin .8s linear infinite" }} />;
+
+  if (step === "welcome") return (
+    <Sheet onClose={onClose} label={`Welcome back to ${P.name}`} width={440}>
+      <div style={{ margin: "-28px -28px 0", padding: "40px 28px 28px", borderRadius: "28px 28px 0 0", background: "linear-gradient(180deg, rgb(244,226,220) 0%, rgb(250,243,240) 70%, rgba(253,252,252,0) 100%)", display: "flex", flexDirection: "column", alignItems: "center", gap: 14, textAlign: "center" }}>
+        <span style={{ width: 88, height: 88, borderRadius: 9999, background: "rgba(255,255,255,.7)", boxShadow: "0 8px 24px rgba(147,89,75,.18)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <img src="/brand/brandmark.svg" alt="" style={{ width: 40, height: 40 }} />
+        </span>
+        <span style={{ font: "700 11px/14px var(--font-sans)", letterSpacing: ".12em", textTransform: "uppercase", color: CLAY }}>Welcome to Breezy</span>
+        <span style={{ font: "300 30px/1.15 var(--font-sans)", letterSpacing: "-.5px", color: INK }}>Welcome back to {P.name}</span>
+        <span style={{ font: "400 14px/20px var(--font-sans)", color: MUTED, maxWidth: 320 }}>Your {allowanceOf(f)} reports and {allowanceOf("contacts")} owner contacts for this month are ready.</span>
+      </div>
+      <button onClick={() => setStep("confirm")} style={{ ...btnPrimary, height: 52, fontSize: 16 }}>Continue</button>
+    </Sheet>
+  );
+
+  if (step === "buy") return (
+    <Sheet onClose={onClose} label="Buy reports" width={480}>
+      <span style={{ display: "flex", flexDirection: "column", gap: 6, paddingRight: 40 }}>
+        <span style={{ font: "300 28px/1.15 var(--font-sans)", letterSpacing: "-.4px", color: INK }}>Buy reports</span>
+        <span style={{ font: "400 14px/20px var(--font-sans)", color: MUTED }}>{planOn ? `Added on top of your monthly plan (resets ${shortDate()}). These never expire.` : "One-time purchase. Reports you buy never expire."}</span>
+      </span>
+      <div role="radiogroup" aria-label="How many reports" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        {PRICING.upsell.maxBuild[0].map(sku).map(o => {
+          const on = rep === o.id;
+          return (
+            <button key={o.id} role="radio" aria-checked={on} onClick={() => setRep(o.id)}
+              style={{ display: "flex", alignItems: "center", gap: 12, padding: "14px 16px", border: "none", borderRadius: 16, cursor: "pointer", textAlign: "left",
+                background: on ? "rgb(244,231,227)" : "rgb(255,255,255)", boxShadow: on ? "inset 0 0 0 1.5px rgb(196,150,136)" : "inset 0 0 0 1px rgba(18,18,18,.12)", transition: "background .15s, box-shadow .15s" }}>
+              <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
+                <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <span style={{ font: "700 16px/20px var(--font-sans)", color: INK }}>{o.label[0].toUpperCase() + o.label.slice(1)}</span>
+                  {saving(o) > 0 && <span style={{ height: 22, padding: "0 9px", display: "inline-flex", alignItems: "center", borderRadius: 9999, background: "rgb(70,155,112)", font: "700 11px/14px var(--font-sans)", color: "#fff" }}>Best value</span>}
+                </span>
+                <span style={{ font: "400 13px/18px var(--font-sans)", color: MUTED }}>{money(o.each ?? o.price)} each</span>
+              </span>
+              <span style={{ flex: "none", font: "400 18px/22px var(--font-sans)", color: INK }}>{money(o.price)}</span>
+            </button>
+          );
+        })}
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <div style={{ display: "flex", gap: 10 }}>
+          {!planOn && <button onClick={restart} style={{ ...btnPrimary, flex: 1, height: 52, background: "#fff", color: INK, boxShadow: "inset 0 0 0 1px rgba(18,18,18,.16), 0 2px 6px rgba(18,18,18,.06)" }}>{neverHad ? `Try ${P.name} free` : `Restart ${P.name}`}</button>}
+          <button onClick={buy} disabled={busy} style={{ ...btnPrimary, flex: 1, height: 52, fontSize: 16 }}>{spin || <i className="ph-bold ph-credit-card" />}{busy ? "Buying" : `Buy ${k.label}`}</button>
+        </div>
+        {foot(planOn ? "You have 0 reports · One-time purchase with Stripe" : "You have 0 reports · Securely with Stripe")}
+      </div>
+    </Sheet>
+  );
+
+  return (
+    <Sheet onClose={onClose} label={u.title} width={460}>
+      {added > 0 && (
+        <span style={{ display: "flex", alignItems: "center", gap: 8, margin: "0 40px 0 0", padding: "10px 14px", borderRadius: 12, background: "rgb(232,243,237)", font: "700 14px/18px var(--font-sans)", color: "rgb(36,110,72)" }}>
+          <i className="ph-fill ph-check-circle" style={{ fontSize: 18 }} />{added} report{added === 1 ? "" : "s"} added
+        </span>
+      )}
+      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 8, textAlign: "center", padding: "8px 8px 4px" }}>
+        <span style={{ width: 52, height: 52, borderRadius: 9999, background: u.bg, display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 6 }}><i className={`ph-bold ${u.ic}`} style={{ fontSize: 26, color: u.tint }} /></span>
+        <span style={{ font: "700 18px/24px var(--font-sans)", color: INK }}>{u.title}</span>
+        <span style={{ font: "400 14px/20px var(--font-sans)", color: MUTED, maxWidth: 340 }}>{u.sub}</span>
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <button onClick={unlock} disabled={busy} style={{ ...btnPrimary, height: 52, fontSize: 16 }}>{spin || <i className="ph-bold ph-lock-simple-open" />}{busy ? "Unlocking" : "Unlock now · 1 report"}</button>
+        {foot(`${total === 1 ? "Uses your last report" : `You have ${total} reports`}${planOn ? ` · Resets ${shortDate()}` : ""}`)}
+      </div>
+    </Sheet>
+  );
+}
+
 function UpsellSheet({ feature, then, onClose, onToast }: { feature: Metered; then?: () => void; onClose: () => void; onToast: Toast }) {
   const { access, s } = useEntitlements();
   const a = access(feature);

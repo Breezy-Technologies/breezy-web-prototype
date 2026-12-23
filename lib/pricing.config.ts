@@ -59,10 +59,10 @@ export const PRICING = {
   names: { maxBuild: "Max Build report", roi: "ROI report", contacts: "owner contact", comps: "Comps", assistant: "AI assistant", alerts: "Market Radar alerts", news: "Inman News" } satisfies Record<Feature, string>,
   /** Paid overages once the allowance runs out, bought as credits. */
   skus: [
-    // One pool of reports (Underbuilt or ROI). TODO(pricing): placeholder prices (the mobile
-    // design's ROI figures) until a report price is set.
-    { id: "rep-1", label: "1 report", adds: { maxBuild: 1 }, price: usd(24.9) },
-    { id: "rep-5", label: "5 reports", adds: { maxBuild: 5 }, price: usd(19.9 * 5), each: usd(19.9), vs: "rep-1" },
+    // One pool of reports (Underbuilt or ROI): the mobile "Unlock reports" prices (23 Dec, Figma
+    // 10365:185277; Ann, 21 Dec): $79.90 for one, $63.90 each for five.
+    { id: "rep-1", label: "1 report", adds: { maxBuild: 1 }, price: usd(79.9) },
+    { id: "rep-5", label: "5 reports", adds: { maxBuild: 5 }, price: usd(63.9 * 5), each: usd(63.9), vs: "rep-1" },
     { id: "ct-10", label: "10 owner contacts", adds: { contacts: 10 }, price: usd(5) },
   ] as Sku[],
   /** Which SKUs the upsell sheet offers for each metered feature: [single, pack] pairs. */

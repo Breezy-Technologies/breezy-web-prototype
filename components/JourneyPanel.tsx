@@ -23,7 +23,7 @@ export function JourneyPanel() {
   }, []);
   const reel = useReel(); // recording mode (lib/reel.ts): no prototype tools in frame
   if (!s || reel || path?.startsWith("/link") || path?.startsWith("/reel")) return null;
-  const onLogin = path?.startsWith("/login");
+  const onLogin = path?.startsWith("/login") || path?.startsWith("/start"); // folded where a phone frame uses that side
   const set = (p: Partial<JourneyState>) => { if (onLogin && p.open !== undefined) { setLoginOpen(p.open); return; } writeJourney({ ...s, ...p }); };
   const route = (path || "/").split("/")[1] || "onboarding";
   const go = (x: Screen) => {

@@ -43,7 +43,7 @@ import { NotesPage } from "@/components/home/ai/NotesPage";
 import { AssistantPage } from "@/components/home/ai/AssistantPage";
 import { BillingHost } from "@/components/billing/Paywall";
 import { PromoCard } from "@/components/billing/PromoCard";
-import { DESKTOP_CREDITS, REWARDS, REWARDS_KEY, getStarted, taskOf, useGetStarted, type Task } from "@/lib/getStarted";
+import { DESKTOP_CREDITS, REWARDS, REWARDS_KEY, getStarted, taskOf, useGetStarted, type Stage, type Task } from "@/lib/getStarted";
 import { ContinueFromPhone, HandoffTip, WelcomeWeb, type Tip, type Welcome } from "@/components/home/Handoff";
 import { JOURNEYS, PHONE_MAP, landing as handoffLanding, phoneContinue, phoneSession, type Landing } from "@/lib/handoff/journeys";
 import { Checklist, Coach, CoachStep, EarnedToast } from "@/components/home/GetStarted";
@@ -56,6 +56,7 @@ import { FirstSearchCelebration, claimFirstSearch } from "@/components/home/Firs
 import { ReelAlert, type ReelMatch } from "@/components/home/ReelAlert";
 import { useReel } from "@/components/useReel";
 import { isReel, HERO, REEL_BUYER } from "@/lib/reel";
+import { TaskBar } from "@/components/home/TaskBar";
 
 const GAP = 12;
 // Results column width per layout (1 / 2 / 3 columns of cards); Home and 1 column stay 388.
@@ -422,9 +423,10 @@ export default function HomeWeb() {
   const ent = useEntitlements();
   const openReport = (l: Listing, kind: "ub" | "roi") => {
     const f = kind === "ub" ? "maxBuild" as const : "roi" as const, key = reportKey(l), a = accessNow(f, key);
-    if (ent.s.lockStyle !== "tile" || (a !== "locked" && a !== "plan" && a !== "credit")) return openFlow(l, kind);
-    if (a === "plan") return paywall.open({ kind: "offer", feature: f });
-    paywall.open({ kind: "upsell", feature: f, then: () => { spend(f, key); openFlow(l, kind); } });
+    // Every report that costs one goes through the unlock dialog first (23 Dec, mobile "Unlock
+    // reports"): confirm with reports left, buy when none are left, restart a lapsed plan.
+    if (ent.s.lockStyle !== "tile" || (a !== "allowance" && a !== "locked" && a !== "plan" && a !== "credit")) return openFlow(l, kind);
+    paywall.open({ kind: "unlock", feature: f, key, then: () => openFlow(l, kind) });
   };
   const openComps = (l: Listing) => openFlow(l, "comps");
 
@@ -928,6 +930,22 @@ export default function HomeWeb() {
   };
   const TITLE: Record<Task, string> = { buyer: "Set up a buyer search", contact: "Contact an owner", comps: "Run your first comp", underbuilt: "Find underbuilt lots" };
   const ITEM: Partial<Record<Task, [string, string]>> = { buyer: ["Buyer search", "Buyer search"], comps: ["Comps", "Comps report"], underbuilt: ["Underbuilt", "Underbuilt search"] };
+  // The task bar's Back: one guide step back, reopening what that step showed.
+  const taskBack = () => {
+    if (!tour) return;
+    const { task, stage } = tour, go = (st: Stage) => getStarted.go(task, st, true);
+    if (task === "buyer") {
+      if (stage === "search") { setSearching(false); setIntent(null); go("wizard"); if (areaOnly) setSearchStart(true); else setBuyerWiz(true); }
+      else if (stage === "filters") { if (fs.fd) fs.closePanel(); go("search"); setIntent("buyer"); setSearching(true); }
+      else if (stage === "home" || stage === "homeview") { closeDetail(); go("filters"); }
+      else if (stage === "save") { if (ss.open) ss.close(); closeDetail(); go("home"); }
+    } else if (task === "underbuilt") {
+      if (stage === "pick") { go("search"); setIntent("underbuilt"); setSearching(true); }
+      else if (stage === "maxbuild") { closeDetail(); go("pick"); }
+    } else if (task === "comps" && stage === "run") { closeDetail(); go("search"); setIntent("comps"); setSearching(true); }
+  };
+  // Cancel: the flow stops where it is, as Exit guide does.
+  const taskCancel = () => { setSearching(false); setIntent(null); getStarted.end(); };
   const coachSteps: CoachStep[] | null = (() => {
     if (!tour) return null;
     const T = TITLE[tour.task];
@@ -1036,6 +1054,8 @@ export default function HomeWeb() {
     const open = (l: Listing | undefined, then?: (l: Listing) => void) => { if (!l) return; openListing(l.id); if (then) setTimeout(() => then(l), 1100); };
     const clickContact = () => document.querySelector<HTMLElement>('[data-tour="contact-owner"]')?.click();
     reset();
+    // A jump sets the plan itself: not a trial started from the entry paywall, so no checklist.
+    entryWas.current = undefined;
     const A = PRICING.allowance;
     switch (k) {
       // Onboarding, new user: what happens on Home after the sign-up
@@ -1074,6 +1094,10 @@ export default function HomeWeb() {
       case "rep-roi": billing.preset("trial"); open(nth(5), l => openReport(l, "roi")); break;
       case "rep-last": billing.preset("trial"); billing.set({ used: { ...billing.get().used, maxBuild: A.reports - 1, roi: 0 } }); open(nth(6), l => openReport(l, "roi")); break;
       case "rep-out": billing.preset("trial"); billing.set({ used: { ...billing.get().used, maxBuild: A.reports, roi: 0 }, credits: { maxBuild: 0, roi: 0, contacts: 0 } }); open(nth(7), l => openReport(l, "roi")); break;
+      // Inactive subscription (trial or plan ended) holding reports bought one at a time.
+      case "rep-in-3": billing.preset("expired"); billing.set({ credits: { maxBuild: 3, roi: 0, contacts: 0 }, paygo: true }); open(nth(8), l => openReport(l, "ub")); break;
+      case "rep-in-last": billing.preset("expired"); billing.set({ credits: { maxBuild: 1, roi: 0, contacts: 0 }, paygo: true }); open(nth(9), l => openReport(l, "roi")); break;
+      case "rep-in-out": billing.preset("expired"); billing.set({ credits: { maxBuild: 0, roi: 0, contacts: 0 } }); open(nth(10), l => openReport(l, "ub")); break;
       case "reports": navPick("Reports"); break;
       // Get started checklist
       case "gs-buyer": case "gs-contact": case "gs-comps": case "gs-underbuilt": onPlan(); startTask(k.slice(3) as Task); break;
@@ -1256,6 +1280,11 @@ export default function HomeWeb() {
       {ss.modals}
       {sh.open && <ShareModal sh={sh} items={shareItems} toast={showToast} />}
       <Toast toast={toast} />
+      {/* Create flows on the map: the steps with Back / Cancel (Agent-feedback, on main 23 Dec). Over the
+          guide's dim so they stay usable; hidden while a sheet or the buyer modal covers the map. */}
+      {!isReel() && tour && (!coachPaused || (searching && tour.stage === "search")) && (
+        <TaskBar tour={tour} areaOnly={areaOnly} left={navW} onBack={taskBack} onCancel={taskCancel} />
+      )}
       <Coach steps={coachSteps} task={tour?.task} paused={coachPaused} onExit={getStarted.end} />
       <Checklist left={navW + 12} onStart={startTask} />
       {tip && <HandoffTip tip={tip} onTour={tip.onTour} onClose={() => setTip(null)} />}
