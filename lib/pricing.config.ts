@@ -45,7 +45,8 @@ export const PRICING = {
   },
   /** Monthly allowances; reset on the renewal date. **Reports are one pool (17 Dec; 16 Dec
    *  handover sync, Christian: "you have 5 reports, you're using 3 out of 5"; James: "it's just
-   *  report")**: a Max Build (Underbuilt) and an ROI report each use one of the same 5. */
+   *  report")**: one report opens both Build potential (Underbuilt) and ROI on a property
+   *  (Julia, 17 Dec). */
   allowance: { reports: 5, contacts: 25 },
   /** What the plan includes, in the order the offer card lists it. */
   included: [
@@ -82,8 +83,10 @@ export const PRICING = {
   /** Trial-end reminders (the trial timeline in the offer sheet): an email and an in-app
    *  notice this many days before the trial ends, then a last email the day before. */
   trialReminders: { firstDaysBefore: 3, lastDaysBefore: 1 },
-  /** Shown before a cancel is confirmed. */
-  saveOffer: { price: usd(9.9), period: "month" as const },
+  /** Shown before a cancel is confirmed (Tao / James, Dec): this price for `months` months,
+   *  starting at the next renewal (yearly plans: when the paid year ends), no refunds; then
+   *  the plan's own price again. */
+  saveOffer: { price: usd(9.9), period: "month" as const, months: 3 },
 } as const;
 
 export type Segment = keyof typeof PRICING.segments;

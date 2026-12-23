@@ -463,6 +463,20 @@
   }
 
   /* "Save to report" closes the panel back onto the result (Figma 6631:45517) */
+  .rp-adj .v2-save:disabled {
+    opacity: .4;
+    cursor: default
+  }
+
+  /* a saved report opened from Reports: read-only, so its ways into the assumptions go */
+  &.v2-readonly :is(.rp-adjbtn, .rp-toggle:not(.on), .v2-addprice, .v2-cta, .v2-yours, button.adj) {
+    display: none
+  }
+
+  &.v2-readonly :is(.rp-toggle.on, .tie) {
+    pointer-events: none
+  }
+
   .rp-adj .v2-save {
     flex: none;
     height: 47px;

@@ -17,7 +17,7 @@ import { Carousel, SPARK } from "../CompsReport";
 import { PropertyPanel } from "../upside/PropertyPanel";
 import { ScenarioBar } from "../upside/ScenarioBar";
 import { V2_SCENARIOS, initialV2Scenario, saveV2Scenario, v2ScenarioById } from "../roi2/scenarios";
-import { MIN_SOLD, compsCase, dealKey, savedDeal } from "../roi2/compsCase";
+import { MIN_SOLD, compsCase, dealKey, shownDeal } from "../roi2/compsCase";
 import { useAiWrite } from "../aiWrite";
 import "../upside.css";
 import "../upside-scenarios.css";
@@ -70,7 +70,7 @@ export function RenovationComps({ l, onComps, onPrice, write }: {
   const choose = (id: string) => { setScenId(id); saveV2Scenario(id); scroller.current?.scrollTo({ top: 0 }); };
 
   // the sale price typed on the ROI tab, for this property and scenario
-  const myPsf = savedDeal(dealKey(l, scenId))?.C_RB;
+  const myPsf = shownDeal(dealKey(l, scenId))?.C_RB;
   const post = cc.post, none = post.length === 0, preN = cc.pre;
   const own = myPsf !== undefined ? { psf: myPsf, value: myPsf * r.post.size } : undefined;
   const postPpsf = median(post.map(c => c.ppsf));

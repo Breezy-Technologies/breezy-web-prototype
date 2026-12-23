@@ -82,8 +82,9 @@ const TAGLINE: Record<HolidayTier, [string, string]> = { essential: ["Most popul
 function PlanCard({ tier, bill, days, trial, busy, tight, onGo }: { tier: HolidayTier; bill: "yearly" | "monthly"; days: number; trial: boolean; busy: boolean; tight: boolean; onGo: () => void }) {
   const p = H.plans[tier], band = tier === "essential" ? H_GREEN : INK;
   // Full prices: the web never shows a discount here.
-  const mo = bill === "yearly" ? p.yearly.mo : p.monthly.mo;
-  const sub = bill === "yearly" ? `Billed ${usd0(p.yearly.total)} a year` : "Billed monthly";
+  // The amount charged leads: the year's total on Yearly (Ann, 22 Dec, Apple's rule).
+  const lead = bill === "yearly" ? p.yearly.total : p.monthly.mo;
+  const sub = bill === "yearly" ? `${usd(p.yearly.mo).replace(/\.00$/, "")} a month, billed yearly` : "Billed monthly";
   return (
     <div style={{ display: "flex", flexDirection: "column", borderRadius: 26, overflow: "hidden", background: PAPER, boxShadow: `0 0 0 1px ${LINE},0 18px 40px rgba(30,18,12,.08)` }}>
       <span style={{ height: tight ? 34 : 40, display: "flex", alignItems: "center", justifyContent: "center", background: band, font: "400 15px/20px var(--font-sans)", color: PAPER }}>{TAGLINE[tier][0]}</span>
@@ -95,8 +96,8 @@ function PlanCard({ tier, bill, days, trial, busy, tight, onGo }: { tier: Holida
           </span>
           <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4, textAlign: "right" }}>
             <span key={bill} style={{ display: "flex", alignItems: "baseline", gap: 6, animation: "fadeIn .25s ease both" }}>
-              <span style={{ font: "300 38px/1 var(--font-sans)", letterSpacing: "-1px", color: INK }}>{usd(mo).replace(/\.00$/, "")}</span>
-              <span style={{ font: "400 15px/20px var(--font-sans)", color: MUTED }}>/mo</span>
+              <span style={{ font: "300 38px/1 var(--font-sans)", letterSpacing: "-1px", color: INK }}>{usd0(lead)}</span>
+              <span style={{ font: "400 15px/20px var(--font-sans)", color: MUTED }}>/{bill === "yearly" ? "year" : "mo"}</span>
             </span>
             <span style={{ font: "400 12px/16px var(--font-sans)", color: MUTED }}>{sub}</span>
           </span>

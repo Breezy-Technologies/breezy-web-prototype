@@ -21,8 +21,8 @@ import { CompsReport } from "./CompsReport";
 import { BuildGuidelines } from "./build/BuildGuidelines";
 import { RenovationComps } from "./reno/RenovationComps";
 import { compsFor } from "@/lib/comps";
-import { UpsideReportV2 } from "./roi2/UpsideReportV2";
-import { askSalePrice } from "./roi2/compsCase";
+import { UpsideReportV2, type RoiView } from "./roi2/UpsideReportV2";
+import { askSalePrice, endView } from "./roi2/compsCase";
 import { upsideOf } from "@/lib/roi";
 import { paywall, reportKey, useEntitlements } from "@/lib/billing";
 import { PRICING } from "@/lib/pricing.config";
@@ -65,7 +65,7 @@ export type Dock = { left: number; top: number; min: boolean; onMin: (m: boolean
   /** The tab shown, so the page can bring the same tab back after comps. */
   onKind?: (k: FlowKind) => void };
 
-export function ReportFlow({ l, kind: kind0, navW, cached, back = "Back to map", onClose, onDone, onShare, onToast, onComps, dock }: {
+export function ReportFlow({ l, kind: kind0, navW, cached, back = "Back to map", onClose, onDone, onShare, onToast, onComps, dock, saved, onRoiSaved, onEditRoi }: {
   /** The back button's label ("Back to reports" when opened from the Reports page). */
   back?: string;
   l: Listing; kind: FlowKind; navW: number; cached?: boolean; dock?: Dock;
@@ -73,6 +73,10 @@ export function ReportFlow({ l, kind: kind0, navW, cached, back = "Back to map",
   onToast?: (text: string, tone?: "positive" | "neutral" | "negative") => void;
   /** "See comps" in a report: drop the sheet and open the comps split view instead. */
   onComps?: () => void;
+  /** Opened from Reports: the ROI is read-only, "Edit on the property" is `onEditRoi`. */
+  saved?: boolean; onEditRoi?: (v: RoiView) => void;
+  /** An ROI version was saved. */
+  onRoiSaved?: () => void;
 }) {
   if (cached) got.add(gotKey(l, "comps"));
   // Max build and Profit potential open straight on the report, written in front of the
@@ -103,6 +107,8 @@ export function ReportFlow({ l, kind: kind0, navW, cached, back = "Back to map",
     return () => cancelAnimationFrame(id);
   }, [tilt]);
   useEffect(() => () => document.documentElement.removeAttribute("data-flow"), []);
+
+  useEffect(() => endView, []);
 
   const close = () => {
     if (leaving) return;
@@ -152,7 +158,9 @@ export function ReportFlow({ l, kind: kind0, navW, cached, back = "Back to map",
     setPhase(start(k));
   };
 
-  // A tab the agent switches to that costs a report asks first (23 Dec, William: the unlock dialog,
+  // One report opens both Build potential and ROI (Julia, 17 Dec), so switching between them is free
+  // once either is unlocked. A tab that would still cost a report (the property was never unlocked)
+  // asks first (23 Dec, William: the unlock dialog,
   // as the property's tiles do; the mobile design has no frame for this). Already unlocked, included
   // or bought this period: it switches at once. Other lock styles keep the veil over the report.
   const pickAsk = (k: FlowKind, pre?: () => void) => {
@@ -177,7 +185,7 @@ export function ReportFlow({ l, kind: kind0, navW, cached, back = "Back to map",
   const doneTitle = { comps: `${cps.sold.length} sold and ${cps.active.length} active\nproperties found`, ub: "Your report is ready", roi: `This property could\nbe worth ${shortPrice(upGross)}`, reno: "Your comps are ready" }[kind];
   const loading = phase === "run" || phase === "done";
 
-  // Paywall (Nimbus): Max Build / ROI reports are metered per property. Opening one spends
+  // Paywall (Nimbus): reports are metered per property, one for both Build potential and ROI. Opening either spends
   // from the monthly allowance (with a usage toast); past that, the report still writes its
   // top part in front of the user and a veil offers a credit or the upsell. Comps only need
   // an active trial / plan. "Lock style" (Dev menu) sets how much shows: partial or full blur.
@@ -190,7 +198,7 @@ export function ReportFlow({ l, kind: kind0, navW, cached, back = "Back to map",
     if (phase !== "report" || !feat || acc !== "allowance") return;
     ent.spend(feat, pk);
     const n = ent.left(feat) - 1;
-    onToast?.(`${PRICING.names[feat]} · ${n} of ${PRICING.allowance.reports} reports left this month`, "neutral");
+    onToast?.(`Build potential and ROI unlocked · ${n} of ${PRICING.allowance.reports} reports left this month`, "neutral");
   }, [phase, kind, acc]); // eslint-disable-line react-hooks/exhaustive-deps
   // Docked: the report stays while the comps review / choice runs over it; the page slides it
   // away once comps start (dock.leaving), and Cancel leaves it as it was.
@@ -199,7 +207,7 @@ export function ReportFlow({ l, kind: kind0, navW, cached, back = "Back to map",
     if (!feat) return;
     const was = ent.access(feat, pk);
     const a = ent.spend(feat, pk);
-    if (a === "credit" || was === "credit") onToast?.(`${PRICING.names[feat]} unlocked · 1 extra used`, "positive");
+    if (a === "credit" || was === "credit") onToast?.(`Build potential and ROI unlocked · 1 extra report used`, "positive");
   };
 
   const tabs = (
@@ -224,6 +232,7 @@ export function ReportFlow({ l, kind: kind0, navW, cached, back = "Back to map",
       {kind === "ub" && <BuildGuidelines l={l} write={write} onComps={toComps} onToast={onToast} />}
       {kind === "reno" && <RenovationComps l={l} write={write} onComps={toComps} onPrice={() => pickAsk("roi", askSalePrice)} />}
       {kind === "roi" && <UpsideReportV2 l={l} write={write} onComps={() => pick("reno")} onGuidelines={() => pickAsk("ub")}
+        readOnly={saved} onEdit={onEditRoi} onSaved={(name, isNew) => { onRoiSaved?.(); onToast?.(isNew ? `${name} saved to Reports` : `${name} updated`, "positive"); }}
         over={dock ? { left: navW + 12, top: dock.top, width: dock.left - 24, bottom: 12 } : null} />}
       {locked && <LockVeil key={kind} access={acc} feature={feat ?? "comps"} clear={ent.s.lockStyle === "blur" ? 0 : "42%"} onUnlock={unlock} onToast={onToast} />}
     </div>

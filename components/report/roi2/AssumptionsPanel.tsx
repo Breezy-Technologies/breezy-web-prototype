@@ -47,6 +47,8 @@ interface NumberProps {
 function NumberField({ f, label, value, fallback, onChange, disabled, placeholder }: NumberProps) {
   // what is typed, while it is being typed; the committed value otherwise
   const [draft, setDraft] = useState<string | null>(null);
+  // a click selects the whole number once the draft is in, so typing replaces it
+  const fresh = useRef(false);
   const current = value ?? fallback;
   const changed = value !== undefined;
   // an empty field has no model value to show or to keep
@@ -83,14 +85,15 @@ function NumberField({ f, label, value, fallback, onChange, disabled, placeholde
           id={id} type="text" inputMode="decimal" disabled={disabled}
           value={draft ?? (blank ? '' : show(f, current))}
           placeholder={placeholder}
-          onFocus={(e) => { setDraft(blank ? '' : show(f, current, true)); e.currentTarget.select(); }}
+          onFocus={(e) => { setDraft(blank ? '' : show(f, current, true)); const el = e.currentTarget; fresh.current = true; requestAnimationFrame(() => el.select()); }}
+          onMouseUp={(e) => { if (fresh.current) { e.preventDefault(); e.currentTarget.select(); } fresh.current = false; }}
           onChange={(e) => {
             setDraft(e.target.value);
             const v = parse(f, e.target.value);
             // out-of-range values wait for blur, so typing through them does not jump
             if (v !== null && v >= f.min && v <= f.max) onChange(v);
           }}
-          onBlur={(e) => { commit(e.target.value); setDraft(null); }}
+          onBlur={(e) => { commit(e.target.value); setDraft(null); fresh.current = false; }}
           onKeyDown={onKey}
         />
         {SUFFIX[f.unit] && <span className="suf">{SUFFIX[f.unit]}</span>}
@@ -165,10 +168,14 @@ interface Props {
    * even, `bePsf`, against the one entered, `psf`.
    */
   estimate?: { pct: number; profit: number; months: number; psf?: number; bePsf?: number } | null;
+  /** Assumptions not saved yet, and the button that saves them (lib/roiVersions.ts). */
+  unsaved?: number;
+  onSave?: () => void;
+  saveLabel?: string;
 }
 
 /** The report sidebar's other face: every number behind the Upside analysis, editable. */
-export function AssumptionsPanel({ p, rec, a, onChange, focus, onFocused, onClose, noSales = false, noPurchase = false, estimate }: Props) {
+export function AssumptionsPanel({ p, rec, a, onChange, focus, onFocused, onClose, noSales = false, noPurchase = false, estimate, unsaved = 0, onSave, saveLabel = 'Save version' }: Props) {
   /* Read through a ref: the callback is a new function on every render, and
      this should run once per field, not once per keystroke. */
   const done = useRef(onFocused);
@@ -321,7 +328,9 @@ export function AssumptionsPanel({ p, rec, a, onChange, focus, onFocused, onClos
           Reset all
         </button>
       </footer>
-      {noSales && <button type="button" className="v2-save" onClick={onClose}>Save to report</button>}
+      {onSave && (unsaved > 0 || noSales) && (
+        <button type="button" className="v2-save" disabled={!unsaved} onClick={onSave}>{saveLabel}</button>
+      )}
     </section>
   );
 }

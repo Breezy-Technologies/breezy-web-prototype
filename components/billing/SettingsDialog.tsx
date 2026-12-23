@@ -128,8 +128,10 @@ function NoteCard({ children }: { children: React.ReactNode }) {
    price follows the new paywall ($39.00/month). No "credits" wording (17 Dec): bought extras
    read "+n extra". */
 const PLAN_PRICE = PRICING.paywall.monthly;
+/** On the save offer: how long it runs and what follows. */
+const OFFER_NOTE = `For ${PRICING.saveOffer.months} months, then ${money(PLAN_PRICE, "month")}`;
 const USAGE_LABEL: Record<Metered, string> = { maxBuild: "Reports", roi: "Reports", contacts: "Owner contacts" };
-const USAGE_SUB: Partial<Record<Metered, string>> = { maxBuild: "Underbuilt or ROI" };
+const USAGE_SUB: Partial<Record<Metered, string>> = { maxBuild: "Underbuilt & ROI" };
 const shortMonthDay = (d: Date) => d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 function Membership({ onBilling, onCancel, onBuy }: { onBilling: () => void; onCancel: () => void; onBuy: (f: Metered) => void }) {
   const { s, planOn, trialLeft } = useEntitlements();
@@ -140,7 +142,7 @@ function Membership({ onBilling, onCancel, onBuy }: { onBilling: () => void; onC
   const price = s.saved ? PRICING.saveOffer.price : PLAN_PRICE;
   const rows: [string, string, string?][] = [
     ["Plan", "Monthly"],
-    [trial ? "First payment" : "Next payment", `${money(price)} on ${shortMonthDay(next)}`, s.saved ? "Save offer" : trial ? "Nothing to pay during the trial" : undefined],
+    [trial ? "First payment" : "Next payment", `${money(price)} on ${shortMonthDay(next)}`, s.saved ? OFFER_NOTE : trial ? "Nothing to pay during the trial" : undefined],
     ["Member since", longDate(dayOffset(-(trial ? s.trialDay : 30 + s.trialDay)))],
   ];
   const included: [string, string][] = [["Comps", "Unlimited"], ["AI Notes", "Unlimited"], ["AI Assistant", "Unlimited"], ["Market Radar alerts", "Unlimited"]];
@@ -151,7 +153,7 @@ function Membership({ onBilling, onCancel, onBuy }: { onBilling: () => void; onC
         <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 16, padding: planOn ? "26px 28px 20px" : "0 0 20px", borderBottom: planOn ? hair : 0 }}>
           <div style={{ minWidth: 0 }}>
             <h3 style={{ margin: 0, font: font(300, 30, 34), letterSpacing: "-.02em", color: T.ink }}>{planOn ? P.name : "No active plan"}</h3>
-            <p style={{ margin: "4px 0 0", font: font(400, 14, 20), color: T.ter }}>{planOn ? `Monthly · ${money(price, "month")}` : `Heat layers stay free. Reports, comps and owner contacts are part of ${P.name}.`}</p>
+            <p style={{ margin: "4px 0 0", font: font(400, 14, 20), color: T.ter }}>{planOn ? `Monthly · ${money(PLAN_PRICE, "month")}${s.saved ? ` · ${money(PRICING.saveOffer.price, "month")} for ${PRICING.saveOffer.months} months from ${shortMonthDay(next)}` : ""}` : `Heat layers stay free. Reports, comps and owner contacts are part of ${P.name}.`}</p>
           </div>
           <span style={{ flex: "0 0 auto", padding: "6px 14px", borderRadius: 9999, border: hair, font: font(400, 13, 16), color: T.sec }}>{status}</span>
         </div>
@@ -183,7 +185,7 @@ function Membership({ onBilling, onCancel, onBuy }: { onBilling: () => void; onC
       {planOn && <Usage onBuy={onBuy} />}
       {!planOn && (
         <NoteCard>
-          <span>{s.status === "expired" ? "Your free trial has ended." : "There's no plan on this account."} Start {P.name} to get comps, {PRICING.allowance.reports} Underbuilt or ROI reports and {PRICING.allowance.contacts} owner contacts every month.</span>
+          <span>{s.status === "expired" ? "Your free trial has ended." : "There's no plan on this account."} Start {P.name} to get comps, {PRICING.allowance.reports} Underbuilt & ROI reports and {PRICING.allowance.contacts} owner contacts every month.</span>
           <button onClick={() => paywall.open({ kind: "offer" })} style={primaryBtn}>Upgrade Now</button>
         </NoteCard>
       )}
@@ -277,7 +279,7 @@ function Billing({ onToast, onBuy }: { onToast: Toast; onBuy: () => void }) {
       <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
         {planOn ? (
           <SubCard icon={cardIcon} plan={P.name} badge={trial ? "Free trial" : undefined} source="Breezy web · billed by Stripe"
-            facts={[["Status", trial ? `Trial, ${trialLeft} day${trialLeft === 1 ? "" : "s"} left` : "Active"], [trial ? "First charge" : "Renews", longDate(trial ? dayOffset(trialLeft) : monthOn())], ["Amount", `${s.saved ? money(PRICING.saveOffer.price) : money(PLAN_PRICE)} / month`]]}
+            facts={[["Status", trial ? `Trial, ${trialLeft} day${trialLeft === 1 ? "" : "s"} left` : "Active"], [trial ? "First charge" : "Renews", longDate(trial ? dayOffset(trialLeft) : monthOn())], ["Amount", s.saved ? `${money(PRICING.saveOffer.price)} / month for ${PRICING.saveOffer.months} months, then ${money(PLAN_PRICE)}` : `${money(PLAN_PRICE)} / month`]]}
             action={<button onClick={() => onToast("Stripe isn't connected in the prototype", "neutral")} style={{ ...primaryBtn, flex: "none" }}>Manage in Stripe</button>} />
         ) : (
           <SubCard icon={cardIcon} plan="No subscription" source="No paid subscription on this account" facts={[["Status", s.status === "expired" ? "Trial ended" : "Inactive"]]}

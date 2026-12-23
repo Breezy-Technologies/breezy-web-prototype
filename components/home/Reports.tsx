@@ -8,7 +8,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Listing, lotListing, shortPrice } from "@/lib/fake";
 import { LOTS, lotIndex } from "@/lib/silverlake";
-import { ledger, upsideOf } from "@/lib/roi";
+import { ledger, outcome, paramsOf, upsideOf, type Assumptions } from "@/lib/roi";
+import { clearVersions, seedVersions, suggestName, useRoiVersions, type RoiVersion } from "@/lib/roiVersions";
+import { versionResult } from "../report/roi2/VersionBar";
 import { myEstimates } from "../report/CompsReport";
 
 /** comps: one property's comps (sets = comp runs); area: sold comps from the Results footer;
@@ -65,7 +67,14 @@ function seeds(): Report[] {
   const cDone = pick(l => (l.qe.value % 97), 4);
   cDone.forEach((l, i) => add({ kind: "comps", l, at: at([10, 16, 21, 31][i]), sets: [2, 1, 4, 1][i], done: true, est: i === 0 ? undefined : est(l, [1, 1.04, 0.97, 1.02][i]), src: i === 1 ? "phone" : undefined }));
   pick(l => l.ub, 4).forEach((l, i) => add({ kind: "ub", l, at: at([5, 12, 18, 33][i]), src: i === 1 ? "phone" : undefined }));
-  pick(l => l.roi, 3).forEach((l, i) => add({ kind: "roi", l, at: at([6, 14, 24][i]) }));
+  pick(l => l.roi, 3).forEach((l, i) => {
+    add({ kind: "roi", l, at: at([6, 14, 24][i]) });
+    // The first one was saved twice with the agent's own numbers (lib/roiVersions.ts).
+    if (i === 0) seedVersions(l, ([[2, { ownership: "own" }], [5, { down: 1, construction: "cash" }]] as [number, Assumptions][]).map(([d, deal], n) => {
+      const o = outcome(paramsOf(l), deal);
+      return { id: `seed${n}`, name: suggestName(deal), at: at(d), deal, scen: "live", profit: Math.round(o.ledger.profit), pct: Math.round(o.ledger.coc * 100) };
+    }));
+  });
   return (seedCache = list);
 }
 /** The reports run on the iPhone (demo history): what the mobile → web handoff picks up
@@ -128,7 +137,9 @@ const profitOf = (l: Listing) => {
   if (!profitCache.has(k)) { let p = 0; try { const { p: pp, sc } = upsideOf(l); p = ledger(pp, sc.rec, {}).profit; } catch {} profitCache.set(k, p); }
   return profitCache.get(k)!;
 };
-function summary(r: Report): string {
+function summary(r: Report, v?: RoiVersion): string {
+  // An ROI report with saved versions says its latest one.
+  if (v) return `${v.name} · ${versionResult(v).split(" · ")[0]}`;
   if (r.kind === "area" && r.comps) {
     const v = r.comps.map(c => c.price / c.sqft).sort((a, b) => a - b), k = v.length;
     const med = k ? (k % 2 ? v[(k - 1) / 2] : (v[k / 2 - 1] + v[k / 2]) / 2) : 0;
@@ -164,6 +175,8 @@ function TypeChip({ r, small }: { r: Report; small?: boolean }) {
     </span>
   );
 }
+/** Several saved versions of one ROI report, grouped like sets of comps. */
+const Versions = ({ n }: { n: number }) => (n ? <span style={{ font: "400 13px/16px var(--font-sans)", color: "rgb(98,90,89)", whiteSpace: "nowrap" }}>{n} saved version{n === 1 ? "" : "s"}</span> : null);
 function PhoneTag() {
   return <span title="Run on your iPhone" style={{ display: "inline-flex", alignItems: "center", gap: 4, font: "400 12px/16px var(--font-sans)", color: "rgb(129,117,111)", whiteSpace: "nowrap" }}><i className="ph ph-device-mobile" style={{ fontSize: 14 }} />iPhone</span>;
 }
@@ -201,6 +214,7 @@ export function ReportsPage({ rp, left, onOpen, onShowOnMap, onShare, onNew, onC
     const l = rp.all.filter(r => (tab === "all" || typeOf(r) === tab) && (!s || (titleOf(r) + " " + subOf(r)).toLowerCase().includes(s)));
     return l.sort((a, b) => sort === "addr" ? titleOf(a).localeCompare(titleOf(b)) : sort === "oldest" ? a.at - b.at : b.at - a.at);
   }, [rp.all, tab, q, sort]);
+  const vOf = useRoiVersions();
   const prog = shown.filter(r => !isDone(r)), done = shown.filter(isDone);
   const openMenu = (r: Report, e: React.MouseEvent) => { e.stopPropagation(); const b = (e.currentTarget as HTMLElement).getBoundingClientRect(); setPop(null); setMenu(m => m?.r === r ? null : { r, x: b.right, y: b.bottom + 6 }); };
 
@@ -212,9 +226,9 @@ export function ReportsPage({ rp, left, onOpen, onShowOnMap, onShare, onNew, onC
       </div>
       {view === "grid" ? (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(316px,1fr))", gap: 14 }}>
-          {items.map((r, i) => <Card key={(r.seed || "") + r.at} r={r} i={i + delay} onOpen={() => onOpen(r)} onMenu={e => openMenu(r, e)} menuOn={menu?.r === r} />)}
+          {items.map((r, i) => <Card key={(r.seed || "") + r.at} r={r} vs={r.kind === "roi" ? vOf(r.l) : []} i={i + delay} onOpen={() => onOpen(r)} onMenu={e => openMenu(r, e)} menuOn={menu?.r === r} />)}
         </div>
-      ) : <Table items={items} onOpen={onOpen} onMenu={openMenu} menuOn={menu?.r} />}
+      ) : <Table items={items} vOf={r => (r.kind === "roi" ? vOf(r.l) : [])} onOpen={onOpen} onMenu={openMenu} menuOn={menu?.r} />}
     </section>
   );
 
@@ -323,7 +337,7 @@ export function ReportsPage({ rp, left, onOpen, onShowOnMap, onShare, onNew, onC
           {([
             ["arrow-square-out", "Open report", () => onOpen(menu.r)],
             ...(menu.r.kind !== "area" ? [["map-pin", "Show on map", () => onShowOnMap(menu.r.l)], ["share-network", "Share property", () => onShare(menu.r.l)]] : []),
-            ["trash", "Delete", () => rp.removeReport(menu.r), true],
+            ["trash", "Delete", () => { if (menu.r.kind === "roi") clearVersions(menu.r.l); rp.removeReport(menu.r); }, true],
           ] as [string, string, () => void, boolean?][]).map(([ic, lb, run, danger]) => (
             <button key={lb} className="rp-mi" onClick={() => { setMenu(null); run(); }} style={{ width: "100%", display: "flex", alignItems: "center", gap: 10, height: 36, padding: "0 10px", border: "none", borderRadius: 8, background: "none", cursor: "pointer", font: "400 14px/18px var(--font-sans)", color: danger ? "rgb(195,65,55)" : "var(--ink)" }}>
               <i className={`ph ph-${ic}`} style={{ fontSize: 16 }} />{lb}
@@ -345,7 +359,7 @@ function MoreBtn({ on, onClick }: { on: boolean; onClick: (e: React.MouseEvent) 
 }
 
 // The mobile cell, widened: photo, address, type chip, then the grey strip (result · date).
-function Card({ r, i, onOpen, onMenu, menuOn }: { r: Report; i: number; onOpen: () => void; onMenu: (e: React.MouseEvent) => void; menuOn: boolean }) {
+function Card({ r, vs, i, onOpen, onMenu, menuOn }: { r: Report; vs: RoiVersion[]; i: number; onOpen: () => void; onMenu: (e: React.MouseEvent) => void; menuOn: boolean }) {
   const l = r.l;
   return (
     <div className="rp-card" onClick={onOpen} role="button" tabIndex={0} onKeyDown={e => { if (e.key === "Enter") onOpen(); }}
@@ -360,21 +374,21 @@ function Card({ r, i, onOpen, onMenu, menuOn }: { r: Report; i: number; onOpen: 
             <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{subOf(r)}</span>
             {r.src === "phone" && <><span style={{ width: 3, height: 3, borderRadius: 9, background: "rgb(160,150,146)", flex: "none" }} /><PhoneTag /></>}
           </span>
-          <span style={{ marginTop: 4 }}><TypeChip r={r} small /></span>
+          <span style={{ marginTop: 4, display: "flex", alignItems: "center", gap: 8 }}><TypeChip r={r} small /><Versions n={vs.length} /></span>
         </div>
         <MoreBtn on={menuOn} onClick={onMenu} />
       </div>
       <div style={{ display: "flex", alignItems: "center", gap: 10, height: 44, padding: "0 16px", borderRadius: 12, background: "rgb(245,243,243)" }}>
         {!isDone(r) && <span style={{ flex: "none", width: 7, height: 7, borderRadius: 9, background: "rgb(175,127,113)" }} />}
-        <span style={{ flex: 1, minWidth: 0, font: "400 14px/18px var(--font-sans)", color: "var(--ink)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{summary(r)}</span>
-        <span style={{ flex: "none", font: "400 13px/16px var(--font-sans)", color: "rgb(98,90,89)" }}>{when(r.at)}</span>
+        <span style={{ flex: 1, minWidth: 0, font: "400 14px/18px var(--font-sans)", color: "var(--ink)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{summary(r, vs[0])}</span>
+        <span style={{ flex: "none", font: "400 13px/16px var(--font-sans)", color: "rgb(98,90,89)" }}>{when(vs[0]?.at ?? r.at)}</span>
       </div>
     </div>
   );
 }
 
 // Table: the same reports, scannable (Dropbox / Airtable list view).
-function Table({ items, onOpen, onMenu, menuOn }: { items: Report[]; onOpen: (r: Report) => void; onMenu: (r: Report, e: React.MouseEvent) => void; menuOn?: Report }) {
+function Table({ items, vOf, onOpen, onMenu, menuOn }: { items: Report[]; vOf: (r: Report) => RoiVersion[]; onOpen: (r: Report) => void; onMenu: (r: Report, e: React.MouseEvent) => void; menuOn?: Report }) {
   const cols = "minmax(260px,2.4fr) 140px minmax(180px,1.6fr) 110px 110px 44px";
   const head: React.CSSProperties = { font: "700 12px/16px var(--font-sans)", letterSpacing: ".04em", textTransform: "uppercase", color: "rgb(129,117,111)" };
   return (
@@ -391,13 +405,13 @@ function Table({ items, onOpen, onMenu, menuOn }: { items: Report[]; onOpen: (r:
               <span style={{ font: "400 13px/17px var(--font-sans)", color: "rgb(98,90,89)" }}>{subOf(r)}</span>
             </span>
           </span>
-          <span><TypeChip r={r} small /></span>
+          <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 3 }}><TypeChip r={r} small /><Versions n={vOf(r).length} /></span>
           <span style={{ display: "flex", alignItems: "center", gap: 8, font: "400 14px/18px var(--font-sans)", color: "var(--ink)", minWidth: 0 }}>
             {!isDone(r) && <span style={{ flex: "none", width: 7, height: 7, borderRadius: 9, background: "rgb(175,127,113)" }} />}
-            <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{summary(r)}</span>
+            <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{summary(r, vOf(r)[0])}</span>
           </span>
           <span>{r.src === "phone" ? <PhoneTag /> : <span style={{ display: "inline-flex", alignItems: "center", gap: 4, font: "400 12px/16px var(--font-sans)", color: "rgb(129,117,111)" }}><i className="ph ph-desktop" style={{ fontSize: 14 }} />Web</span>}</span>
-          <span style={{ font: "400 13px/16px var(--font-sans)", color: "rgb(98,90,89)" }}>{when(r.at)}</span>
+          <span style={{ font: "400 13px/16px var(--font-sans)", color: "rgb(98,90,89)" }}>{when(vOf(r)[0]?.at ?? r.at)}</span>
           <MoreBtn on={menuOn === r} onClick={e => onMenu(r, e)} />
         </div>
       ))}

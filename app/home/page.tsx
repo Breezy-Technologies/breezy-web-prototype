@@ -38,6 +38,10 @@ import { LOTS } from "@/lib/silverlake";
 import { Filters, SortKey, fDef, fDims, homeOk, sortListings } from "@/lib/filters";
 import { Area, DEFAULT_PLACE, Place, areaSq, drawnPlace, isCovered, resolveArea, searchPlaces, viewportPlace } from "@/lib/places";
 import { BBox, LngLat, hashStr, pointInRings, ringBBox } from "@/lib/geo";
+import { versionsOf } from "@/lib/roiVersions";
+import type { RoiView } from "@/components/report/roi2/UpsideReportV2";
+import { dealKey, saveDeal, setActiveVersion } from "@/components/report/roi2/compsCase";
+import { saveV2Scenario } from "@/components/report/roi2/scenarios";
 import { accessNow, billing, entryOf, paywall, reportKey, spend, useEntitlements } from "@/lib/billing";
 import { NotesPage } from "@/components/home/ai/NotesPage";
 import { AssistantPage } from "@/components/home/ai/AssistantPage";
@@ -416,6 +420,7 @@ export default function HomeWeb() {
     // behind, the subject on the left (collapsible), the comps on the right; never the old
     // Comps sheet. It has run, so it reopens whole (no review, no spend).
     if (r.kind === "comps") { setFromReports(false); setView("home"); setSearching(false); phoneCompsNext.current = true; openSavedProp(r.l); return; }
+    billing.own(reportKey(r.l)); // saved = unlocked: it reopens without costing a report
     setFlow({ l: r.l, kind: r.kind as FlowKind });
   };
   // Paywall, "Locked tile" lock style (Dev menu): a locked Max build / Profit potential tile
@@ -427,6 +432,13 @@ export default function HomeWeb() {
     // reports"): confirm with reports left, buy when none are left, restart a lapsed plan.
     if (ent.s.lockStyle !== "tile" || (a !== "allowance" && a !== "locked" && a !== "plan" && a !== "credit")) return openFlow(l, kind);
     paywall.open({ kind: "unlock", feature: f, key, then: () => openFlow(l, kind) });
+  };
+  // A saved ROI report is read-only in Reports; "Edit on the property" opens the same version on
+  // the property, docked beside it, where the assumptions can change (Julia, 16 Dec).
+  const editRoi = (l: Listing, v: RoiView) => {
+    const k = dealKey(l, v.scen); saveDeal(k, v.deal); setActiveVersion(k, v.id); saveV2Scenario(v.scen);
+    setFlow(null); setFromReports(false); openSavedProp(l);
+    setTimeout(() => openFlow(l, "roi"), 700);
   };
   const openComps = (l: Listing) => openFlow(l, "comps");
 
@@ -1099,6 +1111,10 @@ export default function HomeWeb() {
       case "rep-in-last": billing.preset("expired"); billing.set({ credits: { maxBuild: 1, roi: 0, contacts: 0 }, paygo: true }); open(nth(9), l => openReport(l, "roi")); break;
       case "rep-in-out": billing.preset("expired"); billing.set({ credits: { maxBuild: 0, roi: 0, contacts: 0 } }); open(nth(10), l => openReport(l, "ub")); break;
       case "reports": navPick("Reports"); break;
+      // Saved ROI reports: adjusted but not saved, several versions in Reports, one opened from there.
+      case "roi-edit": billing.preset("trial"); open(nth(11), l => { const s = dealKey(l, "live"); saveV2Scenario("live"); saveDeal(s, { ownership: "own", construction: "cash" }); setActiveVersion(s, null); billing.own(reportKey(l)); openFlow(l, "roi"); }); break;
+      case "roi-list": navPick("Reports"); break;
+      case "roi-saved": { onPlan(); const r = rp.all.find(x => x.kind === "roi" && versionsOf(x.l).length > 1) ?? rp.all.find(x => x.kind === "roi"); if (r) openSavedReport(r); break; }
       // Get started checklist
       case "gs-buyer": case "gs-contact": case "gs-comps": case "gs-underbuilt": onPlan(); startTask(k.slice(3) as Task); break;
     }
@@ -1273,7 +1289,8 @@ export default function HomeWeb() {
       {flow && <ReportFlow key={flow.l.id + flow.l.addr} l={flow.l} kind={flow.kind} navW={navW} cached={compsCached} back={fromReports ? "Back to reports" : undefined}
         dock={rptDock ? { left: RPT_LEFT, top: GAP, min: rptMin, onMin: setRptMin, leaving: rptLeaving, onKind: k => setFlow(f => f && f.kind !== k ? { ...f, kind: k } : f) } : undefined}
         onClose={() => { const was = rptShift; setFlow(null); backToReports(); setRptMin(false); if (was) { if (!compsOn) setSubjMin(false); if (sel) setTimeout(() => frameSel(sel), 60); } }}
-        onDone={k => { if (k !== "comps") return; if (!rp.has(flow.l)) showToast("Report saved to Reports"); rp.save(flow.l); getStarted.complete("comps"); }} onShare={() => shareOne(flow.l)} onToast={showToast}
+        saved={fromReports} onEditRoi={v => editRoi(flow.l, v)} onRoiSaved={() => rp.saveRun(flow.l, "roi")}
+        onDone={k => { if (k === "ub" || k === "roi") { if (!rp.all.some(r => r.kind === k && r.l.addr === flow.l.addr)) rp.saveRun(flow.l, k); return; } if (k !== "comps") return; if (!rp.has(flow.l)) showToast("Report saved to Reports"); rp.save(flow.l); getStarted.complete("comps"); }} onShare={() => shareOne(flow.l)} onToast={showToast}
         onComps={sel && sel.id === flow.l.id ? openCompsMode : undefined} />}
       {areaComps && <AreaCompsPreview key={areaComps.title + areaComps.comps.length} {...areaComps} saved={rp.hasArea(areaComps)} back={fromReports ? "Back to reports" : undefined} onClose={() => { setAreaComps(null); backToReports(); }}
         onSave={() => { rp.saveArea(areaComps); showToast("Report saved to Reports"); }} />}

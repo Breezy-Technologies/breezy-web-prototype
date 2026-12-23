@@ -3,7 +3,8 @@ import { isReel, reelPlan } from "./reel";
 // Mock billing + entitlements for the Nimbus paywall. No payments: the state lives in
 // localStorage (`bz-billing`) and the Dev menu sets it (presets below). Components ask
 // `useEntitlements()` what a feature costs right now and spend it:
-//   metered (Max Build, ROI, contacts): monthly allowance first, then purchased credits,
+//   metered (reports, contacts): monthly allowance first, then purchased credits; one report
+//   opens both Build potential and ROI on a property (23 Dec; Julia, 17 Dec),
 //   then locked (upsell); unmetered (comps, assistant, alerts, news): open while the
 //   trial or plan is active, locked otherwise. "Unlimited (internal)" bypasses all of it
 //   and is never offered as a plan.
@@ -25,11 +26,12 @@ export type BillingState = {
   trialDay: number;
   used: Record<Metered, number>;
   credits: Record<Metered, number>;
-  /** Unlocked items this period ("maxBuild:<property key>"): reopening is free. */
+  /** Unlocked this period ("reports:<property key>", "contacts:<owner key>"): reopening is free.
+   *  A report key covers both Build potential and ROI (`isOwned`). */
   owned: string[];
   /** Each use this period, newest last (Plan & usage → Usage detail). */
   log: UseLog[];
-  /** On the $9.90 save offer after trying to cancel. */
+  /** Took the save offer after trying to cancel (`PRICING.saveOffer`): it starts at the next renewal. */
   saved: boolean;
   lockStyle: LockStyle;
   /** Which paywall every offer in the journey opens (Dev menu → Paywall → Use in the journey):
@@ -122,6 +124,8 @@ export const billing = {
   /** Reports bought without a plan (the entry paywall's "Buy reports"). */
   buyReports(id: string) { billing.buy(id); set({ paygo: true }); },
   cancel() { set({ status: "none", saved: false }); },
+  /** A report saved in Reports is already paid for: opening it never costs one again. */
+  own(key: string) { const k = `reports:${key}`; if (!state.owned.includes(k)) set({ owned: [...state.owned, k] }); },
   acceptSave() { set({ saved: true }); },
   claimHoliday() { set({ holiday: "claimed" }); },
 };
@@ -170,17 +174,22 @@ export const usedOf = (s: BillingState, f: Metered) => (poolOf(f) === "contacts"
 /** Extras bought for the feature's pool (reports are held under maxBuild, any left under roi count too). */
 export const extraOf = (s: BillingState, f: Metered) => (poolOf(f) === "contacts" ? s.credits.contacts : s.credits.maxBuild + s.credits.roi);
 const leftOf = (s: BillingState, f: Metered) => Math.max(0, allowanceOf(f) - usedOf(s, f));
+/** Unlocked already? One report covers Build potential and ROI on that property, so either opens
+ *  the other (keys saved per kind before 23 Dec still count). */
+const isOwned = (s: BillingState, f: Metered, key: string) => poolOf(f) === "contacts"
+  ? s.owned.includes(`contacts:${key}`)
+  : ["reports", "maxBuild", "roi"].some(p => s.owned.includes(`${p}:${key}`));
 function accessOf(s: BillingState, f: Feature, key?: string): Access {
   if (s.unlimited) return "unlimited";
   const metered = f === "maxBuild" || f === "roi" || f === "contacts";
   // Without a plan, reports bought one at a time still open (pay as you go, 21 Dec).
   if (!planActive(s)) {
     if (!metered) return "plan";
-    if (key && s.owned.includes(`${f}:${key}`)) return "owned";
+    if (key && isOwned(s, f, key)) return "owned";
     return extraOf(s, f) > 0 ? "credit" : "plan";
   }
   if (!metered) return "open";
-  if (key && s.owned.includes(`${f}:${key}`)) return "owned";
+  if (key && isOwned(s, f, key)) return "owned";
   if (leftOf(s, f) > 0) return "allowance";
   if (extraOf(s, f) > 0) return "credit";
   return "locked";
@@ -192,11 +201,11 @@ export const accessNow = (f: Feature, key?: string) => accessOf(snap(), f, key);
 export function spend(f: Metered, key: string): Access {
   const s = snap(), a = accessOf(s, f, key);
   const log = [...(s.log || []), { f, key, at: Date.now(), via: a === "credit" ? "credit" as const : "allowance" as const }];
-  if (a === "allowance") set({ used: { ...s.used, [f]: s.used[f] + 1 }, owned: [...s.owned, `${f}:${key}`], log });
+  if (a === "allowance") set({ used: { ...s.used, [f]: s.used[f] + 1 }, owned: [...s.owned, `${poolOf(f)}:${key}`], log });
   else if (a === "credit") {
     // Spend from the pool: contacts, or a report extra (held under maxBuild, then roi).
     const k: Metered = f === "contacts" ? "contacts" : s.credits.maxBuild > 0 ? "maxBuild" : "roi";
-    set({ credits: { ...s.credits, [k]: s.credits[k] - 1 }, owned: [...s.owned, `${f}:${key}`], log });
+    set({ credits: { ...s.credits, [k]: s.credits[k] - 1 }, owned: [...s.owned, `${poolOf(f)}:${key}`], log });
   }
   return a;
 }

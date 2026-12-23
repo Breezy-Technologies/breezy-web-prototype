@@ -48,7 +48,20 @@ export const monthYear = (ym: string) =>
 
 const deals = new Map<string, Assumptions>();
 export const dealKey = (l: Listing, scen: string) => `${l.id}|${l.addr}|${scen}`;
+/** A saved version being looked at from Reports (read-only): shown on both tabs, the draft untouched. */
+const viewing = new Map<string, Assumptions>();
+export const viewDeal = (key: string, a: Assumptions | null) => { if (a) viewing.set(key, a); else viewing.delete(key); };
 export const savedDeal = (key: string) => deals.get(key);
+export const shownDeal = (key: string) => viewing.get(key) ?? deals.get(key);
+/** Which one, so changing tab and coming back keeps it; cleared when the report closes. */
+let viewed: { scen: string; id: string | null } | null = null;
+export const viewedVersion = () => viewed;
+export const setViewedVersion = (scen: string, id: string | null) => { viewed = { scen, id }; };
+export const endView = () => { viewing.clear(); viewed = null; };
+/** The version the draft started from (lib/roiVersions.ts); null: Breezy's estimate. */
+const actives = new Map<string, string | null>();
+export const activeVersion = (key: string) => actives.get(key) ?? null;
+export const setActiveVersion = (key: string, id: string | null) => { actives.set(key, id); };
 export const saveDeal = (key: string, a: Assumptions) => { deals.set(key, a); };
 
 /** The Comps tab's "Add a sale price": the Upside analysis opens on Adjust assumptions, at the sale price. */

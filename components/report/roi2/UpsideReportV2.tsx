@@ -28,34 +28,55 @@ import type { DealUpdate } from "./assumptions";
 import type { Parcel } from "./parcel";
 import { UpsideTab } from "./UpsideTab";
 import { V2_SCENARIOS, initialV2Scenario, saveV2Scenario, v2ScenarioById } from "./scenarios";
-import { compsCase, dealKey, saveDeal, savedDeal, showRecords, takeSalePriceAsk } from "./compsCase";
+import { activeVersion, compsCase, dealKey, saveDeal, savedDeal, setActiveVersion, setViewedVersion, showRecords, takeSalePriceAsk, viewDeal, viewedVersion } from "./compsCase";
+import { VersionBar } from "./VersionBar";
+import { addVersion, diffCount, removeVersion, updateVersion, useRoiVersions } from "@/lib/roiVersions";
 import "../upside.css";
 import "../upside-scenarios.css";
 import "./v2.css";
 import { isReel, HERO } from "@/lib/reel";
 
+/** What "Edit on the property" carries over: the scenario, the version and its assumptions. */
+export type RoiView = { scen: string; id: string | null; deal: Assumptions };
 export type Over = { left: number; top: number; width: number; bottom: number };
 
 const MONTH_MS = (365.25 / 12) * 86_400_000;
 const NO_READING: ConfidenceReading = { level: "none", factors: [], count: 0, maxMi: 0, sizeSpread: 0, oldestMonths: 0 };
 const median = (xs: number[]) => { if (!xs.length) return 0; const s = [...xs].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 
-export function UpsideReportV2({ l, write, onComps, onGuidelines, over }: {
+export function UpsideReportV2({ l, write, onComps, onGuidelines, over, readOnly, onSaved, onEdit }: {
   l: Listing; write?: boolean;
   /** "See comps": the Renovation comps tab. */
   onComps: () => void;
   onGuidelines?: () => void;
   /** Docked beside the detail panel: Adjust assumptions opens over it, at this spot (fixed). */
   over?: Over | null;
+  /** Opened from Reports: the saved versions to look at, edited on the property (Julia, 16 Dec). */
+  readOnly?: boolean;
+  /** A version was saved: Reports lists it. */
+  onSaved?: (name: string, isNew: boolean) => void;
+  onEdit?: (v: RoiView) => void;
 }) {
-  const [scenId, setScenId] = useState(initialV2Scenario);
+  const versionsFor = useRoiVersions(), all = versionsFor(l);
+  // from Reports it opens on the latest version saved, in the scenario it was saved in
+  const [first] = useState(() => { if (!readOnly) return null; const was = viewedVersion(); return was ? all.find(v => v.id === was.id) ?? null : all[0] ?? null; });
+  const [scenId, setScenId] = useState(() => (readOnly ? first?.scen ?? viewedVersion()?.scen ?? "live" : initialV2Scenario()));
   const def = v2ScenarioById(scenId);
   // the deal is kept per property and scenario (compsCase.ts), so the Comps tab reads the same sale price
-  const [deal, setDealS] = useState<Assumptions>(() => savedDeal(dealKey(l, scenId)) ?? def.deal ?? {});
-  useEffect(() => { saveDeal(dealKey(l, scenId), deal); }, [l, scenId, deal]);
+  const dk = dealKey(l, scenId);
+  const [deal, setDealS] = useState<Assumptions>(() => (readOnly ? first?.deal : savedDeal(dk)) ?? def.deal ?? {});
+  useEffect(() => { if (readOnly) viewDeal(dk, deal); else { viewDeal(dk, null); saveDeal(dk, deal); } }, [dk, deal, readOnly]);
+  // The saved versions (lib/roiVersions.ts): `active` is the one on screen, null Breezy's estimate.
+  const versions = all.filter(v => v.scen === scenId);
+  const [activeId, setActiveIdS] = useState<string | null>(() => (readOnly ? first?.id ?? null : activeVersion(dk)));
+  const setActiveId = (id: string | null) => { setActiveIdS(id); if (readOnly) setViewedVersion(scenId, id); else setActiveVersion(dk, id); };
+  const active = versions.find(v => v.id === activeId) ?? null;
+  const original = def.deal ?? {};
+  const changes = readOnly ? 0 : diffCount(deal, active?.deal ?? original);
+  const [naming, setNaming] = useState<string | null>(null);
   // the Comps tab's "Add a sale price" lands here, on the sale price
-  const [asked] = useState(takeSalePriceAsk);
-  const [adjusting, setAdjusting] = useState(asked || !!def.side);
+  const [asked] = useState(() => takeSalePriceAsk() && !readOnly);
+  const [adjusting, setAdjusting] = useState(asked || (!!def.side && !readOnly));
   const [focus, setFocus] = useState<NumberKey | undefined>(asked ? "C_RB" : def.side?.focus);
   const scroller = useRef<HTMLDivElement>(null);
   useAiWrite(scroller, scroller, !!write, true);
@@ -63,11 +84,13 @@ export function UpsideReportV2({ l, write, onComps, onGuidelines, over }: {
   const choose = (id: string) => {
     const d = v2ScenarioById(id);
     setScenId(d.id); saveV2Scenario(d.id);
-    setDealS(savedDeal(dealKey(l, d.id)) ?? d.deal ?? {}); setAdjusting(!!d.side); setFocus(d.side?.focus);
+    setDealS((readOnly ? undefined : savedDeal(dealKey(l, d.id))) ?? d.deal ?? {}); setActiveIdS(readOnly ? null : activeVersion(dealKey(l, d.id))); setNaming(null); setAdjusting(!!d.side && !readOnly); setFocus(d.side?.focus);
     scroller.current?.scrollTo({ top: 0 });
   };
-  const setDeal: DealUpdate = (update) => setDealS(prev => update(prev));
+  const setDeal: DealUpdate = (update) => { if (!readOnly) setDealS(prev => update(prev)); };
+  const edit = () => onEdit?.({ scen: scenId, id: activeId, deal });
   const adjust = (field?: NumberKey) => {
+    if (readOnly) { edit(); return; }
     if (field) { setAdjusting(true); setFocus(field); } else setAdjusting(o => !o);
   };
 
@@ -125,6 +148,21 @@ export function UpsideReportV2({ l, write, onComps, onGuidelines, over }: {
   const noPurchase = buyBasis === "none" && deal.Aq === undefined;
   const noPrice = noComps && (deal.C_RB === undefined || noPurchase);
 
+  // Save: the first press makes a version (named from what changed, ready to retype); on a saved
+  // one, "Save changes" keeps it up to date and "Save as new" adds another beside it.
+  const result = (x: typeof o, none: boolean) => (none ? {} : { profit: Math.round(x.ledger.profit), pct: Math.round(x.ledger.coc * 100) });
+  const saveNew = () => {
+    const v = addVersion(l, { deal, scen: scenId, ...result(o, noPrice) });
+    setActiveId(v.id); setNaming(v.id); onSaved?.(v.name, true);
+  };
+  const save = () => {
+    if (!active) return saveNew();
+    updateVersion(l, active.id, { deal, at: Date.now(), profit: undefined, pct: undefined, ...result(o, noPrice) }); onSaved?.(active.name, false);
+  };
+  const baseResult = useMemo(() => result(outcome(priced, original, {
+    unpriced: [...(def.noCompsFor ? [def.noCompsFor] : []), ...(roi === "no-capacity" ? ["adu" as const] : [])],
+  }), noComps), [priced.Aq, priced.Smax, base, def, noComps]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Escape closes the assumptions first (before the report).
   useEffect(() => {
     if (!adjusting) return;
@@ -137,6 +175,7 @@ export function UpsideReportV2({ l, write, onComps, onGuidelines, over }: {
     <AssumptionsPanel key={scenId}
       p={priced} rec={o.pick} a={deal} onChange={setDeal}
       focus={focus} onFocused={() => setFocus(undefined)} onClose={() => setAdjusting(false)}
+      unsaved={changes} onSave={save} saveLabel={active ? "Save changes" : "Save version"}
       noSales={noComps} noPurchase={buyBasis === "none"}
       estimate={noPrice ? null : {
         pct: Math.round(o.ledger.coc * 100), profit: o.ledger.profit, months: o.pick.months,
@@ -146,13 +185,20 @@ export function UpsideReportV2({ l, write, onComps, onGuidelines, over }: {
   );
 
   return (
-    <div className="bz-up bz-v2" style={{ position: "relative", flex: 1, minHeight: 0, display: "flex", background: "#FDFCFC" }}>
+    <div className={`bz-up bz-v2${readOnly ? " v2-readonly" : ""}`} style={{ position: "relative", flex: 1, minHeight: 0, display: "flex", background: "#FDFCFC" }}>
       <aside className="bz-up-left" aria-label="Property">
         {/* the sheet: the assumptions slide in over the property, in its column */}
         {adjusting && !over ? panel : <PropertyPanel l={l} />}
       </aside>
-      <div className="bz-up-col">
-        <div ref={scroller} className="rp-main no-scrollbar" style={{ overflowY: "auto", overscrollBehavior: "contain" }}>
+      <div className="bz-up-col" style={{ flexDirection: "column" }}>
+        <VersionBar versions={versions} base={baseResult} active={active} changes={changes} readOnly={readOnly}
+          naming={naming} onNamed={() => setNaming(null)}
+          onPick={id => { setActiveId(id); setDealS(versions.find(v => v.id === id)?.deal ?? original); }}
+          onSave={save} onSaveNew={saveNew} onRevert={() => setDealS(active?.deal ?? original)}
+          onRename={(id, name) => updateVersion(l, id, { name })}
+          onRemove={id => { removeVersion(l, id); if (id === activeId) { setActiveId(null); setDealS(original); } }}
+          onEdit={onEdit && edit} />
+        <div ref={scroller} className="rp-main no-scrollbar" style={{ flex: 1, minHeight: 0, overflowY: "auto", overscrollBehavior: "contain" }}>
           <UpsideTab key={scenId}
             parcel={priced} o={o} reading={reading} level={level} a={deal} onDeal={setDeal}
             adjusting={adjusting} onAdjust={adjust} onComps={onComps}

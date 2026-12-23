@@ -17,7 +17,7 @@ export const JOURNEYS: { id: JourneyId; label: string; blurb: string }[] = [
   { id: "onboarding", label: "Onboarding", blurb: "Sign up or log in, the Market Radar, the freebie tour and the paywall" },
   { id: "create", label: "Create new", blurb: "Home with the Create menu: buyer search, area, Underbuilt, comps" },
   { id: "owner", label: "Owner details", blurb: "Unlock an owner's contact details with the monthly allowance" },
-  { id: "reports", label: "Unlock reports", blurb: "Max Build and ROI reports with the monthly allowance, then buy more" },
+  { id: "reports", label: "Unlock reports", blurb: "One report opens Build potential and ROI on a property: monthly allowance, then buy more" },
   { id: "checklist", label: "Get started checklist", blurb: "Make Breezy yours: the four guided tasks on Home" },
 ];
 
@@ -85,6 +85,9 @@ export function screens(j: JourneyId, user: User): Screen[] {
     { key: "rep-in-last", label: "Last report", route: "home", section: "Inactive subscription" },
     { key: "rep-in-out", label: "No reports left · Buy or restart", route: "home", section: "Inactive subscription" },
     { key: "reports", label: "Reports", route: "home" },
+    { key: "roi-edit", label: "ROI, adjusted and not saved", route: "home", section: "Saved ROI reports" },
+    { key: "roi-list", label: "Several versions in Reports", route: "home" },
+    { key: "roi-saved", label: "Saved version, opened from Reports", route: "home" },
   ];
   return [
     { key: "checklist", label: "Get started checklist", route: "home" },
