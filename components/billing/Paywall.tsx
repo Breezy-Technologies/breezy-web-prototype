@@ -605,7 +605,7 @@ export function BillingHost({ onToast }: { onToast: Toast }) {
  *  - none left: Buy reports (1 report $79.90 / 5 reports at $63.90 each), "Added on top of your
  *    monthly plan (resets …). These never expire." with a plan, "One-time purchase…" without one,
  *    where Restart Agents Pro sits beside Buy (→ the Agents Pro paywall → Welcome back to Agents Pro);
- *  - after buying: Reports added, then the same Unlock now.
+ *  - after buying: "n reports added" as a toast at the bottom of the screen, the dialog on Unlock now.
  * Web: a centred dialog over the property (Stripe, not Apple Pay), the steps follow on in place. */
 const UNLOCK = {
   maxBuild: { ic: "ph-target", tint: "rgb(147,89,75)", bg: "rgb(246,236,232)", title: "Build potential for this property", sub: "See what you could build on this lot, with an Underbuilt score.", done: "Build potential" },
@@ -617,7 +617,6 @@ function UnlockSheet({ req, onClose, onToast }: { req: { feature: "maxBuild" | "
   const f = req.feature, u = UNLOCK[f];
   const total = (planOn ? left(f) : 0) + extraOf(s, f);
   const [step, setStep] = useState<"confirm" | "buy" | "welcome">(req.step ?? (total > 0 ? "confirm" : "buy"));
-  const [added, setAdded] = useState(0);
   const [rep, setRep] = useState("rep-1");
   const [busy, setBusy] = useState(false);
   const k = sku(rep);
@@ -634,7 +633,10 @@ function UnlockSheet({ req, onClose, onToast }: { req: { feature: "maxBuild" | "
     setBusy(true);
     setTimeout(() => {
       if (planOn) billing.buy(rep); else billing.buyReports(rep);
-      setBusy(false); setAdded(sku(rep).adds.maxBuild ?? 1); setStep("confirm");
+      // 23 Dec canvas comment: the confirmation sits at the bottom of the screen (a toast, like
+      // mobile's "Reports added" banner), not inside the dialog.
+      const n = sku(rep).adds.maxBuild ?? 1;
+      setBusy(false); setStep("confirm"); onToast(`${n} report${n === 1 ? "" : "s"} added`, "positive");
     }, 800);
   };
   // Restart Agents Pro (no plan): the web paywall, then Welcome back, then back here to unlock.
@@ -694,11 +696,6 @@ function UnlockSheet({ req, onClose, onToast }: { req: { feature: "maxBuild" | "
 
   return (
     <Sheet onClose={onClose} label={u.title} width={460}>
-      {added > 0 && (
-        <span style={{ display: "flex", alignItems: "center", gap: 8, margin: "0 40px 0 0", padding: "10px 14px", borderRadius: 12, background: "rgb(232,243,237)", font: "700 14px/18px var(--font-sans)", color: "rgb(36,110,72)" }}>
-          <i className="ph-fill ph-check-circle" style={{ fontSize: 18 }} />{added} report{added === 1 ? "" : "s"} added
-        </span>
-      )}
       <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 8, textAlign: "center", padding: "8px 8px 4px" }}>
         <span style={{ width: 52, height: 52, borderRadius: 9999, background: u.bg, display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 6 }}><i className={`ph-bold ${u.ic}`} style={{ fontSize: 26, color: u.tint }} /></span>
         <span style={{ font: "700 18px/24px var(--font-sans)", color: INK }}>{u.title}</span>

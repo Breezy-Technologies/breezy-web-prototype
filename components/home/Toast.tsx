@@ -41,7 +41,7 @@ export function Toast({ toast }: { toast: T | null }) {
   if (!toast) return null;
   const c = TONE[toast.tone];
   return (
-    <div key={toast.k} role={toast.tone === "negative" ? "alert" : "status"} style={{ position: "fixed", left: "50%", bottom: 28, zIndex: 220, minWidth: 308, boxSizing: "border-box", display: "flex", alignItems: "center", gap: 8, height: 48, padding: "8px 16px", borderRadius: 16, background: c.bg, backdropFilter: "blur(23px)", boxShadow: "inset 0 0 0 .5px rgba(13,12,12,.16),0 3px 10px rgba(0,0,0,.07)", pointerEvents: "none", animation: "bzToastIn .26s cubic-bezier(.2,.8,.2,1) both" }}>
+    <div key={toast.k} role={toast.tone === "negative" ? "alert" : "status"} style={{ position: "fixed", left: "50%", bottom: 28, zIndex: 1000, /* over dialogs too (23 Dec: "n reports added" shows while the unlock dialog stays open) */ minWidth: 308, boxSizing: "border-box", display: "flex", alignItems: "center", gap: 8, height: 48, padding: "8px 16px", borderRadius: 16, background: c.bg, backdropFilter: "blur(23px)", boxShadow: "inset 0 0 0 .5px rgba(13,12,12,.16),0 3px 10px rgba(0,0,0,.07)", pointerEvents: "none", animation: "bzToastIn .26s cubic-bezier(.2,.8,.2,1) both" }}>
       <ToastIcon tone={toast.tone} />
       <span style={{ font: "400 15px/20px var(--font-sans)", color: c.fg, whiteSpace: "nowrap" }}>{toast.text}</span>
     </div>
