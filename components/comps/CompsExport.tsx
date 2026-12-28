@@ -14,8 +14,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Listing } from "@/lib/fake";
 import { fullPrice, listingDetail, shortPrice } from "@/lib/fake";
-import { type Comp, compDetail, hoodStats, shortDate } from "@/lib/comps";
-import { GREEN, INK, MUTED, Modal, SOLD, ACTIVE, Switch, avg } from "../report/CompsReport";
+import { type Comp, type CompSt, compDetail, compStatus, hoodStats, shortDate } from "@/lib/comps";
+import { GREEN, INK, MUTED, Modal, SOLD, ACTIVE, PENDING, Switch, avg } from "../report/CompsReport";
 import type { CompsSession } from "./useComps";
 
 const EASE = "cubic-bezier(.2,.8,.2,1)";
@@ -257,9 +257,9 @@ const Dollar = ({ v, big }: { v: number; big?: boolean }) => <span><span style={
 
 // ---------- step 2: adjust comps ----------
 function StepComps({ cs, st, set, l, S }: { cs: CompsSession; st: ExportState; set: (f: (s: ExportState) => void, p?: string) => void; l: Listing; S: Specs }) {
-  const [tab, setTab] = useState<"S" | "L">("S");
+  const [tab, setTab] = useState<CompSt>("S");
   const [edit, setEdit] = useState<{ c: Comp | null } | null>(null);
-  const list = tab === "S" ? cs.incSold : cs.incActive;
+  const list = tab === "S" ? cs.incSold : tab === "L" ? cs.incActive : cs.incPending;
   const subjChanged = Object.keys(st.subj).length > 0;
   return <>
     <div style={card}>
@@ -272,12 +272,12 @@ function StepComps({ cs, st, set, l, S }: { cs: CompsSession; st: ExportState; s
     </div>
     <h1 style={{ ...h1, marginTop: 8 }}>Comps</h1>
     <div style={{ display: "flex", gap: 6 }}>
-      {([["S", "Sold", cs.incSold.length, SOLD], ["L", "Active", cs.incActive.length, ACTIVE]] as ["S" | "L", string, number, string][]).map(([k2, t, n, c]) => (
+      {([["S", "Sold", cs.incSold.length, SOLD], ["L", "Active", cs.incActive.length, ACTIVE], ["P", "Pending", cs.incPending.length, PENDING]] as [CompSt, string, number, string][]).map(([k2, t, n, c]) => (
         <button key={k2} onClick={() => setTab(k2)} aria-pressed={tab === k2} style={{ display: "flex", alignItems: "center", gap: 8, height: 40, padding: "0 18px", border: "none", borderRadius: 9999, cursor: "pointer", font: "400 14px/18px var(--font-sans)", color: INK, background: tab === k2 ? "rgb(240,238,237)" : PAPER, boxShadow: tab === k2 ? `inset 0 0 0 1.5px ${INK}` : "inset 0 0 0 .5px rgba(13,12,12,.24)" }}>
           <StatusBadge status={t} size={14} />{t} {n}
         </button>
       ))}
-      {(["Pending", "Expired"]).map(t => <button key={t} disabled title="Not in this data yet" style={{ height: 40, padding: "0 16px", border: "none", borderRadius: 9999, font: "400 14px/18px var(--font-sans)", color: "rgb(170,162,158)", background: PAPER, boxShadow: "inset 0 0 0 .5px rgba(13,12,12,.16)" }}>{t}</button>)}
+      {(["Expired"]).map(t => <button key={t} disabled title="Not in this data yet" style={{ height: 40, padding: "0 16px", border: "none", borderRadius: 9999, font: "400 14px/18px var(--font-sans)", color: "rgb(170,162,158)", background: PAPER, boxShadow: "inset 0 0 0 .5px rgba(13,12,12,.16)" }}>{t}</button>)}
     </div>
     <div style={{ ...card, gap: 0, padding: "4px 20px" }}>
       {list.length === 0 && <span style={{ padding: "18px 0", font: "400 14px/20px var(--font-sans)", color: MUTED }}>No included {tab === "S" ? "sold" : "active"} comps. Include some on the map.</span>}
@@ -528,7 +528,7 @@ function Preview({ cs, l, st, S, fig, step, pulse, refresh, user, onRefresh, onD
 
   const th = st.theme === "breezy" ? { band: "rgb(243,233,229)", accent: "rgb(147,89,75)", ink: INK } : st.theme === "branded" ? { band: "rgb(40,44,50)", accent: "rgb(86,94,104)", ink: PAPER } : { band: PAPER, accent: INK, ink: INK };
   const d = listingDetail(l);
-  const comps = [...cs.incSold, ...cs.incActive];
+  const comps = [...cs.incSold, ...cs.incActive, ...cs.incPending];
   const hood = useMemo(() => hoodStats(l.lat, l.lng), [l.lat, l.lng]);
   const feats = st.subjFeats ?? l.feats;
   const today = new Date();
@@ -596,7 +596,7 @@ function Preview({ cs, l, st, S, fig, step, pulse, refresh, user, onRefresh, onD
                 <table style={{ width: "100%", borderCollapse: "collapse", marginTop: 14, font: "400 12px/16px var(--font-sans)" }}>
                   <thead><tr>{["Address", "Status", "Price", "$/ft²", "Bd / Ba", "ft²", "Lot ft²", "Built", "Dist."].map(t => <th key={t} style={{ textAlign: "left", padding: "8px 6px", color: MUTED, fontWeight: 700, boxShadow: "inset 0 -1px 0 rgba(13,12,12,.14)" }}>{t}</th>)}</tr></thead>
                   <tbody>{comps.map(c => { const s = { ...compSpecs(c), ...st.comps[c.i] }, dd = compDetail(c); return (
-                    <tr key={c.i}>{[c.addr, c.st === "S" ? "Sold" : "Active", shortPrice(dd.sold || dd.listed), `$${k(c.ppsf)}`, `${s.beds} / ${s.baths}`, k(s.sqft), k(s.lotAc * 43560), s.built, `${c.mi.toFixed(2)} mi`].map((v, j) => <td key={j} style={{ padding: "8px 6px", boxShadow: "inset 0 -.5px 0 rgba(13,12,12,.1)", whiteSpace: "nowrap" }}>{v}</td>)}</tr>
+                    <tr key={c.i}>{[c.addr, compStatus(c), shortPrice(dd.sold || dd.listed), `$${k(c.ppsf)}`, `${s.beds} / ${s.baths}`, k(s.sqft), k(s.lotAc * 43560), s.built, `${c.mi.toFixed(2)} mi`].map((v, j) => <td key={j} style={{ padding: "8px 6px", boxShadow: "inset 0 -.5px 0 rgba(13,12,12,.1)", whiteSpace: "nowrap" }}>{v}</td>)}</tr>
                   ); })}</tbody>
                 </table>
               ) : (
@@ -610,7 +610,7 @@ function Preview({ cs, l, st, S, fig, step, pulse, refresh, user, onRefresh, onD
                           <span style={{ font: "700 15px/20px var(--font-sans)" }}>{shortPrice(dd.sold || dd.listed)}</span>
                         </div>
                         <span style={{ font: "400 12px/16px var(--font-sans)", color: MUTED }}>
-                          <span style={{ display: "inline-flex", verticalAlign: "-2px", marginRight: 6 }}><StatusBadge status={c.st === "S" ? "Sold" : "Active"} size={12} /></span>
+                          <span style={{ display: "inline-flex", verticalAlign: "-2px", marginRight: 6 }}><StatusBadge status={compStatus(c)} size={12} /></span>
                           {c.st === "S" && dd.soldOn ? `Sold ${shortDate(dd.soldOn)}` : `Listed ${shortDate(dd.listedOn)}`} · {s.beds} bd · {s.baths} ba · {k(s.sqft)} ft² · {k(s.lotAc * 43560)} ft² lot · Built {s.built} · {c.mi.toFixed(2)} mi · ${k(c.ppsf)}/ft²
                         </span>
                         {note && <div style={{ marginTop: 8, padding: "10px 12px", borderRadius: 8, background: "rgb(247,245,244)", boxShadow: `inset 2px 0 0 ${th.accent}`, font: "400 13px/19px var(--font-sans)", whiteSpace: "pre-wrap" }}>{note}</div>}

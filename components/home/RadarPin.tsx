@@ -13,6 +13,7 @@ import { Listing, shortPrice } from "@/lib/fake";
 import { ledger, upsideOf } from "@/lib/roi";
 import { pulseColor } from "@/lib/pinColors";
 import { useMapCtx } from "../map/MapProvider";
+import { UNREAD } from "../Unread";
 
 export type RadarKind = "ub" | "drop" | "exp" | "roi" | "wd" | "stale" | "soon" | "bom" | "near" | "comps" | "foreclosure";
 const MARKER: Record<RadarKind, { src: string; shadow: boolean; icon: string }> = {
@@ -62,7 +63,7 @@ export function radarLabel(l: Listing): string {
   }
 }
 
-export function RadarPin({ l, kind, label, dark, pulse }: { l: Listing; kind: RadarKind; label: string; dark: boolean; pulse: boolean }) {
+export function RadarPin({ l, kind, label, dark, pulse, bell }: { l: Listing; kind: RadarKind; label: string; dark: boolean; pulse: boolean; /** Alerts are on for this home (saved property). */ bell?: boolean }) {
   const mk = MARKER[kind];
   // Satellite (1 Dec review: "nothing's pulsating here"): the soft pulse vanished in the
   // photo, so there it's stronger, with a white edge on the ring.
@@ -92,7 +93,7 @@ export function RadarPin({ l, kind, label, dark, pulse }: { l: Listing; kind: Ra
         marginTop: -2, height: 20, display: "flex", alignItems: "center", padding: "0 8px", borderRadius: 9999, whiteSpace: "nowrap",
         background: "var(--paper)", boxShadow: PIN_SHADOW,
         font: "700 12px/1.26 var(--font-sans)", letterSpacing: ".25px", color: "rgb(18,18,18)",
-      }}>{label}</span>}
+      }}>{label}{bell && <i className="ph-fill ph-bell" title="Alerts on" aria-label="Alerts on" style={{ marginLeft: 5, fontSize: 12, color: UNREAD }} />}</span>}
     </span>
   );
 }

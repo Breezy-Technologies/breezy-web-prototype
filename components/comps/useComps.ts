@@ -10,7 +10,7 @@
 // mode) is kept per property for the session, so reopening comps finds it as it was.
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Listing } from "@/lib/fake";
-import { type Comp, type CompArea, DEFAULT_RADIUS, compDetail, compPool, compsFor, filtersAllowSold } from "@/lib/comps";
+import { type Comp, type CompArea, DEFAULT_RADIUS, compDetail, type CompSet, compPool, compsFor, filtersAllowSold } from "@/lib/comps";
 import type { Filters } from "@/lib/filters";
 import { LOTS } from "@/lib/silverlake";
 import { avg, myEstimates } from "../report/CompsReport";
@@ -66,11 +66,12 @@ export function useComps(l0: Listing | null, reveal: boolean, F?: Filters) {
   // The search's filters (the filter bar over the subject) and the radius: changing either
   // runs the comps search again and the comps arrive again, one by one.
   const pk = (area ? JSON.stringify(area) : s.radius) + "|" + JSON.stringify(F || null) + "|" + JSON.stringify(s.subj || null);
-  const base = useMemo(() => (l && !manual ? compsFor(l, s.radius, F, area) : { sold: [] as Comp[], active: [] as Comp[] }), [key, pk, manual]); // eslint-disable-line react-hooks/exhaustive-deps
-  const pool = useMemo(() => (l ? compPool(l, s.radius, F, area) : { sold: [], active: [] }), [key, pk]); // eslint-disable-line react-hooks/exhaustive-deps
+  const base = useMemo<CompSet>(() => (l && !manual ? compsFor(l, s.radius, F, area) : { sold: [], active: [], pending: [] }), [key, pk, manual]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pool = useMemo<CompSet>(() => (l ? compPool(l, s.radius, F, area) : { sold: [], active: [], pending: [] }), [key, pk]); // eslint-disable-line react-hooks/exhaustive-deps
   const sold = [...base.sold, ...s.added.filter(c => c.st === "S")];
   const active = [...base.active, ...s.added.filter(c => c.st === "L")];
-  const all = [...sold, ...active];
+  const pending = [...base.pending, ...s.added.filter(c => c.st === "P")];
+  const all = [...sold, ...active, ...pending];
   const total = all.length;
 
   // The AI comps job (BREEZY-7769, Tao / JD 9 Dec): while it runs, the service only says
@@ -79,8 +80,8 @@ export function useComps(l0: Listing | null, reveal: boolean, F?: Filters) {
   // final set and the estimate exist only when the job ends. So a run streams every
   // candidate checked (the final comps and the ones it will drop, in a fixed hashed
   // order), then settles (match % fills in, the dropped ones fold away), then is done.
-  const dropped = useMemo(() => (manual ? [] : [...pool.sold, ...pool.active].filter(c => !base.sold.some(x => x.i === c.i) && !base.active.some(x => x.i === c.i))), [pool, base, manual]);
-  const stream = useMemo(() => [...base.sold, ...base.active, ...dropped].map(c => ({ c, h: (Math.imul(c.i + 7, 2654435761) >>> 0) % 1000 })).sort((a, b) => a.h - b.h).map(x => x.c), [base, dropped]);
+  const dropped = useMemo(() => (manual ? [] : [...pool.sold, ...pool.active, ...pool.pending].filter(c => ![...base.sold, ...base.active, ...base.pending].some(x => x.i === c.i))), [pool, base, manual]);
+  const stream = useMemo(() => [...base.sold, ...base.active, ...base.pending, ...dropped].map(c => ({ c, h: (Math.imul(c.i + 7, 2654435761) >>> 0) % 1000 })).sort((a, b) => a.h - b.h).map(x => x.c), [base, dropped]);
   const N = stream.length;
   const step = Math.max(110, Math.min(REVEAL_STEP, 6200 / Math.max(1, N)));
 
@@ -120,19 +121,20 @@ export function useComps(l0: Listing | null, reveal: boolean, F?: Filters) {
   const isOn = (c: Comp) => !s.excl.has(c.i);
   const toggle = (c: Comp) => set(x => { if (x.excl.has(c.i)) x.excl.delete(c.i); else x.excl.add(c.i); });
   const add = (c: Comp) => set(x => { if (!x.added.some(a => a.i === c.i)) x.added = [...x.added, c]; });
-  const candidates = [...pool.sold, ...pool.active].filter(c => !all.some(x => x.i === c.i)).slice(0, manual ? 24 : 8);
+  const candidates = [...pool.sold, ...pool.active, ...pool.pending].filter(c => !all.some(x => x.i === c.i)).slice(0, manual ? 24 : 8);
 
   // Averages over the included comps, once the job is done: no running estimate (JD: a
   // running sold $/ft² × ft² wouldn't match the real one and would jump at the end).
   const incSold = done ? sold.filter(isOn) : [];
   const incActive = done ? active.filter(isOn) : [];
+  const incPending = done ? pending.filter(isOn) : [];
   const homePsf = avg(incSold.filter(c => c.sqft > 0).map(c => c.ppsf));
   const lotPsf = avg(incSold.map(c => compDetail(c).perLot));
   const vacant = !!l && !(l.sqft > 0);
   const lotFt = l ? Math.round(l.lotAc * 43560) : 0;
   const lotMode = s.byLot || vacant;
   const homePrice = !l ? 0 : lotMode ? lotPsf * lotFt : homePsf * l.sqft;
-  const average = avg([...incSold, ...incActive].map(compPrice));
+  const average = avg([...incSold, ...incActive, ...incPending].map(compPrice));
 
   const [mine, setMineS] = useState<number | undefined>(undefined);
   useEffect(() => { setMineS(key ? myEstimates.get(key) : undefined); }, [key]);
@@ -152,14 +154,14 @@ export function useComps(l0: Listing | null, reveal: boolean, F?: Filters) {
     find: () => { set(x => { x.manual = false; x.added = []; }); setRv({ key, n: 0, long: true, done: false }); },
     /** Radius ↔ Custom: Custom starts drawing; Radius drops the drawn area. */
     setCustom: (on: boolean) => set(x => { x.custom = on; x.area = null; x.added = []; }),
-    setArea: (a: CompArea) => set(x => { x.area = a; x.added = []; }), sold, active, all, total, ready, loading, intro, isReady, manual,
+    setArea: (a: CompArea) => set(x => { x.area = a; x.added = []; }), sold, active, pending, all, total, ready, loading, intro, isReady, manual,
     done, settling, checked, checkedOf: N, isFinal: (c: Comp) => finalIds.has(c.i), notUsed,
     /** Hand the picking to the AI after starting by hand: the comps run with the long intro. */
     letAiPick: () => { set(x => { x.manual = false; }); setRv({ key, n: 0, long: true, done: false }); }, isOn, toggle, add, candidates,
     hideExcl: s.hideExcl, setHideExcl: (v: boolean) => set(x => { x.hideExcl = v; }),
     byLot: s.byLot, setByLot: (v: boolean) => set(x => { x.byLot = v; }),
     radius: s.radius, setRadius: (r: number) => set(x => { x.radius = r; x.added = []; }), soldAllowed: filtersAllowSold(F),
-    incSold, incActive, homePsf, lotPsf, vacant, lotFt, lotMode, homePrice, average,
+    incSold, incActive, incPending, homePsf, lotPsf, vacant, lotFt, lotMode, homePrice, average,
     mine, setMine, hoverC, setHoverC, focusC, focus: (i: number) => setFocusC({ i, t: Date.now() }),
   };
 }

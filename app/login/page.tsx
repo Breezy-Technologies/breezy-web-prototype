@@ -177,7 +177,7 @@ export default function LoginPage() {
         </aside>
       )}
       {scan.sweep && <RadarOnce {...scan.sweep} />}
-      {live && <OppPins pulse items={scan.opps} shown={(_, i) => i < scan.n} lit={l => !scan.hover || l.opp === scan.hover} />}
+      {live && <OppPins items={scan.opps} shown={(_, i) => i < scan.n} lit={l => !scan.hover || l.opp === scan.hover} />}
 
       {/* Demo: approve from a simulated iPhone on this laptop (BroadcastChannel), or a real one on the same Wi-Fi in dev. */}
       {!approved && (

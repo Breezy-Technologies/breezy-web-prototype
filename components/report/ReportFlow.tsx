@@ -174,7 +174,7 @@ export function ReportFlow({ l, kind: kind0, navW, cached, back = "Back to map",
   const ri = done ? rows.length - 1 : Math.min(step, n - 1);
   const upGross = useMemo(() => (kind === "roi" ? upsideOf(l).sc.rec.gross : 0), [l, kind]);
   const cps = compsFor(l);
-  const doneTitle = { comps: `${cps.sold.length} sold and ${cps.active.length} active\nproperties found`, ub: "Your report is ready", roi: `This property could\nbe worth ${shortPrice(upGross)}`, reno: "Your comps are ready" }[kind];
+  const doneTitle = { comps: `${cps.sold.length} sold and ${cps.active.length + cps.pending.length} listed\nproperties found`, ub: "Your report is ready", roi: `This property could\nbe worth ${shortPrice(upGross)}`, reno: "Your comps are ready" }[kind];
   const loading = phase === "run" || phase === "done";
 
   // Paywall (Nimbus): Max Build / ROI reports are metered per property. Opening one spends

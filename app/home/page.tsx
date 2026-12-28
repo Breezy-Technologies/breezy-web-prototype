@@ -49,7 +49,6 @@ import { JOURNEYS, PHONE_MAP, landing as handoffLanding, phoneContinue, phoneSes
 import { Checklist, Coach, CoachStep, EarnedToast } from "@/components/home/GetStarted";
 import { RadarAlerts } from "@/components/home/RadarAlerts";
 import { HomeTour } from "@/components/home/HomeTour";
-import { RadarPrompt } from "@/components/home/RadarPrompt";
 import { PRICING } from "@/lib/pricing.config";
 import { journeyAt, readJourney, takeJourneyParam } from "@/lib/protoJourneys";
 import { FirstSearchCelebration, claimFirstSearch } from "@/components/home/FirstSearch";
@@ -490,7 +489,7 @@ export default function HomeWeb() {
   // Comps mode: the detail panel (now the subject) drops under the filter bar.
   const DETAIL_TOP = compsShift && !setup ? BAR_BOTTOM : GAP;
   const fCount = useMemo(() => { const d = fDims(fs.f); return (Object.keys(d) as (keyof typeof d)[]).filter(k => d[k].on && !(k === "price" && d.status.on)).length; }, [fs.f]);
-  const compCount = (F: Filters) => { if (!sel) return 0; const x = compsFor(asReviewed(sel), cm.radius, F, cm.area); return x.sold.length + x.active.length; };
+  const compCount = (F: Filters) => { if (!sel) return 0; const x = compsFor(asReviewed(sel), cm.radius, F, cm.area); return x.sold.length + x.active.length + x.pending.length; };
   const selKey = sel ? `${sel.id}|${sel.addr}` : "";
   // Another property (pin, parcel, saved home) leaves comps.
   useEffect(() => {
@@ -825,7 +824,6 @@ export default function HomeWeb() {
     try { sessionStorage.setItem("bz-signup", "paywall"); } catch {} signupPaywall(400);
   };
   const [tourAt, setTourAt] = useState(0);
-  const [radarPrompt, setRadarPrompt] = useState(false);
   // Trial ended or churned (16 Dec sync, Jimsy): the entry paywall below (gate "lapsed") comes up on
   // each session's first visit, with its × into exploration mode. The Journeys panel's locked
   // returning user opens it directly.
@@ -1048,7 +1046,7 @@ export default function HomeWeb() {
   // ---- the Journeys panel (components/JourneyPanel): jump to any Home screen of a journey ----
   const journeyGo = (k: string) => {
     const feed = forYou.length ? forYou : listings, nth = (i: number) => feed[i % Math.max(1, feed.length)];
-    const reset = () => { setHomeTour(false); setRadarAsk(null); setRadarPrompt(false); paywall.close(); getStarted.end(); getStarted.show(false); setSearchStart(false); setBuyerWiz(false); if (rp.open) rp.close(); closeDetail(); setView("home"); setSearching(false); };
+    const reset = () => { setHomeTour(false); setRadarAsk(null); paywall.close(); getStarted.end(); getStarted.show(false); setSearchStart(false); setBuyerWiz(false); if (rp.open) rp.close(); closeDetail(); setView("home"); setSearching(false); };
     const signup = (st: string | null) => { try { if (st) sessionStorage.setItem("bz-signup", st); else sessionStorage.removeItem("bz-signup"); } catch {} };
     const onPlan = () => { if (!ent.planOn) billing.preset("trial"); };
     const open = (l: Listing | undefined, then?: (l: Listing) => void) => { if (!l) return; openListing(l.id); if (then) setTimeout(() => then(l), 1100); };
@@ -1072,9 +1070,8 @@ export default function HomeWeb() {
       case "welcome-back":
         signup(null);
         if (readJourney().plan === "locked") { billing.preset("expired"); lapsedPaywall(400); }
-        else { billing.preset("trial"); showToast(`Welcome back, ${user.name.split(" ")[0]}`, "positive"); let set = false; try { set = !!sessionStorage.getItem("bz-radar-set"); } catch {} if (!set) setTimeout(() => setRadarPrompt(true), 1400); }
+        else { billing.preset("trial"); showToast(`Welcome back, ${user.name.split(" ")[0]}`, "positive"); } // no Market Radar set-up: they built it on the iPhone (28 Dec, Feng)
         break;
-      case "radar-prompt": signup(null); setRadarPrompt(true); break;
       case "free-browse": billing.preset("expired"); showToast("Free browsing · Search, the map and your saved work stay open. Reports, owner contacts and AI need Agents Pro.", "neutral"); break;
       // Create new
       case "home": break;
@@ -1289,7 +1286,6 @@ export default function HomeWeb() {
       <Checklist left={navW + 12} onStart={startTask} />
       {tip && <HandoffTip tip={tip} onTour={tip.onTour} onClose={() => setTip(null)} />}
       {homeTour && view === "home" && !sel && <HomeTour key={tourAt} startAt={tourAt} items={forYou} onHover={setHoverId} onDone={homeTourDone} mapLeft={GAP + COL + GAP} />}
-      {radarPrompt && <RadarPrompt area={place.name} onClose={() => setRadarPrompt(false)} onGo={() => { setRadarPrompt(false); router.push("/onboarding?j=builder-returning"); }} />}
       {radarAsk && <RadarAlerts email={user.email} area={radarAsk.area} n={radarAsk.n} onDone={radarDone} />}
       {welcome && <WelcomeWeb {...welcome} onContinue={() => { setWelcome(null); welcome.after?.(); }} onTour={() => { setWelcome(null); showAround(); }} />}
       <EarnedToast onNext={startTask} hold={!!firstSearch} />

@@ -8,7 +8,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Listing, OppType, fullPrice } from "@/lib/fake";
 import { EXTERIORS } from "@/lib/photos";
-import { ALERT_DEFS, AlertSet, CLIENT_PHOTOS, SavedProp, SavedSearch, forTxt, initials, useSaved } from "@/components/SavedState";
+import { ALERT_DEFS, CLIENT_PHOTOS, SavedProp, SavedSearch, forTxt, initials, useSaved } from "@/components/SavedState";
 import { PickedFooter } from "./Saved";
 import { ForYouFeed } from "./ForYouFeed";
 import { ColsToggle } from "./LeftPanel";
@@ -26,9 +26,6 @@ const ALERT_CHIP: Record<string, [string, string]> = {
   stale: ["ph-timer", "rgb(44,136,181)"], refresh: ["ph-arrows-clockwise", "rgb(44,136,181)"], seller: ["ph-camera", "rgb(147,89,75)"], any: ["ph-pulse", "rgb(44,136,181)"],
 };
 const ALERT_LABEL: Record<string, string> = { ...Object.fromEntries(ALERT_DEFS.map(d => [d[0], d[1]])), any: "Any activity" };
-// Seed saved properties come without alerts; give each a stable demo set so the chips show.
-const SEED_ALERTS: string[][] = [["bump"], ["drop", "status"], ["status"], ALERT_DEFS.map(d => d[0]), ["stale"], ["refresh"]];
-const alertKinds = (a?: AlertSet | null) => ALERT_DEFS.map(d => d[0]).filter(k => a?.[k]);
 // The latest update, worded for the alert that fired (mobile copy).
 function alertUpdate(kind: string, l: Listing): string {
   const h = Math.abs(l.id * 7 + l.addr.length), pr = fullPrice(l.price);
@@ -156,7 +153,7 @@ function PropRow({ x, hover, onEnter, onLeave, onOpen, onDel }: { x: PropItem; h
       {/* The latest update, as on mobile. The red dot stays only until the property is opened (web read rule). */}
       {x.kinds.length > 0 && (
         <div style={{ display: "flex", alignItems: "center", gap: 8, height: 36, padding: "0 12px", borderRadius: 10, background: "rgb(246,242,240)" }}>
-          {!x.viewed && <UnreadDot />}
+          {!x.viewed && <NewTag />}
           <span style={{ flex: 1, minWidth: 0, font: "400 13px/18px var(--font-sans)", letterSpacing: ".25px", color: "rgb(48,42,40)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{x.status}</span>
           <span style={{ flex: "none", font: "400 12px/16px var(--font-sans)", letterSpacing: ".25px", color: "rgb(98,90,89)" }}>{x.when}</span>
         </div>
@@ -237,8 +234,7 @@ export function HomeCard({ name, area, forYou, seen, onOpen, onHover, onOpenSear
   // Alert types: the ones set on the property, else a demo set for the seeds. The update line
   // is worded for one of them (stable per property).
   const props: PropItem[] = savedState ? [] : sorted(sv.props.map((p, k) => {
-    const set = alertKinds(sv.alerts[p.key]);
-    const kinds = set.length ? set : p.seed ? SEED_ALERTS[k % SEED_ALERTS.length] : [];
+    const kinds = sv.alertKinds[p.key] || [];
     const fired = kinds[Math.abs(p.l.id) % Math.max(1, kinds.length)];
     return { key: "p:" + p.key, l: p.l, status: fired ? alertUpdate(fired, p.l) : "", when: PROP_WHEN[Math.min(k, PROP_WHEN.length - 1)], viewed: !!p.viewed, kinds };
   }));

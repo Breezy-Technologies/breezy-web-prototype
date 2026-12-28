@@ -23,7 +23,8 @@ import { ANCHOR_STYLE, useAnchors } from "@/components/map/anchors";
 import { RadarPin, radarLabel } from "@/components/home/RadarPin";
 import { GAZETTEER, isCovered } from "@/lib/places";
 import { journeyAt, readJourney, takeJourneyParam } from "@/lib/protoJourneys";
-import { Listing, OPP, OppType, fullPrice, listingDetail, shortPrice } from "@/lib/fake";
+import { Listing, OPP, OppType, areaListings, fullPrice, listingDetail, shortPrice } from "@/lib/fake";
+import { loadUsLand, onUsLand } from "@/lib/usLand";
 import { ledger, siteOf, upsideOf } from "@/lib/roi";
 import { billing } from "@/lib/billing";
 import { ringBBox, metersPerDegLat, metersPerDegLng } from "@/lib/geo";
@@ -63,6 +64,9 @@ const titleS: React.CSSProperties = { font: "300 36px/1.14 var(--font-sans)", le
 const bodyS: React.CSSProperties = { font: "400 16px/23px var(--font-sans)", color: "var(--fg-2)", textWrap: "pretty" } as React.CSSProperties;
 const smallS: React.CSSProperties = { font: "400 13px/18px var(--font-sans)", color: "var(--fg-2)" };
 
+/** The scan covers this far round the market picked, and lists at most this many homes per signal (28 Dec). */
+const SCAN_MILES = 20, MAX_PER_SIGNAL = 8;
+
 export default function Onboarding() {
   const router = useRouter();
   const { map, ready, setInset, setHeat, setAreaRings } = useMapCtx();
@@ -76,17 +80,14 @@ export default function Onboarding() {
   // ---- the journey selector (components/JourneyPanel): jump to any screen ----
   const [jk, setJk] = useState(0); // remounts the step so its starting state applies
   const [jv, setJv] = useState<{ landing?: "others" | "breezy"; building?: boolean; sent?: boolean }>({});
-  /** A returning user personalizing their radar from Home: builder → ready → back to Home, no sign-up. */
-  const [returning, setReturning] = useState(false);
   /** The market picked is outside coverage (California + Dallas). */
   const [errPlace, setErrPlace] = useState<string | null>(null);
   const jump = (k: string) => {
-    setReturning(k === "builder-returning"); setErrPlace(null); setJv({}); setJk(n => n + 1);
+    setErrPlace(null); setJv({}); setJk(n => n + 1);
     if (k === "landing-others") { setJv({ landing: "others" }); setStep("landing"); }
     else if (k === "landing") { setJv({ landing: "breezy" }); setStep("landing"); }
     else if (k === "market-err") { setErrPlace("Austin, Texas"); setStep("market"); }
     else if (k === "building") { const all: Partial<Record<SigK, boolean>> = {}; SIGNALS.forEach(x => { all[x.k] = true; }); setAns(all); setJv({ building: true }); setStep("builder"); }
-    else if (k === "builder-returning") setStep("builder");
     else if (k === "code") { setJv({ sent: true }); setStep("signup"); }
     else if ((STEPS as readonly string[]).includes(k)) setStep(k as Step);
   };
@@ -99,10 +100,10 @@ export default function Onboarding() {
   useEffect(() => {
     const key = step === "landing" ? (jv.landing === "others" ? "landing-others" : "landing")
       : step === "market" && errPlace ? "market-err"
-      : step === "builder" ? (returning ? "builder-returning" : jv.building ? "building" : "builder")
+      : step === "builder" ? (jv.building ? "building" : "builder")
       : step === "signup" && jv.sent ? "code" : step;
     journeyAt(`onboarding:${key}`);
-  }, [step, errPlace, returning, jv]);
+  }, [step, errPlace, jv]);
 
   useEffect(() => { setInset({ left: 0, top: 0, radius: 0 }); }, [setInset]);
   // Recording mode: ?step=<radar | cards | …> starts a take on that step (/reel lists them).
@@ -115,7 +116,7 @@ export default function Onboarding() {
   // Opportunities = the first 24 listings, ordered by angle so the radar sweep reveals them clockwise.
   // More room between the pins (18 Dec toolbar comment, "for the sake of the prototype"): a
   // home is kept only if it's at least MIN_GAP m from the ones already kept, so labels don't pile up.
-  const opps = useMemo(() => {
+  const near = useMemo(() => {
     const c = app.place.center, kx = metersPerDegLng(c[1]), MIN_GAP = 400;
     const L: Listing[] = [];
     for (const l of app.listings) {
@@ -125,6 +126,28 @@ export default function Onboarding() {
     return L.map(l => ({ l, a: (Math.atan2(l.lng - c[0], l.lat - c[1]) * 180) / Math.PI + 360 }))
       .sort((a, b) => (a.a % 360) - (b.a % 360)).map(x => x.l);
   }, [app.listings, app.place]);
+
+  // From the scan on (28 Dec, Tao / William, BREEZY-8764): the market is SCAN_MILES round the place
+  // picked, with at most MAX_PER_SIGNAL homes per signal, spread over the circle. So the
+  // neighborhood's outline isn't drawn (most homes are outside it) and copy says "around".
+  const scanning = step !== "landing" && step !== "market";
+  const [land, setLand] = useState(false); // the coast, so no home lands in the sea
+  useEffect(() => { loadUsLand().then(() => setLand(true)); }, []);
+  const wide = useMemo(() => {
+    const c = app.place.center, kx = metersPerDegLng(c[1]), R = SCAN_MILES * 1609.34, GAP = 2500;
+    const dx = R / kx, dy = R / metersPerDegLat;
+    const inside = (l: Listing) => onUsLand(l.lng, l.lat) && Math.hypot((l.lng - c[0]) * kx, (l.lat - c[1]) * metersPerDegLat) <= R;
+    const pool = [...app.listings, ...areaListings([], [c[0] - dx, c[1] - dy, c[0] + dx, c[1] + dy], 420)].filter(inside);
+    const L: Listing[] = [], per: Partial<Record<OppType, number>> = {}, ids = new Set<number>();
+    for (const l of pool) {
+      if ((per[l.opp] || 0) >= MAX_PER_SIGNAL || ids.has(l.id)) continue;
+      if (L.some(o => Math.hypot((o.lng - l.lng) * kx, (o.lat - l.lat) * metersPerDegLat) < GAP)) continue;
+      ids.add(l.id); per[l.opp] = (per[l.opp] || 0) + 1; L.push(l);
+    }
+    return L.map(l => ({ l, a: (Math.atan2((l.lng - c[0]) * kx, (l.lat - c[1]) * metersPerDegLat) * 180) / Math.PI + 360 }))
+      .sort((a, b) => (a.a % 360) - (b.a % 360)).map(x => x.l);
+  }, [app.listings, app.place, land]); // eslint-disable-line react-hooks/exhaustive-deps
+  const opps = scanning ? wide : near;
 
   // ---- picks (the Market Radar builder) ----
   const [ans, setAns] = useState<Partial<Record<SigK, boolean>>>({});
@@ -141,10 +164,10 @@ export default function Onboarding() {
   };
   useEffect(() => {
     if (!map || !ready) return;
-    setAreaRings(step === "landing" || step === "market" ? null : app.rings);
+    setAreaRings(null);
     setHeat("none");
     fitArea(PAD + pw + 40, 900);
-  }, [step, ready, app.rings, app.place.id, pw]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [step, ready, opps, app.place.id, pw]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- scan: the radar sweep reveals the pins, then the flow moves on by itself ----
   const [rN, setRN] = useState(0);
@@ -185,15 +208,6 @@ export default function Onboarding() {
     router.push("/home");
   };
 
-  /** A returning user's radar: saved, then straight back to Home (they already have an account). */
-  const finishReturning = () => {
-    const picks: Partial<Record<OppType, boolean>> = {};
-    SIGNALS.forEach(s => { if (s.k !== "owner" && ans[s.k]) picks[s.k] = true; });
-    app.setPicks(picks); app.finishOnboarding();
-    try { sessionStorage.removeItem("bz-signup"); sessionStorage.setItem("bz-radar-set", "1"); } catch {}
-    router.push("/home");
-  };
-
   const pickSL = async () => { const sl = GAZETTEER.find(p => p.id === "sl")!; await app.choosePlace(sl); go("scan"); };
 
   return (
@@ -210,16 +224,16 @@ export default function Onboarding() {
 
       {step === "market" && (errPlace
         ? <MarketErr place={errPlace} onBack={() => setErrPlace(null)} onSilverLake={pickSL} />
-        : <Where style={{ ...panelS(), justifyContent: "center", gap: 22 }} title="Where's your market?" body="We'll show you properties within a 1.5 mile radius." onPick={async p => { if (!isCovered(p)) { setErrPlace(p.label); return; } await app.choosePlace(p); go("scan"); }} />
+        : <Where style={{ ...panelS(), justifyContent: "center", gap: 22 }} title="Where's your market?" body="We'll scan for opportunities within a 20 mile radius." onPick={async p => { if (!isCovered(p)) { setErrPlace(p.label); return; } await app.choosePlace(p); go("scan"); }} />
       )}
 
       {step === "scan" && <Scan opps={opps} n={rN} counts={counts} area={app.place.name} onNext={() => go("builder")} onBack={back} />}
 
-      {step === "builder" && <Builder key={jk} startBuilding={jv.building} opps={opps} all={app.listings} area={app.place.name} ans={ans} setAns={setAns} onDone={() => go("ready")} onBack={back} />}
+      {step === "builder" && <Builder key={jk} startBuilding={jv.building} opps={opps} area={app.place.name} ans={ans} setAns={setAns} onDone={() => go("ready")} onBack={back} />}
 
       {step === "ready" && <>
         {/* For this step only, the pins turn into alert bells, as on mobile (18 Dec toolbar comment). */}
-        <BellPins items={opps} on={onTypes} />
+        <BellPins compact items={opps} on={onTypes} />
         {/* The mobile panel (18 Dec toolbar comment: match it): the photos on a sand card with the
             count, the title and line centred, Show me opportunities. */}
         <div style={{ ...panelS(), justifyContent: "center", alignItems: "stretch", textAlign: "center", gap: 18 }}>
@@ -232,17 +246,17 @@ export default function Onboarding() {
           </div>
           <span style={{ ...titleS, fontSize: 32, marginTop: 10 }}>Your next opportunity won&apos;t wait</span>
           <span style={bodyS}>Market Radar watches for them and tells you when it&apos;s time to make the call.</span>
-          <button className="btn-dark" style={{ height: 52, marginTop: 8 }} onClick={() => (returning ? finishReturning() : go("signup"))}>Show me opportunities</button>
+          <button className="btn-dark" style={{ height: 52, marginTop: 8 }} onClick={() => go("signup")}>Show me opportunities</button>
         </div>
       </>}
 
       {step === "signup" && <>
-        <OppPins pulse items={opps} shown={() => true} lit={onTypes} labels />
+        <OppPins calm items={opps} shown={() => true} lit={onTypes} />
         <SignUp key={jk} startSent={jv.sent} onBack={back} onDone={v => { setVia(v); go("name"); }} />
       </>}
 
       {step === "name" && <>
-        <OppPins items={opps} shown={() => true} lit={onTypes} />
+        <OppPins calm items={opps} shown={() => true} lit={onTypes} />
         <NameStep prefill={via === "email" ? null : app.user.name} onBack={back} onDone={() => finish()} />
       </>}
 
@@ -471,7 +485,7 @@ function Scan({ opps, n, counts, area, onNext, onBack }: { opps: Listing[]; n: n
   useEffect(() => { if (done) return; const id = setInterval(() => setLine(i => (i + 1) % LINES.length), 900); return () => clearInterval(id); }, [done]); // eslint-disable-line react-hooks/exhaustive-deps
   return <>
     <RadarSweep active={!done} />
-    <OppPins pulse items={opps} shown={(_, i) => i < n} labels={done} />
+    <OppPins calm items={opps} shown={(_, i) => i < n} />
     <div style={{ ...panelS(), gap: 18 }}>
       <BackBtn onClick={onBack} />
       <span style={{ display: "flex", alignItems: "center", gap: 8, font: "700 13px/16px var(--font-sans)", color: "var(--clay-dark)" }}><i className="ph-bold ph-navigation-arrow" />{area}</span>
@@ -483,8 +497,8 @@ function Scan({ opps, n, counts, area, onNext, onBack }: { opps: Listing[]; n: n
         <span key={line} style={{ ...bodyS, animation: "fadeIn .3s ease both" }}>{LINES[line]}</span>
         <span style={{ height: 6, borderRadius: 9999, background: "rgba(13,12,12,.06)", overflow: "hidden" }}><span style={{ display: "block", height: "100%", width: `${(n / Math.max(1, opps.length)) * 100}%`, background: "var(--clay)", transition: "width .3s" }} /></span>
       </> : <>
-        <span style={{ ...titleS, animation: "riseIn .4s ease both" }}>{opps.length} opportunities in {area}</span>
-        <span style={bodyS}>Personalize your Market Radar to find the best opportunities in your neighborhood.</span>
+        <span style={{ ...titleS, animation: "riseIn .4s ease both" }}>{opps.length} opportunities around {area}</span>
+        <span style={bodyS}>Personalize your Market Radar to find the best opportunities in your market.</span>
       </>}
       <div style={{ display: "flex", flexDirection: "column" }}>
         {SIGNALS.filter(s => s.k !== "owner").map(s => (
@@ -509,16 +523,15 @@ function Scan({ opps, n, counts, area, onNext, onBack }: { opps: Listing[]; n: n
 // The Market Radar builder: one card per signal (the mobile's ten), Add to radar / Not now,
 // "n of 10 added · Add at least 5", Add everything. Wider than mobile, each card shows a real
 // home from the scan with a hint of its scoring, and the map lights that signal's pins.
-function Builder({ opps, all, area, ans, setAns, onDone, onBack, startBuilding }: { startBuilding?: boolean; opps: Listing[]; all: Listing[]; area: string; ans: Partial<Record<SigK, boolean>>; setAns: React.Dispatch<React.SetStateAction<Partial<Record<SigK, boolean>>>>; onDone: () => void; onBack: () => void }) {
+function Builder({ opps, area, ans, setAns, onDone, onBack, startBuilding }: { startBuilding?: boolean; opps: Listing[]; area: string; ans: Partial<Record<SigK, boolean>>; setAns: React.Dispatch<React.SetStateAction<Partial<Record<SigK, boolean>>>>; onDone: () => void; onBack: () => void }) {
   const [i, setI] = useState(0);
   const [swipe, setSwipe] = useState<"L" | "R" | null>(null);
   const [building, setBuilding] = useState(false);
   useEffect(() => { if (startBuilding) { setI(SIGNALS.length); setBuilding(true); const t = setTimeout(onDone, 1900); return () => clearTimeout(t); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const s = SIGNALS[Math.min(i, SIGNALS.length - 1)];
   const added = SIGNALS.filter(x => ans[x.k]).length;
-  const ex = s.k === "owner" ? opps[2] || all[0] : opps.find(l => l.opp === s.k) || all.find(l => l.opp === s.k) || null;
-  const nOf = (k: SigK) => k === "owner" ? all.length : all.filter(l => l.opp === k).length;
-  const pins = ex && !opps.some(l => l.id === ex.id) ? [...opps, ex] : opps;
+  const ex = s.k === "owner" ? opps[2] || null : opps.find(l => l.opp === s.k) || null;
+  const nOf = (k: SigK) => k === "owner" ? opps.length : opps.filter(l => l.opp === k).length;
   const build = () => { setBuilding(true); setTimeout(onDone, 1900); };
   const answer = (yes: boolean) => {
     if (swipe || building || i >= SIGNALS.length) return;
@@ -536,7 +549,7 @@ function Builder({ opps, all, area, ans, setAns, onDone, onBack, startBuilding }
     return () => window.removeEventListener("keydown", k);
   }, []);
   return <>
-    <OppPins pulse items={pins} shown={() => true} labels={!building}
+    <OppPins items={opps} shown={() => true} labels={!building}
       lit={l => building ? !!ans[l.opp] || added === 0 : s.k === "owner" || l.opp === s.k} selId={building ? null : ex?.id} />
     <div style={{ ...panelS(540), gap: 16 }}>
       <BackBtn onClick={onBack} />
@@ -544,7 +557,7 @@ function Builder({ opps, all, area, ans, setAns, onDone, onBack, startBuilding }
         <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16, textAlign: "center" }}>
           <img src="/iso/radar-clear.webp" alt="" style={{ width: 160, height: 160 }} />
           <span style={{ ...titleS, fontSize: 28 }}>Personalizing your Market Radar…</span>
-          <span style={bodyS}>{added} of {SIGNALS.length} signals on in {area}</span>
+          <span style={bodyS}>{added} of {SIGNALS.length} signals on around {area}</span>
         </div>
       ) : <>
         <span style={{ font: "700 13px/16px var(--font-sans)", color: "var(--clay-dark)" }}>Personalize your Market Radar</span>
@@ -558,7 +571,7 @@ function Builder({ opps, all, area, ans, setAns, onDone, onBack, startBuilding }
           <span style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <SigIcon k={s.k} size={36} />
             <span style={{ flex: 1, font: "700 15px/20px var(--font-sans)" }}>{s.lb}</span>
-            <span style={{ ...smallS, whiteSpace: "nowrap" }}>{s.k === "owner" ? "Every home" : `${nOf(s.k)} in ${area} now`}</span>
+            <span style={{ ...smallS, whiteSpace: "nowrap" }}>{s.k === "owner" ? "Every home" : `${nOf(s.k)} around ${area} now`}</span>
           </span>
           <span style={{ display: "flex", flexDirection: "column", gap: 2 }}>
             <span style={{ font: "400 16px/22px var(--font-sans)", color: "var(--fg-2)" }}>Are you interested in</span>
@@ -736,7 +749,7 @@ function GoogleG() {
 
 /** The radar-ready step's pins (mobile): the radar's homes as red alert bells with their label;
  *  the rest as white price pills with a small red bell. */
-function BellPins({ items, on }: { items: Listing[]; on: (l: Listing) => boolean }) {
+function BellPins({ items, on, compact }: { /** Many pins over a wide map: bells only, no labels or prices. */ compact?: boolean; items: Listing[]; on: (l: Listing) => boolean }) {
   const { map } = useMapCtx();
   const anchor = useAnchors();
   if (!map) return null;
@@ -750,15 +763,15 @@ function BellPins({ items, on }: { items: Listing[]; on: (l: Listing) => boolean
             {lit ? (
               <span style={{ position: "absolute", left: 0, top: 0, transform: "translate(-50%,calc(-100% + 12px))", display: "flex", flexDirection: "column", alignItems: "center", animation: `wavePop .55s cubic-bezier(.2,.8,.2,1) ${i * 60}ms backwards` }}>
                 <span style={{ position: "relative", width: 28, height: 32, zIndex: 1 }}>
-                  <span style={{ position: "absolute", left: 3, top: 3, width: 22, height: 22, borderRadius: 9999, zIndex: -1, background: "rgba(214,53,41,.35)", animation: `sigPulse 2.2s cubic-bezier(.2,.6,.3,1) ${(l.id % 7) * 0.3}s infinite` }} />
+                  {!compact && <span style={{ position: "absolute", left: 3, top: 3, width: 22, height: 22, borderRadius: 9999, zIndex: -1, background: "rgba(214,53,41,.35)", animation: `sigPulse 2.2s cubic-bezier(.2,.6,.3,1) ${(l.id % 7) * 0.3}s infinite` }} />}
                   {bell}
                   <i className="ph-fill ph-bell" style={{ position: "absolute", left: 6, top: 6, width: 16, height: 16, fontSize: 15, lineHeight: "16px", textAlign: "center", color: "#fff" }} />
                 </span>
-                <span style={{ marginTop: -2, height: 20, display: "flex", alignItems: "center", padding: "0 8px", borderRadius: 9999, whiteSpace: "nowrap", background: "var(--paper)", boxShadow: "0 1px 2px rgba(30,18,12,.1),0 4px 12px rgba(30,18,12,.16)", font: "700 12px/1.26 var(--font-sans)" }}>{radarLabel(l)}</span>
+                {!compact && <span style={{ marginTop: -2, height: 20, display: "flex", alignItems: "center", padding: "0 8px", borderRadius: 9999, whiteSpace: "nowrap", background: "var(--paper)", boxShadow: "0 1px 2px rgba(30,18,12,.1),0 4px 12px rgba(30,18,12,.16)", font: "700 12px/1.26 var(--font-sans)" }}>{radarLabel(l)}</span>}
               </span>
             ) : (
-              <span style={{ position: "absolute", left: 0, top: 0, transform: "translate(-50%,-50%)", height: 26, padding: "0 10px 0 4px", display: "flex", alignItems: "center", gap: 6, borderRadius: 9999, background: "#fff", boxShadow: "0 2px 8px rgba(30,18,12,.16)", font: "700 12px/26px var(--font-sans)", whiteSpace: "nowrap", animation: "fadeIn .35s ease backwards" }}>
-                <span style={{ width: 18, height: 18, borderRadius: 9999, background: "linear-gradient(180deg,#E08F88,#C34137)", display: "flex", alignItems: "center", justifyContent: "center" }}><i className="ph-fill ph-bell" style={{ fontSize: 10, color: "#fff" }} /></span>{shortPrice(l.price)}
+              <span style={{ position: "absolute", left: 0, top: 0, transform: "translate(-50%,-50%)", height: 26, padding: compact ? "0 4px" : "0 10px 0 4px", display: "flex", alignItems: "center", gap: 6, borderRadius: 9999, background: "#fff", boxShadow: "0 2px 8px rgba(30,18,12,.16)", font: "700 12px/26px var(--font-sans)", whiteSpace: "nowrap", animation: "fadeIn .35s ease backwards" }}>
+                <span style={{ width: 18, height: 18, borderRadius: 9999, background: "linear-gradient(180deg,#E08F88,#C34137)", display: "flex", alignItems: "center", justifyContent: "center" }}><i className="ph-fill ph-bell" style={{ fontSize: 10, color: "#fff" }} /></span>{!compact && shortPrice(l.price)}
               </span>
             )}
           </div>

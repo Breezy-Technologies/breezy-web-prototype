@@ -18,6 +18,8 @@ import { handoff } from "@/lib/auth/handoff";
 import { useApp } from "@/components/AppState";
 import { JourneyId, isJourney, nudgeCopy, phoneSession } from "@/lib/handoff/journeys";
 import { shortPrice } from "@/lib/fake";
+import { compStatus } from "@/lib/comps";
+import { STATUS_STYLE } from "@/lib/status";
 
 const INK = "rgb(18,18,18)", MUTED = "rgb(98,90,89)", PAPER = "rgb(253,252,252)";
 // Sampled from the Figma screens.
@@ -268,7 +270,7 @@ function PhoneComps({ ps }: { ps: PS }) {
         <PropHeader l={l} />
         <span style={{ marginTop: 6, font: "300 24px/30px var(--font-sans)", color: INK }}>{ps.nComps} Comps to review</span>
         <span style={{ display: "flex", alignItems: "center", gap: 6, font: "400 13px/16px var(--font-sans)", color: INK }}>
-          <Dot c="rgb(166,108,92)" />{ps.nSold} Sold<span style={{ width: 6 }} /><Dot c="rgb(70,155,112)" />{ps.nActive} Active
+          <Dot c="rgb(166,108,92)" />{ps.nSold} Sold<span style={{ width: 6 }} /><Dot c="rgb(70,155,112)" />{ps.nActive} Active<span style={{ width: 6 }} /><Dot c={STATUS_STYLE.Pending.c} />{ps.nPending} Pending
         </span>
         <span style={{ height: 8, borderRadius: 9999, background: "rgb(222,217,215)", overflow: "hidden" }}><span style={{ display: "block", width: `${(seen / Math.max(1, ps.nComps)) * 100}%`, height: "100%", background: "rgb(166,108,92)" }} /></span>
       </div>
@@ -278,7 +280,7 @@ function PhoneComps({ ps }: { ps: PS }) {
             <span style={{ position: "absolute", right: 12, bottom: 12, height: 24, padding: "0 9px", borderRadius: 9999, background: "rgba(18,18,18,.6)", color: PAPER, font: "400 12px/24px var(--font-sans)" }}>{seen}/{ps.nComps}</span>
           </div>
           <span style={{ padding: "0 8px", display: "flex", flexDirection: "column", gap: 2 }}>
-            <span style={{ font: "400 13px/18px var(--font-sans)", color: MUTED }}>{c.mi.toFixed(1)} mi away · {c.st === "S" ? "Sold" : "Active"} {shortPrice(c.price)}</span>
+            <span style={{ font: "400 13px/18px var(--font-sans)", color: MUTED }}>{c.mi.toFixed(1)} mi away · {compStatus(c)} {shortPrice(c.price)}</span>
             <span style={{ font: "300 24px/30px var(--font-sans)", color: INK }}>{c.addr}</span>
           </span>
         </div>

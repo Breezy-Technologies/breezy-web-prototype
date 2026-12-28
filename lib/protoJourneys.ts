@@ -10,7 +10,7 @@
 export type JourneyId = "onboarding" | "create" | "owner" | "reports" | "checklist";
 export type User = "new" | "returning";
 export type Plan = "locked" | "trial";
-export type Route = "onboarding" | "home" | "login" | "link";
+export type Route = "onboarding" | "home" | "login" | "link" | "market-email";
 export type Screen = { key: string; label: string; route: Route; section?: string; note?: string };
 
 export const JOURNEYS: { id: JourneyId; label: string; blurb: string }[] = [
@@ -36,6 +36,7 @@ export function screens(j: JourneyId, user: User): Screen[] {
     { key: "landing", label: "What Breezy sees", route: "onboarding" },
     { key: "market", label: "Enter your market", route: "onboarding" },
     { key: "market-err", label: "Market outside coverage", route: "onboarding" },
+    { key: "live", label: "Email: Breezy is live in Austin", route: "market-email" },
     { key: "scan", label: "Scanning", route: "onboarding" },
     { key: "builder", label: "Market Radar builder", route: "onboarding" },
     { key: "building", label: "Building your radar", route: "onboarding" },
@@ -55,8 +56,6 @@ export function screens(j: JourneyId, user: User): Screen[] {
     { key: "code", label: "Use a 6-digit code", route: "login" },
     { key: "phone", label: "iPhone: confirm the log in", route: "login" },
     { key: "welcome-back", label: "Welcome back (trial ended paywall or Home)", route: "home", section: "On Home" },
-    { key: "radar-prompt", label: "Personalize your Market Radar", route: "home" },
-    { key: "builder-returning", label: "Market Radar builder", route: "onboarding" },
     { key: "free-browse", label: "Free browsing (trial ended)", route: "home" },
   ];
   if (j === "create") return [

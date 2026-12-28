@@ -20,8 +20,14 @@ import { isReel, REEL_COMPS } from "./reel";
 
 export type Comp = {
   i: number; addr: string; price: number; ppsf: number; sqft: number; beds: number; baths: number;
-  lot: number; year: number; mi: number; score: number; st: "S" | "L"; sm?: number; photo: string;
+  lot: number; year: number; mi: number; score: number; st: CompSt; sm?: number; photo: string;
 };
+/** Sold, active, or pending (a listed lot whose listing reads Pending, as its price pin does). */
+export type CompSt = "S" | "L" | "P";
+export const COMP_STATUS: Record<CompSt, "Sold" | "Active" | "Pending"> = { S: "Sold", L: "Active", P: "Pending" };
+export const compStatus = (c: Comp) => COMP_STATUS[c.st];
+export type CompSet = { sold: Comp[]; active: Comp[]; pending: Comp[] };
+const lotSt = (lt: Lot, i: number): CompSt => lt.st === "S" ? "S" : lotListing(lt, i).status === "Pending" ? "P" : "L";
 
 const R_MI = 3958.8, RAD = Math.PI / 180;
 export const milesBetween = (a: [number, number], b: [number, number]) => {
@@ -32,7 +38,7 @@ export const milesBetween = (a: [number, number], b: [number, number]) => {
 
 /** Comps follow the search's own filters (the filter bar stays in view over the subject
  *  property in comps mode): status (Sold → sold comps, its "Sold within" tag → months;
- *  Active / Pending → active comps), price, ROI, build potential, type, beds, baths,
+ *  Active → active comps, Pending → pending comps), price, ROI, build potential, type, beds, baths,
  *  size, lot, style, features. Plus the radius round the subject, drawn on the map. */
 export const RADII = [0.25, 0.5, 0.75, 1, 2, 5];
 export const DEFAULT_RADIUS = 1;
@@ -41,10 +47,11 @@ const onKeys = <T extends string>(m: Partial<Record<T, boolean | undefined>>) =>
 export const filtersAllowSold = (F?: Filters) => !F || !onKeys(F.st).length || !!F.st["Recently sold"];
 function lotPasses(lt: Lot, i: number, F: Filters): boolean {
   const stOn = onKeys(F.st);
-  if (stOn.length && (lt.st === "S" ? !F.st["Recently sold"] : !F.st.Active && !F.st.Pending)) return false;
+  const st = lotSt(lt, i);
+  if (stOn.length && !F.st[st === "S" ? "Recently sold" : st === "P" ? "Pending" : "Active"]) return false;
   const tag = lt.st === "S" ? F.tg["Recently sold"] : null;
   if (tag && (lt.sm || 12) > Number(tag.replace(/[^0-9]/g, ""))) return false;
-  const [lo, hi] = stOn.length && lt.st === "S" ? [F.sdLo, F.sdHi] : [F.pLo, F.pHi];
+  const [lo, hi] = stOn.length && st === "S" ? [F.sdLo, F.sdHi] : stOn.length && st === "P" ? [F.pdLo, F.pdHi] : [F.pLo, F.pHi];
   if (lt.price < lo * 50000 || (hi < 100 && lt.price > hi * 50000)) return false;
   if (lt.roi < F.roi || lt.ub < (F.ub || 0)) return false;
   if (lt.beds < F.bedMin || (F.bedMax && lt.beds > F.bedMax)) return false;
@@ -62,19 +69,19 @@ function lotPasses(lt: Lot, i: number, F: Filters): boolean {
   return true;
 }
 
-const cache = new Map<string, { sold: Comp[]; active: Comp[] }>();
-/** Up to 12 sold and 6 active comps; `pool` returns the next candidates too (Add comps) and
+const cache = new Map<string, CompSet>();
+/** Up to 12 sold, 6 active and 6 pending comps (Pending as on mobile: 28 Dec, BREEZY-8606); `pool` returns the next candidates too (Add comps) and
  *  is every sale the AI comps job checks (up to 40, BREEZY-7769). */
 /** `area`: a shape drawn on the map (Custom, lng/lat ring) replaces the radius: comps are
  *  the homes inside it. */
 export type CompArea = [number, number][] | null;
-export function compsFor(l: Listing, radius = DEFAULT_RADIUS, F?: Filters, area?: CompArea): { sold: Comp[]; active: Comp[] } {
+export function compsFor(l: Listing, radius = DEFAULT_RADIUS, F?: Filters, area?: CompArea): CompSet {
   const x = compPool(l, radius, F, area);
   // Recording mode (lib/reel.ts): 5 sold + 2 active, so the comps shot fits the brief's 6–8.
-  if (isReel()) return { sold: x.sold.slice(0, REEL_COMPS.sold), active: x.active.slice(0, REEL_COMPS.active) };
-  return { sold: x.sold.slice(0, 12), active: x.active.slice(0, 6) };
+  if (isReel()) return { sold: x.sold.slice(0, REEL_COMPS.sold), active: x.active.slice(0, REEL_COMPS.active), pending: [] };
+  return { sold: x.sold.slice(0, 12), active: x.active.slice(0, 6), pending: x.pending.slice(0, 6) };
 }
-export function compPool(l: Listing, radius = DEFAULT_RADIUS, F?: Filters, area?: CompArea): { sold: Comp[]; active: Comp[] } {
+export function compPool(l: Listing, radius = DEFAULT_RADIUS, F?: Filters, area?: CompArea): CompSet {
   const key = `${l.id}|${l.addr}|${l.sqft}|${l.beds}|${l.lotAc}|${area ? JSON.stringify(area) : radius}|${F ? JSON.stringify(F) : ""}`, hit = cache.get(key);
   if (hit) return hit;
   const at: [number, number] = [l.lng, l.lat];
@@ -90,11 +97,11 @@ export function compPool(l: Listing, radius = DEFAULT_RADIUS, F?: Filters, area?
     const near = Math.max(0, 1 - mi / Math.max(1.5, reach)), beds = vacant ? 1 : 1 - Math.min(1, Math.abs(lt.beds - l.beds) / 4);
     const fresh = lt.st === "S" ? 1 - Math.min(1, (lt.sm || 12) / 18) : 1;
     const score = Math.round(100 * (0.4 * size + 0.35 * near + 0.15 * beds + 0.1 * fresh));
-    return { i, addr: lt.addr, price: lt.price, ppsf: lt.ppsf, sqft: lt.sqft, beds: lt.beds, baths: lt.baths, lot: lt.lot, year: lt.year, mi, score, st: lt.st as "S" | "L", sm: lt.sm, photo: lotListing(lt, i).photos[0] };
+    return { i, addr: lt.addr, price: lt.price, ppsf: lt.ppsf, sqft: lt.sqft, beds: lt.beds, baths: lt.baths, lot: lt.lot, year: lt.year, mi, score, st: lotSt(lt, i), sm: lt.sm, photo: lotListing(lt, i).photos[0] };
   };
-  const all = LOTS.map(rank).filter((c): c is Comp => !!c && c.st !== ("O" as string));
-  const best = (st: "S" | "L", n: number) => all.filter(c => c.st === st).sort((a, b) => b.score - a.score).slice(0, n);
-  const out = { sold: best("S", 26), active: best("L", 14) };
+  const all = LOTS.map(rank).filter((c): c is Comp => !!c);
+  const best = (st: CompSt, n: number) => all.filter(c => c.st === st).sort((a, b) => b.score - a.score).slice(0, n);
+  const out = { sold: best("S", 26), active: best("L", 8), pending: best("P", 6) };
   cache.set(key, out);
   return out;
 }

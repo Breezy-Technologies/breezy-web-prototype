@@ -10,9 +10,8 @@ import { ANCHOR_STYLE, useAnchors } from "../map/anchors";
 // with its label pill when the step shows labels. `lit` controls which are shown at full strength;
 // the rest fade. The fade-in animation only fills backwards so it doesn't pin
 // opacity at 1 and override the fade.
-// Onboarding pins are larger than in the core app (review feedback); `pulse` turns on the
-// stronger double ring used during the radar scan and the personalisation step.
-export function OppPins({ items, shown, lit, selId, onPick, labels, delay, pulse }: { items: Listing[]; shown: (l: Listing, i: number) => boolean; lit?: (l: Listing) => boolean; selId?: number | null; onPick?: (l: Listing) => void; labels?: boolean; delay?: (l: Listing) => number; pulse?: boolean }) {
+// Onboarding pins are larger than in the core app (review feedback); lit pins pulse unless `calm`.
+export function OppPins({ items, shown, lit, selId, onPick, labels, delay, calm }: { /** No pulse: many pins over a wide map (the 20 mile scan). */ calm?: boolean; items: Listing[]; shown: (l: Listing, i: number) => boolean; lit?: (l: Listing) => boolean; selId?: number | null; onPick?: (l: Listing) => void; labels?: boolean; delay?: (l: Listing) => number }) {
   // Anchored like the price pins (components/map/anchors.ts): they move in the
   // same frame as the map, so they don't swim during the scan's camera moves.
   const { map } = useMapCtx();
@@ -28,7 +27,7 @@ export function OppPins({ items, shown, lit, selId, onPick, labels, delay, pulse
           <button onClick={e => { e.stopPropagation(); onPick?.(l); }}
             style={{ position: "absolute", left: 0, top: 0, transform: labels && on ? "translate(-50%,calc(-100% + 12px))" : "translate(-50%,-100%)", display: "flex", alignItems: "center", gap: 6, padding: 0, border: "none", background: "none", cursor: onPick ? "pointer" : "default", pointerEvents: "auto", opacity: on ? 1 : 0.3, filter: on ? "none" : "saturate(.4)", transition: "opacity .3s, filter .3s", animation: delay ? `wavePop .55s cubic-bezier(.2,.8,.2,1) ${delay(l)}ms backwards` : "fadeIn .35s ease backwards" }}>
             <span style={{ display: "flex", transform: "scale(1.25)", transformOrigin: "50% 100%" }}>
-              <RadarPin l={l} kind={l.opp} label={labels && on ? radarLabel(l) : ""} dark={sel} pulse={on && !sel} />
+              <RadarPin l={l} kind={l.opp} label={labels && on ? radarLabel(l) : ""} dark={sel} pulse={on && !sel && !calm} />
             </span>
           </button>
           </div>

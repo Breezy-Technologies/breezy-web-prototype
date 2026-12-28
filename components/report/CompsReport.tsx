@@ -3,10 +3,10 @@
 // canvas (`Home Web.dc.html`, `resIsComps` + `_cmVals`) and brought up to the
 // Breezy app's version (breezy repo, app/(dashboard)/comps: CompsView,
 // CompsResultCompsColumn, AnalyticsOverlay, CompsTable):
-//  - left: the subject's photos with "Show analytics" (Sold / Active, four
+//  - left: the subject's photos with "Show analytics" (Sold / Active / Pending, four
 //    averages, comps as bars) and a map thumbnail, the subject card, and the
 //    Home price card ("Lot price estimate" switches to lot size);
-//  - right: "n Comps to review", Sold / Active counts, Add comps / Hide excluded /
+//  - right: "n Comps to review", Sold / Active / Pending counts, Add comps / Hide excluded /
 //    View table, then the Sold and Active cards with their match %, history and an
 //    Included switch; excluded comps drop out of every average;
 //  - top: n Comps · Average, and Set Your Estimate.
@@ -19,12 +19,12 @@ import { useWheelSwipe } from "../useWheelSwipe";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Listing, fullPrice, shortPrice } from "@/lib/fake";
-import { type Comp, compDetail, compPool, compsFor, numDate, shortDate } from "@/lib/comps";
+import { type Comp, compDetail, compPool, compStatus, compsFor, numDate, shortDate } from "@/lib/comps";
 import { config, isLiveMap } from "@/lib/config";
 import { hashStr } from "@/lib/geo";
 import { LOTS } from "@/lib/silverlake";
 
-export const INK = "rgb(18,18,18)", MUTED = "rgb(98,90,89)", SOLD = STATUS_STYLE.Sold.c, ACTIVE = STATUS_STYLE.Active.c, GREEN = "rgb(13,87,57)", PURPLE = "rgb(108,72,180)";
+export const INK = "rgb(18,18,18)", MUTED = "rgb(98,90,89)", SOLD = STATUS_STYLE.Sold.c, ACTIVE = STATUS_STYLE.Active.c, PENDING = STATUS_STYLE.Pending.c, GREEN = "rgb(13,87,57)", PURPLE = "rgb(108,72,180)";
 export const SPARK = (c: string, s = 11) => <svg width={s} height={s} viewBox="0 0 24 24" fill={c} aria-hidden><path d="M12 0c.8 6.4 5.6 11.2 12 12-6.4.8-11.2 5.6-12 12-.8-6.4-5.6-11.2-12-12C6.4 11.2 11.2 6.4 12 0z" /></svg>;
 const k = (n: number) => n.toLocaleString("en-US");
 export const avg = (a: number[]) => { const b = a.filter(v => v > 0); return b.length ? b.reduce((s, v) => s + v, 0) / b.length : 0; };
@@ -109,7 +109,7 @@ export function CompCard({ c, n, of, on, vacant, onToggle, compact, pending, iso
         <div style={{ display: "flex", flexDirection: "column" }}>
           <div style={{ ...row, alignItems: "end" }}>
             <Cell sm={compact} k="listed for" v={fullPrice(d.listed)} />
-            <Cell sm={compact} k={sold ? "sold for" : "status"} v={sold ? fullPrice(d.sold!) : "Active"} strong />
+            <Cell sm={compact} k={sold ? "sold for" : "status"} v={sold ? fullPrice(d.sold!) : compStatus(c)} strong />
             <span style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 4 }}>
               <span style={{ display: "flex", flexDirection: "column", gap: 2 }}>
                 <i className={`ph ph-trend-${d.diff < 0 ? "down" : "up"}`} style={{ fontSize: 14, color: MUTED }} />
@@ -137,8 +137,8 @@ export function CompCard({ c, n, of, on, vacant, onToggle, compact, pending, iso
           </div>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 8, paddingTop: 2 }}>
-          <StatusBadge status={sold ? "Sold" : "Active"} size={18} />
-          <span style={{ flex: 1, minWidth: 0, font: "700 14px/18px var(--font-sans)", color: INK, whiteSpace: "nowrap" }}>{sold ? "Sold" : "Active"}{pending ? "" : ` ${n} of ${of}`}</span>
+          <StatusBadge status={compStatus(c)} size={18} />
+          <span style={{ flex: 1, minWidth: 0, font: "700 14px/18px var(--font-sans)", color: INK, whiteSpace: "nowrap" }}>{compStatus(c)}{pending ? "" : ` ${n} of ${of}`}</span>
           {pending ? <span style={{ font: "400 13px/16px var(--font-sans)", color: MUTED }}>Matching…</span> : <>
             {/* The Include / Exclude walkthrough rings this (IncludeGuide, CompWhy.tsx) on the first sold card. */}
             <span data-include={incHint ? "" : undefined} style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -167,18 +167,18 @@ function CountUp({ to, ms = 600 }: { to: number; ms?: number }) {
 }
 export const chip: React.CSSProperties = { flex: "none", display: "flex", alignItems: "center", gap: 4, height: 28, padding: "0 10px", borderRadius: 9999, boxShadow: "inset 0 0 0 1px rgba(18,18,18,.18)", font: "400 13px/16px var(--font-sans)", color: INK, whiteSpace: "nowrap" };
 
-/* "Show analytics" (breezy AnalyticsOverlay): Sold / Active, four averages, and the
+/* "Show analytics" (breezy AnalyticsOverlay): Sold / Active / Pending, four averages, and the
    comps as bars sorted by the picked average. */
 type Metric = "sales" | "home" | "lot" | "dom";
 /** `lit` / `onHover` share the hovered comp (by id) with the map: hovering a bar lights its
  *  pin, hovering a pin lights its bar. */
-export function Analytics({ sold, active, onHide, embedded, lit, onHover }: { sold: Comp[]; active: Comp[]; onHide?: () => void; embedded?: boolean; lit?: number | null; onHover?: (i: number | null) => void }) {
-  const [tab, setTab] = useState<"sold" | "active">("sold");
+export function Analytics({ sold, active, pending, onHide, embedded, lit, onHover }: { sold: Comp[]; active: Comp[]; pending: Comp[]; onHide?: () => void; embedded?: boolean; lit?: number | null; onHover?: (i: number | null) => void }) {
+  const [tab, setTab] = useState<"sold" | "active" | "pending">("sold");
   const [metric, setMetric] = useState<Metric>("sales");
   const [own, setOwn] = useState<number | null>(null);
   const setHover = (i: number | null) => { setOwn(i); onHover?.(i); };
   const hover = own ?? lit ?? null;
-  const list = tab === "sold" ? sold : active;
+  const list = tab === "sold" ? sold : tab === "active" ? active : pending;
   const val = (c: Comp, m: Metric) => { const d = compDetail(c); return m === "sales" ? (d.sold ?? d.listed) : m === "home" ? (c.sqft ? c.ppsf : 0) : m === "lot" ? d.perLot : d.dom; };
   const fmt = (v: number, m: Metric) => m === "sales" ? shortPrice(v) : m === "dom" ? String(Math.round(v)) : `$${k(Math.round(v))}`;
   const tiles: [Metric, string, string][] = [
@@ -196,8 +196,8 @@ export function Analytics({ sold, active, onHide, embedded, lit, onHover }: { so
         {!embedded && <button onClick={onHide} style={{ display: "flex", alignItems: "center", gap: 8, height: 40, padding: "0 16px", border: "none", borderRadius: 9999, background: INK, font: "700 14px/18px var(--font-sans)", color: "rgb(253,252,252)", cursor: "pointer" }}><i className="ph-bold ph-images" style={{ fontSize: 16 }} />Show photos</button>}
         <span style={{ flex: 1 }} />
         <div role="radiogroup" aria-label="Listing status" style={{ display: "flex", gap: 2, padding: 3, borderRadius: 9999, background: "rgba(18,18,18,.06)" }}>
-          {(["sold", "active"] as const).map(t => (
-            <button key={t} role="radio" aria-checked={tab === t} onClick={() => { setTab(t); setHover(null); }} style={{ height: 32, padding: "0 14px", border: "none", borderRadius: 9999, cursor: "pointer", font: `${tab === t ? 700 : 400} 13px/16px var(--font-sans)`, color: INK, background: tab === t ? "rgb(253,252,252)" : "none", boxShadow: tab === t ? "0 1px 3px rgba(30,18,12,.14)" : "none" }}>{t === "sold" ? `Sold ${sold.length}` : `Active ${active.length}`}</button>
+          {(["sold", "active", "pending"] as const).map(t => (
+            <button key={t} role="radio" aria-checked={tab === t} onClick={() => { setTab(t); setHover(null); }} style={{ height: 32, padding: "0 14px", border: "none", borderRadius: 9999, cursor: "pointer", font: `${tab === t ? 700 : 400} 13px/16px var(--font-sans)`, color: INK, background: tab === t ? "rgb(253,252,252)" : "none", boxShadow: tab === t ? "0 1px 3px rgba(30,18,12,.14)" : "none" }}>{t === "sold" ? `Sold ${sold.length}` : t === "active" ? `Active ${active.length}` : `Pending ${pending.length}`}</button>
           ))}
         </div>
       </div>
@@ -217,7 +217,7 @@ export function Analytics({ sold, active, onHide, embedded, lit, onHover }: { so
           {ticks.map(t => <span key={t} style={{ position: "absolute", left: 0, right: 0, bottom: `${(t / max) * 100}%`, height: 1, background: "rgba(13,12,12,.07)" }} />)}
           {bars.length === 0 && <span style={{ margin: "auto", font: "400 14px/20px var(--font-sans)", color: MUTED }}>No {tab} comps included.</span>}
           {bars.map(b => { const on = hover === b.c.i; const dim = hover != null && bars.some(x => x.c.i === hover); return (
-            <span key={b.c.i} onMouseEnter={() => setHover(b.c.i)} style={{ position: "relative", flex: "1 1 0", maxWidth: 34, height: `${(b.v / max) * 100}%`, borderRadius: 9999, cursor: "default", transition: "height .35s cubic-bezier(.2,.8,.2,1),background .15s", background: on ? INK : tab === "sold" ? SOLD : ACTIVE, opacity: !dim || on ? 1 : 0.55 }}>
+            <span key={b.c.i} onMouseEnter={() => setHover(b.c.i)} style={{ position: "relative", flex: "1 1 0", maxWidth: 34, height: `${(b.v / max) * 100}%`, borderRadius: 9999, cursor: "default", transition: "height .35s cubic-bezier(.2,.8,.2,1),background .15s", background: on ? INK : tab === "sold" ? SOLD : tab === "active" ? ACTIVE : PENDING, opacity: !dim || on ? 1 : 0.55 }}>
               {on && (
                 <span style={{ position: "absolute", left: "50%", bottom: "calc(100% + 8px)", transform: "translateX(-50%)", zIndex: 2, display: "flex", flexDirection: "column", gap: 1, padding: "8px 10px", borderRadius: 12, background: INK, color: "rgb(253,252,252)", whiteSpace: "nowrap", font: "400 12px/16px var(--font-sans)", pointerEvents: "none" }}>
                   <b style={{ font: "700 14px/18px var(--font-sans)" }}>{fmt(b.v, metric)}{metric === "home" || metric === "lot" ? "/ft²" : metric === "dom" ? " days" : ""}</b>{b.c.addr}
@@ -245,7 +245,7 @@ export function Table({ rows, isOn, onToggle }: { rows: { c: Comp; n: number; of
               <tr key={c.i} style={{ opacity: on ? 1 : 0.5 }}>
                 <td style={td}><input type="checkbox" checked={on} onChange={() => onToggle(c)} aria-label={`Include ${c.addr}`} style={{ accentColor: INK, width: 16, height: 16, cursor: "pointer" }} /></td>
                 <td style={{ ...td, fontWeight: 700 }}>{c.addr}</td>
-                <td style={td}><span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><StatusBadge status={c.st === "S" ? "Sold" : "Active"} size={15} />{c.st === "S" ? `Sold ${c.sm || ""} mo ago` : "Active"}</span></td>
+                <td style={td}><span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><StatusBadge status={compStatus(c)} size={15} />{c.st === "S" ? `Sold ${c.sm || ""} mo ago` : compStatus(c)}</span></td>
                 <td style={td}>{fullPrice(d.sold ?? d.listed)}</td>
                 <td style={td}>{c.sqft ? `$${k(c.ppsf)}` : "—"}</td>
                 <td style={td}>{c.beds} / {c.baths}</td>
@@ -286,17 +286,18 @@ export function CompsReport({ l, reveal = false }: { l: Listing; reveal?: boolea
 
   const sold = [...base.sold, ...added.filter(c => c.st === "S")];
   const active = [...base.active, ...added.filter(c => c.st === "L")];
+  const pending = [...base.pending, ...added.filter(c => c.st === "P")];
   const isOn = (c: Comp) => !excl.has(c.i);
   const toggle = (c: Comp) => setExcl(s => { const n = new Set(s); if (n.has(c.i)) n.delete(c.i); else n.add(c.i); return n; });
-  const incSold = sold.filter(isOn), incAll = [...incSold, ...active.filter(isOn)];
+  const incSold = sold.filter(isOn), incAll = [...incSold, ...active.filter(isOn), ...pending.filter(isOn)];
   // Home price: the included sold comps' average $/ft² × the subject's size (or lot $/ft² × lot).
   const homePsf = avg(incSold.filter(c => c.sqft > 0).map(c => c.ppsf)), lotPsf = avg(incSold.map(c => compDetail(c).perLot));
   const lotMode = byLot || vacant;
   const homePrice = lotMode ? lotPsf * lotFt : homePsf * l.sqft;
   const average = avg(incAll.map(c => compDetail(c).sold ?? compDetail(c).listed));
-  const candidates = [...pool.sold, ...pool.active].filter(c => ![...sold, ...active].some(x => x.i === c.i)).slice(0, 8);
+  const candidates = [...pool.sold, ...pool.active, ...pool.pending].filter(c => ![...sold, ...active, ...pending].some(x => x.i === c.i)).slice(0, 8);
 
-  const total = sold.length + active.length;
+  const total = sold.length + active.length + pending.length;
   const [ready, setReady] = useState(reveal ? 0 : Infinity);
   useEffect(() => {
     if (ready >= total) return;
@@ -304,7 +305,7 @@ export function CompsReport({ l, reveal = false }: { l: Listing; reveal?: boolea
     return () => clearTimeout(t);
   }, [ready, total]);
   const loading = ready < total;
-  const order = [...sold, ...active].map(c => c.i);
+  const order = [...sold, ...active, ...pending].map(c => c.i);
   const isReady = (c: Comp) => order.indexOf(c.i) < ready;
   const shown = (list: Comp[]) => list.map((c, j) => ({ c, n: j + 1, of: list.length })).filter(x => (!hideExcl || isOn(x.c)) && isReady(x.c));
   const R = hashStr("last-sold:" + key);
@@ -312,7 +313,7 @@ export function CompsReport({ l, reveal = false }: { l: Listing; reveal?: boolea
   const city = (l.city || "Los Angeles").split(",")[0];
   const staticMap = (w: number, h: number, pins: boolean) => {
     if (!isLiveMap()) return null;
-    const overlays = [`pin-l-home+121212(${l.lng},${l.lat})`, ...(pins ? [...incSold.slice(0, 12).map(c => `pin-s+995C4D(${LOT(c)})`), ...active.filter(isOn).slice(0, 6).map(c => `pin-s+388068(${LOT(c)})`)] : [])];
+    const overlays = [`pin-l-home+121212(${l.lng},${l.lat})`, ...(pins ? [...incSold.slice(0, 12).map(c => `pin-s+995C4D(${LOT(c)})`), ...active.filter(isOn).slice(0, 6).map(c => `pin-s+388068(${LOT(c)})`), ...pending.filter(isOn).map(c => `pin-s+7684AA(${LOT(c)})`)] : [])];
     return `https://api.mapbox.com/styles/v1/mapbox/light-v11/static/${overlays.join(",")}/${pins ? "auto" : `${l.lng},${l.lat},15`}/${w}x${h}@2x?${pins ? "padding=60&" : ""}access_token=${config.mapboxToken}&attribution=false&logo=false`;
   };
   const thumb = staticMap(64, 64, false), bigMap = staticMap(640, 400, true);
@@ -326,13 +327,14 @@ export function CompsReport({ l, reveal = false }: { l: Listing; reveal?: boolea
         {/* Left: subject */}
         <div className="no-scrollbar" style={{ flex: "1 1 0", minWidth: 540, maxWidth: 720, display: "flex", flexDirection: "column", gap: 12, overflowY: "auto", paddingBottom: 16 }}>
           <div style={{ position: "relative", flex: "none", height: 420 }}>
-            {analytics ? <Analytics sold={incSold} active={active.filter(isOn)} onHide={() => setAnalytics(false)} />
+            {analytics ? <Analytics sold={incSold} active={active.filter(isOn)} pending={pending.filter(isOn)} onHide={() => setAnalytics(false)} />
               : mapView && bigMap ? (
                 <div style={{ position: "relative", height: "100%", borderRadius: 24, overflow: "hidden", background: `rgb(240,236,232) url('${bigMap}') center/cover` }}>
                   <button onClick={() => setMapView(false)} style={pillDark}><i className="ph-bold ph-images" style={{ fontSize: 16 }} />Show photos</button>
                   <span style={{ position: "absolute", left: 16, bottom: 16, display: "flex", gap: 14, padding: "8px 12px", borderRadius: 9999, background: "rgba(253,252,252,.92)", font: "400 13px/16px var(--font-sans)" }}>
                     <span style={{ display: "flex", alignItems: "center", gap: 6 }}><StatusBadge status="Sold" />Sold</span>
                     <span style={{ display: "flex", alignItems: "center", gap: 6 }}><StatusBadge status="Active" />Active</span>
+                    <span style={{ display: "flex", alignItems: "center", gap: 6 }}><StatusBadge status="Pending" />Pending</span>
                   </span>
                 </div>
               ) : (
@@ -386,7 +388,7 @@ export function CompsReport({ l, reveal = false }: { l: Listing; reveal?: boolea
           <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
             <span style={{ font: "400 30px/36px var(--font-sans)", letterSpacing: "-.02em", color: INK }}>{loading ? <>Estimating comps <span style={{ color: MUTED }}>{Math.min(ready, total)} of {total}</span></> : `${total} Comps to review`}</span>
             <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "6px 20px" }}>
-              {[[`${sold.filter(isReady).length} Sold`, SOLD], [`${active.filter(isReady).length} Active`, ACTIVE]].map(([t, c]) => <span key={t} style={{ display: "flex", alignItems: "center", gap: 8, font: "400 17px/22px var(--font-sans)", color: INK }}><StatusBadge status={c === SOLD ? "Sold" : "Active"} />{t}</span>)}
+              {[[`${sold.filter(isReady).length} Sold`, SOLD], [`${active.filter(isReady).length} Active`, ACTIVE], [`${pending.filter(isReady).length} Pending`, PENDING]].map(([t, c]) => <span key={t} style={{ display: "flex", alignItems: "center", gap: 8, font: "400 17px/22px var(--font-sans)", color: INK }}><StatusBadge status={c === SOLD ? "Sold" : c === ACTIVE ? "Active" : "Pending"} />{t}</span>)}
               {!loading && average > 0 && <span style={{ font: "400 17px/22px var(--font-sans)", color: INK }}>Average <b style={{ color: GREEN }}>{fullPrice(Math.round(average / 1000) * 1000)}</b></span>}
             </div>
           </div>
@@ -399,8 +401,8 @@ export function CompsReport({ l, reveal = false }: { l: Listing; reveal?: boolea
           </div>
           {loading && ready === 0 && <div className="cr-skel" style={{ height: 520, borderRadius: 24 }} />}
           {table
-            ? <Table rows={[...shown(sold), ...shown(active)]} isOn={isOn} onToggle={toggle} />
-            : ([["S", sold, SOLD, "Sold"], ["L", active, ACTIVE, "Active"]] as [string, Comp[], string, string][]).map(([st, list, color, label]) => list.some(isReady) && (
+            ? <Table rows={[...shown(sold), ...shown(active), ...shown(pending)]} isOn={isOn} onToggle={toggle} />
+            : ([["S", sold, SOLD, "Sold"], ["L", active, ACTIVE, "Active"], ["P", pending, PENDING, "Pending"]] as [string, Comp[], string, string][]).map(([st, list, color, label]) => list.some(isReady) && (
               <div key={st} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 16, padding: "8px 0" }}>
                   <span style={{ flex: 1, height: 1, background: "rgba(13,12,12,.1)" }} />
@@ -428,7 +430,7 @@ export function CompsReport({ l, reveal = false }: { l: Listing; reveal?: boolea
                 <span style={{ flex: "none", width: 48, height: 48, borderRadius: 10, background: `url('${c.photo}') center/cover` }} />
                 <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
                   <span style={{ font: "700 15px/20px var(--font-sans)" }}>{c.addr}</span>
-                  <span style={{ font: "400 13px/18px var(--font-sans)", color: MUTED }}>{c.st === "S" ? "Sold" : "Active"} · {shortPrice(c.price)} · {k(c.sqft)} ft² · {c.mi.toFixed(1)} mi · {c.score}% match</span>
+                  <span style={{ font: "400 13px/18px var(--font-sans)", color: MUTED }}>{compStatus(c)} · {shortPrice(c.price)} · {k(c.sqft)} ft² · {c.mi.toFixed(1)} mi · {c.score}% match</span>
                 </span>
                 <button className="btn-soft" onClick={() => setAdded(a => [...a, c])} style={{ height: 36, padding: "0 14px", font: "700 13px/16px var(--font-sans)" }}>Add</button>
               </div>

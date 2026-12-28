@@ -33,10 +33,10 @@ export function phoneSession() {
   const compsR = rs.find(r => r.kind === "comps" && !r.done) || rs.find(r => r.kind === "comps");
   const ubR = rs.find(r => r.kind === "ub");
   const comps = compsR?.l || null;
-  const c = comps ? compsFor(comps) : { sold: [], active: [] };
+  const c = comps ? compsFor(comps) : { sold: [], active: [], pending: [] };
   return {
     /** The comps in progress (J2 opens its report, J3 its comps on the map). */
-    comps, compsReport: compsR || null, nComps: c.sold.length + c.active.length, nSold: c.sold.length, nActive: c.active.length,
+    comps, compsReport: compsR || null, nComps: c.sold.length + c.active.length + c.pending.length, nSold: c.sold.length, nActive: c.active.length, nPending: c.pending.length,
     firstComp: c.sold[0] || c.active[0] || null,
     /** The Max build the phone was reading (Underbuilt proposal). */
     ub: ubR?.l || null,

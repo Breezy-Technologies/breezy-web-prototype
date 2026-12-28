@@ -82,7 +82,7 @@ export type Listing = {
 };
 
 const PTYPES: [string, number][] = [["Single family", 0.7], ["Condo", 0.1], ["Townhouse", 0.07], ["Multi family", 0.06], ["Duplex", 0.05], ["Lot", 0.02]];
-const PSTYLES = ["Contemporary", "Traditional", "Regional", "Mediterranean", "Mid century"];
+const PSTYLES = ["Contemporary", "Traditional", "Modern", "Mediterranean", "Mid century"];
 const PFEATS = ["Pool", "ADU potential", "City view", "Garage", "Landscaped garden", "Solar"];
 
 const STREETS = ["N Alpine Dr", "N Rexford Dr", "Carmelita Ave", "N Elm Dr", "S Maple Dr", "Lomitas Ave", "S Oakhurst Dr", "N Beverly Dr", "S Wetherly Dr", "Elevado Ave", "S Almont Dr", "N Doheny Dr", "Clifton Way", "Gregory Way", "Whittier Dr", "Lake View Ave", "Micheltorena St", "Descanso Dr", "Griffith Park Blvd", "Sunset Dr", "Redcliff St", "Effie St", "Maltman Ave", "Hyperion Ave"];

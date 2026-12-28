@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Listing, fullPrice, shortPrice } from "@/lib/fake";
 import { css } from "@/lib/css";
-import { type Comp, compsFor } from "@/lib/comps";
+import { type Comp, compStatus, compsFor } from "@/lib/comps";
 import type { SubjectSpecs } from "@/components/comps/useComps";
 
 
@@ -57,8 +57,8 @@ export function CompsResult({ l }: { l: Listing }) {
   // Real comps (lib/comps.ts): Pedro's lots sold in the last 12 months or listed now,
   // nearest and most alike first; the loading title counts the same list. A vacant
   // parcel (no house, sqft 0) is comped on lot size.
-  const { sold, active } = compsFor(l);
-  const list = [...sold, ...active];
+  const { sold, active, pending } = compsFor(l);
+  const list = [...sold, ...active, ...pending];
   const vacant = !(l.sqft > 0);
   const psf = sold.length ? [...sold].sort((a, b) => a.ppsf - b.ppsf)[sold.length >> 1].ppsf : 0;
   const spec = (c: Comp) => vacant ? `Lot · ${c.lot.toLocaleString("en-US")} ft²` : `${c.beds} bd · ${c.baths} ba · ${c.sqft.toLocaleString("en-US")} ft²`;
@@ -74,7 +74,7 @@ export function CompsResult({ l }: { l: Listing }) {
         {list.map(c => (
           <div key={c.i} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
             <div style={{ height: 160, borderRadius: 18, background: `rgb(241,231,228) url(${c.photo}) center/cover` }} />
-            <span style={{ font: "700 15px/20px var(--font-sans)" }}>{c.st === "S" ? `Sold${c.sm ? ` ${c.sm} mo ago` : ""}` : "Active"} · {fullPrice(Math.round(c.price / 1000) * 1000)}</span>
+            <span style={{ font: "700 15px/20px var(--font-sans)" }}>{c.st === "S" ? `Sold${c.sm ? ` ${c.sm} mo ago` : ""}` : compStatus(c)} · {fullPrice(Math.round(c.price / 1000) * 1000)}</span>
             <span style={{ font: "400 14px/19px var(--font-sans)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{c.addr}</span>
             <span style={{ font: "400 13px/18px var(--font-sans)", color: "var(--fg-2)" }}>{c.mi < 0.1 ? "<0.1" : c.mi.toFixed(1)} mi away · {spec(c)} · ${c.ppsf.toLocaleString("en-US")}/ft²</span>
             <span style={{ height: 6, marginTop: 2, borderRadius: 9999, background: "rgba(13,12,12,.08)" }}><span style={{ display: "block", height: 6, width: c.score + "%", borderRadius: 9999, background: c.score >= 70 ? "rgb(96,201,172)" : "rgb(221,171,71)" }} /></span>

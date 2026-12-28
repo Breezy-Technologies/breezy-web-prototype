@@ -31,7 +31,7 @@ export const fDef = (): Filters => ({
 });
 
 export const F_TYPES: [string, string][] = [["Single family", "type-1-sm"], ["Multi family", "type-5-sm"], ["Condo", "type-6-sm"], ["Townhouse", "type-4-sm"], ["Duplex", "type-2-sm"], ["Lot", "type-3-sm"]];
-export const F_STYLES = ["Contemporary", "Traditional", "Regional", "Mediterranean", "Mid century"];
+export const F_STYLES = ["Contemporary", "Traditional", "Modern", "Mediterranean", "Mid century"];
 export const F_FEATS = ["Pool", "ADU potential", "City view", "Garage", "Landscaped garden", "Solar"];
 export const LOT_STEPS = [0, 0.1, 0.25, 0.5, 0.75, 1, 1.5, 2, 5];
 export const ROOM_STEPS = [0, 1, 2, 3, 4, 5, 6, 7, 8];

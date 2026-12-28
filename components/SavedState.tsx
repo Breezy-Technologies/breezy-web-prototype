@@ -66,7 +66,12 @@ const seedProps = (): SavedProp[] => makeListings(DEFAULT_PLACE.id, DEFAULT_PLAC
   // "For you" cards (they made "+" look broken: pressing it un-saved a seed).
   .slice(-6).map(l => ({ key: propKey(l), l, seed: true }));
 
+// Seed saved properties come without alerts; give each a stable demo set so their chips and pin bells show.
+const SEED_ALERTS: string[][] = [["bump"], ["drop", "status"], ["status"], ALERT_DEFS.map(d => d[0]), ["stale"], ["refresh"]];
+
 type Saved = {
+  /** Alert types on per saved property (propKey); no entry when none is on. Rows' chips and the pins' red bell. */
+  alertKinds: Record<string, string[]>;
   searches: SavedSearch[];
   props: SavedProp[]; // newest first; seeds after anything the user saved
   alerts: Record<string, AlertSet>;
@@ -148,11 +153,22 @@ export function SavedProvider({ children }: { children: React.ReactNode }) {
   // Opening a saved property marks it viewed: its red dot goes, and the Properties bell once none is left (review feedback).
   const markPropViewed = useCallback((key: string) => setProps(ps => ps.some(p => p.key === key && !p.viewed) ? ps.map(p => p.key === key ? { ...p, viewed: true } : p) : ps), []);
   const addContact = useCallback((n: string) => setNewContacts(c => c.includes(n) ? c : c.concat(n)), []);
+  const alertKinds = useMemo(() => {
+    const out: Record<string, string[]> = {};
+    let k = 0;
+    for (const p of props) {
+      const demo = p.seed ? SEED_ALERTS[k++ % SEED_ALERTS.length] : [];
+      const set = ALERT_DEFS.map(d => d[0]).filter(x => alerts[p.key]?.[x]);
+      const on = set.length ? set : demo;
+      if (on.length) out[p.key] = on;
+    }
+    return out;
+  }, [props, alerts]);
   const active = useMemo(() => searches.find(x => x.id === activeId) || null, [searches, activeId]);
 
   return (
     <Ctx.Provider value={{
-      searches, props, alerts, newContacts, activeId, active,
+      searches, props, alerts, alertKinds, newContacts, activeId, active,
       isSaved, toggleProp, removeProp, clearPicked, setAlerts, addSearch, updateSearch, removeSearch, markSeen, markPropViewed, setActive: setActiveId, addContact,
     }}>
       {children}

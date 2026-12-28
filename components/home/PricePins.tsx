@@ -6,6 +6,8 @@ import { Listing, OPP, shortPrice } from "@/lib/fake";
 import { RadarPin, radarLabel } from "./RadarPin";
 import { ANCHOR_STYLE, useAnchors } from "../map/anchors";
 import { StatusBadge } from "../StatusBadge";
+import { propKey, useSaved } from "../SavedState";
+import { UNREAD } from "../Unread";
 
 const DROP = "0 0 0 .5px rgba(30,18,12,.06),0 1px 2px rgba(30,18,12,.10),0 4px 12px rgba(30,18,12,.16)";
 
@@ -31,6 +33,9 @@ type Props = {
 export function PricePins({ listings, selId, hoverId, onHover, onPick, seen, signal, off }: Props) {
   const { map } = useMapCtx();
   const anchor = useAnchors();
+  // A red bell = alerts are on for that home, not "there is an update" (24 Dec, Sarah / William).
+  const { alertKinds } = useSaved();
+  const belled = (l: Listing) => !!alertKinds[propKey(l)];
   const openT = useRef<any>(null), closeT = useRef<any>(null);
   const [rest, setRest] = useState(0);
   useEffect(() => {
@@ -55,7 +60,7 @@ export function PricePins({ listings, selId, hoverId, onHover, onPick, seen, sig
     const ctr = map.getContainer(), cx0 = ctr.clientWidth / 2, cy0 = ctr.clientHeight / 2;
     // Feed items first (team: pins should match the feed): a For you card's pin always
     // draws in full with its signal, never folded into a blank pill under a neighbour.
-    const pr = (l: Listing) => (signal?.has(l.id) ? 4 : 0) + (l.opp === "drop" ? 2 : 0) + (l.isNew ? 1 : 0);
+    const pr = (l: Listing) => (signal?.has(l.id) ? 8 : 0) + (belled(l) ? 4 : 0) + (l.opp === "drop" ? 2 : 0) + (l.isNew ? 1 : 0);
     // Filtered-out homes (R4.3) come last: they never fold an active pin into a blank one.
     const offIds = new Set((off || []).map(l => l.id));
     const order = [...listings.slice().sort((a, b) => pr(b) - pr(a) || a.id - b.id), ...(off || []).filter(l => !listings.some(x => x.id === l.id)).sort((a, b) => a.id - b.id)];
@@ -66,14 +71,14 @@ export function PricePins({ listings, selId, hoverId, onHover, onPick, seen, sig
       const dis = offIds.has(l.id) && l.id !== selId;
       const sig = !dis && !!signal?.has(l.id);
       const lab = sig ? radarLabel(l) : shortPrice(l.price);
-      const w = sig ? lab.length * 6.6 + 20 : lab.length * 9 + 52;
+      const w = sig ? lab.length * 6.6 + 20 : lab.length * 9 + (belled(l) ? 72 : 52);
       const b = sig ? [p.x - w / 2 - 2, p.y - 42, p.x + w / 2 + 2, p.y + 12] : [p.x - w / 2 - 2, p.y - 19, p.x + w / 2 + 2, p.y + 19];
       const hit = boxes.some(q => !(b[2] < q[0] || b[0] > q[2] || b[3] < q[1] || b[1] > q[3]));
       const blank = hit && z < 16.5;
       if (!blank) boxes.push(b);
       return { l, lab, blank, dis };
     });
-  }, [map, rest, listings, signal, off]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [map, rest, listings, signal, off, alertKinds]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!map) return null;
 
@@ -109,7 +114,7 @@ export function PricePins({ listings, selId, hoverId, onHover, onPick, seen, sig
               position: "absolute", left: 0, top: 0, transform: sig ? "translate(-50%,calc(-100% + 10px))" : "translate(-50%,-50%)", pointerEvents: "auto", cursor: "pointer",
             }}
           >
-            {sig ? <RadarPin l={l} kind={l.opp} label={lab} dark={dark} pulse={!sn} /> : <span
+            {sig ? <RadarPin l={l} kind={l.opp} label={lab} dark={dark} pulse={!sn} bell={belled(l)} /> : <span
               style={{
                 display: "flex", alignItems: "center", gap: 6, whiteSpace: "nowrap", borderRadius: 9999, boxShadow: DROP,
                 transition: "background .18s, width .18s, height .18s",
@@ -121,6 +126,7 @@ export function PricePins({ listings, selId, hoverId, onHover, onPick, seen, sig
               {!isBlank && <StatusBadge status={l.status} ring={dark} />}
               {!isBlank && !sig && l.opp === "drop" && <i className="ph-bold ph-arrow-down" style={{ fontSize: 13, marginRight: -2, color: dark ? "var(--paper)" : "rgb(192,98,84)" }} />}
               {!isBlank && <span style={{ font: "700 14px/1.26 var(--font-sans)", color: dark ? "var(--paper)" : "var(--ink)", animation: "fadeIn .22s ease both" }}>{lab}</span>}
+              {!isBlank && belled(l) && <i className="ph-fill ph-bell" title="Alerts on" aria-label="Alerts on" style={{ fontSize: 14, marginLeft: -1, color: UNREAD }} />}
             </span>}
           </div>
           </div>

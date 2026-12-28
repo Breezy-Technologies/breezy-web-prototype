@@ -4,18 +4,18 @@
 // middle with a pin per comp (CompPins).
 //
 // Entry points kept from the comps review screen (CompsReport):
-//  - the view switch at the top: Cards (two columns, Sold then Active), Table, Analytics
-//    (Sold / Active, four averages, comps as bars), so analytics and the table are one
+//  - the view switch at the top: Cards (two columns, Sold, Active, then Pending), Table, Analytics
+//    (Sold / Active / Pending, four averages, comps as bars), so analytics and the table are one
 //    tap away without leaving the map;
 //  - Add comps (next best candidates) and Hide excluded, next to it.
 // Hovering a card lights its pin; clicking a pin scrolls to its card.
 import { StatusBadge } from "../StatusBadge";
 import { useEffect, useRef, useState } from "react";
 import { fullPrice, shortPrice } from "@/lib/fake";
-import type { Comp } from "@/lib/comps";
+import { type Comp, compStatus } from "@/lib/comps";
 import { LockVeil } from "../billing/Paywall";
 import { CompSubject, IncludeGuide } from "./CompWhy";
-import { ACTIVE, Analytics, CompCard, GREEN, INK, MUTED, Modal, SOLD, Table } from "../report/CompsReport";
+import { ACTIVE, Analytics, CompCard, GREEN, INK, MUTED, Modal, PENDING, SOLD, Table } from "../report/CompsReport";
 import { THINK_MS, type CompsSession } from "./useComps";
 
 type View = "cards" | "table" | "analytics";
@@ -68,7 +68,7 @@ export function CompsSide({ cs, width, cols, out, onClose, onEstimate, onAddSold
 
   const shown = (list: Comp[]) => list.map((c, j) => ({ c, n: j + 1, of: list.length })).filter(x => (!hideExcl || isOn(x.c)) && isReady(x.c));
   // R4.4: the header counts what the list shows (Hide excluded drops the excluded ones from both).
-  const nSold = shown(sold).length, nActive = shown(active).length, listed = nSold + nActive;
+  const nSold = shown(sold).length, nActive = shown(active).length, nPending = shown(cs.pending).length, listed = nSold + nActive + nPending;
   const seg: [View, string, string][] = [["cards", "Cards", "squares-four"], ["table", "Table", "table"], ["analytics", "Analytics", "chart-bar"]];
 
   return (<CompSubject.Provider value={cs.l ? { sqft: cs.l.sqft, beds: cs.l.beds, baths: cs.l.baths, lotFt: Math.round(cs.l.lotAc * 43560) } : null}>
@@ -94,7 +94,7 @@ export function CompsSide({ cs, width, cols, out, onClose, onEstimate, onAddSold
         </div>
         {loading ? <JobProgress n={Math.min(ready, cs.checkedOf)} of={cs.checkedOf} settling={cs.settling} /> :
         <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "4px 18px", font: "400 15px/20px var(--font-sans)", color: INK }}>
-          {([[nSold, "Sold", SOLD], [nActive, "Active", ACTIVE]] as [number, string, string][]).map(([n, t, c]) => (
+          {([[nSold, "Sold", SOLD], [nActive, "Active", ACTIVE], [nPending, "Pending", PENDING]] as [number, string, string][]).map(([n, t, c]) => (
             <span key={t} style={{ display: "flex", alignItems: "center", gap: 7 }}><StatusBadge status={t} size={15} />{n} {t}</span>
           ))}
           {cs.average > 0 && <span>Average <b style={{ color: GREEN }}>{fullPrice(Math.round(cs.average / 1000) * 1000)}</b></span>}
@@ -138,15 +138,15 @@ export function CompsSide({ cs, width, cols, out, onClose, onEstimate, onAddSold
         )}
         {view === "analytics" && !loading && (
           <div className="cs-in" style={{ position: "relative", flex: "none", height: 500 }}>
-            <Analytics embedded sold={cs.incSold} active={cs.incActive} lit={cs.hoverC} onHover={cs.setHoverC} />
+            <Analytics embedded sold={cs.incSold} active={cs.incActive} pending={cs.incPending} lit={cs.hoverC} onHover={cs.setHoverC} />
           </div>
         )}
-        {view === "table" && !loading && <div className="cs-in"><Table rows={[...shown(sold), ...shown(active)]} isOn={isOn} onToggle={cs.toggle} /></div>}
+        {view === "table" && !loading && <div className="cs-in"><Table rows={[...shown(sold), ...shown(active), ...shown(cs.pending)]} isOn={isOn} onToggle={cs.toggle} /></div>}
         {view === "cards" && <>
           {loading && ready === 0 && !cs.intro && <div className="cs-skel" style={{ height: 420, borderRadius: 24 }} />}
           {/* The job is running (BREEZY-7769): every sale it has checked, in arrival order, as a
               partial card. When it ends, match % fills in on the comps it kept and the rest fold
-              away into "n other sales checked"; then the Sold / Active sections. */}
+              away into "n other sales checked"; then the Sold / Active / Pending sections. */}
           {loading && cs.checked.length > 0 && (
             <div style={{ display: "grid", gridTemplateColumns: `repeat(${cols},minmax(0,1fr))`, gap: 12 }}>
               {cs.checked.map(c => {
@@ -186,7 +186,7 @@ export function CompsSide({ cs, width, cols, out, onClose, onEstimate, onAddSold
               </div>
             </div>
           )}
-          {!loading && ([["S", sold, SOLD, "Sold"], ["L", active, ACTIVE, "Active"]] as [string, Comp[], string, string][]).map(([st, list, color, label]) => list.some(isReady) && (
+          {!loading && ([["S", sold, SOLD, "Sold"], ["L", active, ACTIVE, "Active"], ["P", cs.pending, PENDING, "Pending"]] as [string, Comp[], string, string][]).map(([st, list, color, label]) => list.some(isReady) && (
             <div key={st} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 14, padding: "2px 0" }}>
                 <span style={{ flex: 1, height: 1, background: "rgba(13,12,12,.1)" }} />
@@ -217,7 +217,7 @@ export function CompsSide({ cs, width, cols, out, onClose, onEstimate, onAddSold
           export sheet, where the estimate is set and the client report customised. */}
       <div style={{ flex: "none", display: "flex", alignItems: "center", gap: 12, padding: "12px 14px 12px 18px", boxShadow: "inset 0 1px 0 rgb(240,236,234)", background: "var(--paper)" }}>
         <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
-          <span style={{ font: "400 13px/17px var(--font-sans)", color: MUTED, whiteSpace: "nowrap" }}>{loading && !cs.mine ? "Estimate" : <>{cs.incSold.length + cs.incActive.length} comps · {cs.mine ? "Your estimate" : "Estimate"}</>}</span>
+          <span style={{ font: "400 13px/17px var(--font-sans)", color: MUTED, whiteSpace: "nowrap" }}>{loading && !cs.mine ? "Estimate" : <>{cs.incSold.length + cs.incActive.length + cs.incPending.length} comps · {cs.mine ? "Your estimate" : "Estimate"}</>}</span>
           {loading && !cs.mine ? <span style={{ font: "400 15px/22px var(--font-sans)", color: MUTED, whiteSpace: "nowrap" }}>Ready when the comps are</span>
             : <span style={{ font: "700 17px/22px var(--font-sans)", color: GREEN, whiteSpace: "nowrap", animation: "fadeIn .4s ease both" }}>{est > 0 ? fullPrice(est) : "…"}</span>}
         </span>
@@ -236,7 +236,7 @@ export function CompsSide({ cs, width, cols, out, onClose, onEstimate, onAddSold
                 <span style={{ flex: "none", width: 48, height: 48, borderRadius: 10, background: `url('${c.photo}') center/cover` }} />
                 <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
                   <span style={{ font: "700 15px/20px var(--font-sans)" }}>{c.addr}</span>
-                  <span style={{ font: "400 13px/18px var(--font-sans)", color: MUTED }}>{c.st === "S" ? "Sold" : "Active"} · {shortPrice(c.price)} · {k(c.sqft)} ft² · {c.mi.toFixed(1)} mi · {c.score}% match</span>
+                  <span style={{ font: "400 13px/18px var(--font-sans)", color: MUTED }}>{compStatus(c)} · {shortPrice(c.price)} · {k(c.sqft)} ft² · {c.mi.toFixed(1)} mi · {c.score}% match</span>
                 </span>
                 <button className="btn-soft" onClick={() => cs.add(c)} style={{ height: 36, padding: "0 14px", font: "700 13px/16px var(--font-sans)" }}>Add</button>
               </div>
@@ -288,7 +288,7 @@ function NotUsed({ cs }: { cs: CompsSession }) {
               <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
                 <span style={{ font: "700 14px/19px var(--font-sans)", color: INK, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{c.addr}</span>
                 <span style={{ font: "400 13px/18px var(--font-sans)", color: MUTED, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                  <span style={{ display: "inline-flex", verticalAlign: "-3px", marginRight: 6 }}><StatusBadge status={c.st === "S" ? "Sold" : "Active"} size={14} /></span>
+                  <span style={{ display: "inline-flex", verticalAlign: "-3px", marginRight: 6 }}><StatusBadge status={compStatus(c)} size={14} /></span>
                   {shortPrice(c.price)} · {k(c.sqft)} ft² · {c.mi.toFixed(1)} mi · {c.score}% match
                 </span>
               </span>
@@ -392,8 +392,8 @@ function ManualPick({ cs }: { cs: CompsSession }) {
             <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
               <span style={{ font: "700 14px/19px var(--font-sans)", color: INK, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{c.addr}</span>
               <span style={{ font: "400 13px/18px var(--font-sans)", color: MUTED, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                <span style={{ display: "inline-flex", verticalAlign: "-3px", marginRight: 6 }}><StatusBadge status={c.st === "S" ? "Sold" : "Active"} size={14} /></span>
-                {c.st === "S" ? "Sold" : "Active"} · {shortPrice(c.price)} · {k(c.sqft)} ft² · {c.mi.toFixed(1)} mi · {c.score}% match
+                <span style={{ display: "inline-flex", verticalAlign: "-3px", marginRight: 6 }}><StatusBadge status={compStatus(c)} size={14} /></span>
+                {compStatus(c)} · {shortPrice(c.price)} · {k(c.sqft)} ft² · {c.mi.toFixed(1)} mi · {c.score}% match
               </span>
             </span>
             <button className="btn-soft" onClick={() => cs.add(c)} style={{ flex: "none", height: 34, padding: "0 14px", font: "700 13px/16px var(--font-sans)" }}>Add</button>
