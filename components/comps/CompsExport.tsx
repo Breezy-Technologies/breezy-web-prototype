@@ -273,14 +273,14 @@ function StepComps({ cs, st, set, l, S }: { cs: CompsSession; st: ExportState; s
     <h1 style={{ ...h1, marginTop: 8 }}>Comps</h1>
     <div style={{ display: "flex", gap: 6 }}>
       {([["S", "Sold", cs.incSold.length, SOLD], ["L", "Active", cs.incActive.length, ACTIVE], ["P", "Pending", cs.incPending.length, PENDING]] as [CompSt, string, number, string][]).map(([k2, t, n, c]) => (
-        <button key={k2} onClick={() => setTab(k2)} aria-pressed={tab === k2} style={{ display: "flex", alignItems: "center", gap: 8, height: 40, padding: "0 18px", border: "none", borderRadius: 9999, cursor: "pointer", font: "400 14px/18px var(--font-sans)", color: INK, background: tab === k2 ? "rgb(240,238,237)" : PAPER, boxShadow: tab === k2 ? `inset 0 0 0 1.5px ${INK}` : "inset 0 0 0 .5px rgba(13,12,12,.24)" }}>
+        <button key={k2} onClick={() => setTab(k2)} aria-pressed={tab === k2} style={{ display: "flex", alignItems: "center", gap: 6, height: 40, padding: "0 12px", whiteSpace: "nowrap", border: "none", borderRadius: 9999, cursor: "pointer", font: "400 14px/18px var(--font-sans)", color: INK, background: tab === k2 ? "rgb(240,238,237)" : PAPER, boxShadow: tab === k2 ? `inset 0 0 0 1.5px ${INK}` : "inset 0 0 0 .5px rgba(13,12,12,.24)" }}>
           <StatusBadge status={t} size={14} />{t} {n}
         </button>
       ))}
-      {(["Expired"]).map(t => <button key={t} disabled title="Not in this data yet" style={{ height: 40, padding: "0 16px", border: "none", borderRadius: 9999, font: "400 14px/18px var(--font-sans)", color: "rgb(170,162,158)", background: PAPER, boxShadow: "inset 0 0 0 .5px rgba(13,12,12,.16)" }}>{t}</button>)}
+      {(["Expired"]).map(t => <button key={t} disabled title="Not in this data yet" style={{ height: 40, padding: "0 12px", border: "none", borderRadius: 9999, font: "400 14px/18px var(--font-sans)", color: "rgb(170,162,158)", background: PAPER, boxShadow: "inset 0 0 0 .5px rgba(13,12,12,.16)" }}>{t}</button>)}
     </div>
     <div style={{ ...card, gap: 0, padding: "4px 20px" }}>
-      {list.length === 0 && <span style={{ padding: "18px 0", font: "400 14px/20px var(--font-sans)", color: MUTED }}>No included {tab === "S" ? "sold" : "active"} comps. Include some on the map.</span>}
+      {list.length === 0 && <span style={{ padding: "18px 0", font: "400 14px/20px var(--font-sans)", color: MUTED }}>No included {tab === "S" ? "sold" : tab === "L" ? "active" : "pending"} comps. Include some on the map.</span>}
       {list.map(c => <CompNote key={c.i} c={c} st={st} set={set} onEdit={() => setEdit({ c })} />)}
     </div>
     {edit && <SpecsModal title={`Update ${edit.c ? edit.c.addr : l.addr}`} specs={edit.c ? { ...compSpecs(edit.c), ...st.comps[edit.c.i] } : S}
