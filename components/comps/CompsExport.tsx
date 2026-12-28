@@ -96,7 +96,7 @@ export function CompsExport({ cs, l, navW, user, onClose, onToast, onSaved }: {
 @keyframes cxPulse{0%{box-shadow:0 0 0 0 rgba(108,72,180,0)}30%{box-shadow:0 0 0 4px rgba(108,72,180,.28)}100%{box-shadow:0 0 0 12px rgba(108,72,180,0)}}
 @keyframes cxShim{from{background-position:120% 0}to{background-position:-20% 0}}
 @media print{body *{visibility:hidden!important}#cx-print,#cx-print *{visibility:visible!important}#cx-print{position:fixed!important;left:0!important;top:0!important;transform:none!important;box-shadow:none!important;width:100%!important}html[data-flow] #bz-map-shell,html[data-flow] [data-maparea]{transform:none!important}}`}</style>
-      <div data-ws-shade="" style={{ position: "fixed", top: 0, right: 0, bottom: 0, left: navW, zIndex: 150, pointerEvents: "none", borderRadius: 36, background: "rgb(245,243,243)", opacity: up ? 0.6 : 0, transition: "opacity .6s ease" }} />
+      <div data-ws-shade="" data-blocks-hint="" /* the comps tips wait until this closes */ style={{ position: "fixed", top: 0, right: 0, bottom: 0, left: navW, zIndex: 150, pointerEvents: "none", borderRadius: 36, background: "rgb(245,243,243)", opacity: up ? 0.6 : 0, transition: "opacity .6s ease" }} />
       <div role="dialog" aria-label="Comps report" style={{
         position: "fixed", top: 12, right: 12, bottom: 0, left: navW + 12, zIndex: 160, display: "flex", flexDirection: "column", overflow: "hidden", borderRadius: "24px 24px 0 0", background: "rgb(255,255,255)",
         transformOrigin: "50% 100%", boxShadow: "0 -10px 40px rgba(30,18,12,.12),0 0 0 .5px rgba(13,12,12,.08)", transition: `transform .7s ${EASE},opacity .35s ease`,
