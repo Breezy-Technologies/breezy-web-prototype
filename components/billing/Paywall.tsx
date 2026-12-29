@@ -478,8 +478,9 @@ export function CancelSheet({ onClose, onToast }: { onClose: () => void; onToast
       </span>
       <span style={head}>Your time with {P.name}</span>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: -6 }}>
-        {tiles.map(([n, t, img]) => (
-          <div key={t} style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8, padding: "14px 14px 14px 18px", borderRadius: 16, background: SOFT }}>
+        {tiles.map(([n, t, img], i) => (
+          // an odd last tile fills its row (29 Dec toolbar comment: a new trial has only one)
+          <div key={t} style={{ gridColumn: i === tiles.length - 1 && i % 2 === 0 ? "1 / -1" : undefined, display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8, padding: "14px 14px 14px 18px", borderRadius: 16, background: SOFT }}>
             <span style={{ display: "flex", flexDirection: "column", gap: 4 }}><span style={{ font: "400 24px/28px var(--font-sans)", letterSpacing: "-.4px", color: INK }}>{n}</span><span style={{ font: "400 13px/18px var(--font-sans)", color: MUTED }}>{t}</span></span>
             <Icon img={img} size={40} />
           </div>
