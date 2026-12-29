@@ -162,3 +162,7 @@ html[data-flow] [data-maparea] * { pointer-events: none !important; }
 
 /* Short windows: the radar title moves up beside the back arrow so the main button stays in view. */
 @media (max-height:760px){.bz-radar-title{margin-top:-52px;pointer-events:none}}
+
+/* Market Radar card: mobile's swipe hint. */
+@keyframes radarHint{0%,52%,100%{transform:none}12%{transform:translateX(26px) rotate(1.6deg)}24%{transform:none}36%{transform:translateX(-26px) rotate(-1.6deg)}48%{transform:none}}
+@media (prefers-reduced-motion:reduce){[data-radar-card]{animation:none!important}}

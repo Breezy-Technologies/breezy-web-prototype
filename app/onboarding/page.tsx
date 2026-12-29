@@ -42,14 +42,14 @@ const MAX_Z = 15.2;
  *  thresholds follow the web's tags (High ROI from 45%, Underbuilt from 55%: lib/fake.ts). */
 type SigK = OppType | "owner";
 const ALL_SIGNALS: { k: SigK; lb: string; d: string }[] = [
-  { k: "soon", lb: "Expiring soon", d: "Unsold listings that expire in the next 14 days" },
   { k: "exp", lb: "Recently expired", d: "Listings that expired in the last 14 days without selling" },
+  { k: "soon", lb: "Expiring soon", d: "Unsold listings that expire in the next 14 days" },
   { k: "wd", lb: "Recently withdrawn", d: "Listings taken off the market in the last 14 days" },
   { k: "bom", lb: "Back on market", d: "Pending sales that fell through and are active again" },
   { k: "stale", lb: "Stale listings", d: "Listings on the market for more than 160 days" },
   { k: "drop", lb: "Price drops", d: "Listings that dropped 10% or more in price in the last 14 days" },
   { k: "near", lb: "Nearby activity", d: "New listings, price changes, and sales near properties you track" },
-  { k: "roi", lb: "High ROI potential", d: "What a property could return as a resale or a rental" },
+  { k: "roi", lb: "High ROI", d: "What a property could return as a resale or a rental" },
   { k: "ub", lb: "High build potential", d: "Zoning insights reveal what could be built on a property" },
   { k: "owner", lb: "Owner contact details", d: "See who owns a property and how to reach them" },
 ];
@@ -508,23 +508,24 @@ function Scan({ opps, n, counts, area, onNext, onBack }: { opps: Listing[]; n: n
 // Swipe or drag it, ✕ / ✓, or ← / →. "Add everything" turns into "Let's go" from 5. The map lights
 // that signal's pins.
 const FLY_MS = 320;
-/** The home behind a radar card, in three figures (29 Dec, William: show the value of the property data). The signal's own figure is lit. */
+/** Mobile's dark data strip along the foot of the card (Figma 1374:59354 / 59443), with a home from the scan.
+    High ROI and High build potential carry mobile's own line; the other signals show the home's three figures (29 Dec, William). */
 function CardHome({ l, k }: { l: Listing; k: SigK }) {
-  const owner = k === "owner";
-  const cells: [string, string, string?, boolean?][] = owner
-    ? [["Phone", "(310) 555-0142"], ["Email", "owner@mail.com"], ["Mailing", "1209 Lakeshore"]] // fixed dummy values, always blurred
-    : [["Estimate", shortPrice(l.qe.value)], ["ROI", `${l.roi}%`, "rgb(13,87,57)", k === "roi"], ["Underbuilt", `${l.ub}%`, "rgb(147,89,75)", k === "ub"]];
+  const lbS: React.CSSProperties = { font: "400 13px/17px var(--font-sans)", letterSpacing: ".01em", color: "rgba(253,252,252,.66)", whiteSpace: "nowrap" };
+  const valS: React.CSSProperties = { font: "700 20px/25px var(--font-sans)", letterSpacing: "-.01em", color: "rgb(253,252,252)", whiteSpace: "nowrap" };
+  const cells: [string, string][] = k === "roi" ? [["Estimated ROI", `${l.roi}% return`]]
+    : k === "ub" ? [["Room to grow", `${l.sqft.toLocaleString("en-US")} ft² → ${(Math.round(l.sqft / (1 - l.ub / 100) / 10) * 10).toLocaleString("en-US")} ft²`]]
+    : [["Estimate", shortPrice(l.qe.value)], ["ROI", `${l.roi}%`], ["Underbuilt", `${l.ub}%`]];
   return (
-    <span data-card-home style={{ alignSelf: "stretch", display: "flex", flexDirection: "column", gap: 8 }}>
-      <span style={{ display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: 8 }}>
-        {cells.map(([lb, v, c, on]) => (
-          <span key={lb} style={{ display: "flex", flexDirection: "column", gap: 2, padding: "9px 12px 10px", borderRadius: 14, background: "#fff", textAlign: "left", boxShadow: on ? `inset 0 0 0 1.5px ${c}` : undefined }}>
-            <span style={{ font: "400 12px/16px var(--font-sans)", color: "var(--fg-2)" }}>{lb}</span>
-            <span aria-hidden={owner || undefined} style={{ font: "400 22px/26px var(--font-sans)", letterSpacing: "-.01em", color: c || "var(--ink)", filter: owner ? "blur(6px)" : undefined, whiteSpace: "nowrap", overflow: owner ? undefined : "hidden", ...(owner ? { fontSize: 14 } : {}) }}>{v}</span>
+    <span data-card-home style={{ alignSelf: "stretch", margin: "4px -16px 0", padding: "12px 16px 13px", background: "linear-gradient(180deg,#4a2e27,#271a16)", display: "flex", flexDirection: "column", gap: 6, textAlign: "center" }}>
+      <span style={{ display: "grid", gridTemplateColumns: `repeat(${cells.length},minmax(0,1fr))` }}>
+        {cells.map(([lb, v], n) => (
+          <span key={lb} style={{ display: "flex", flexDirection: "column", gap: 1, borderLeft: n ? "1px solid rgba(253,252,252,.14)" : undefined }}>
+            <span style={lbS}>{lb}</span><span style={valS}>{v}</span>
           </span>
         ))}
       </span>
-      <span style={{ ...smallS, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}><i className="ph ph-map-pin" aria-hidden style={{ marginRight: 4 }} />{l.addr}</span>
+      <span style={{ ...lbS, overflow: "hidden", textOverflow: "ellipsis" }}>{l.addr}</span>
     </span>
   );
 }
@@ -533,12 +534,14 @@ function Builder({ opps, area, ans, setAns, onDone, onBack, startBuilding }: { s
   const [i, setI] = useState(0);
   const [fly, setFly] = useState<"L" | "R" | null>(null);
   const [dx, setDx] = useState(0);
+  const [touched, setTouched] = useState(false); // the first card sways until it is touched (mobile's swipe hint)
   const from = useRef<number | null>(null); // pointer x where the drag began
   const [building, setBuilding] = useState(false);
   useEffect(() => { if (startBuilding) { setI(SIGNALS.length); setBuilding(true); const t = setTimeout(onDone, 1900); return () => clearTimeout(t); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const s = SIGNALS[Math.min(i, SIGNALS.length - 1)];
   const added = SIGNALS.filter(x => ans[x.k]).length, enough = added >= MIN_PICKS;
-  const homeOf = (k: SigK) => k === "owner" ? opps[2] || null : opps.find(l => l.opp === k) || null;
+  const homeOf = (k: SigK) => k === "owner" ? opps[2] || null
+    : (k === "ub" && opps.find(l => l.opp === k && l.sqft > 0 && l.ub >= 35 && l.ub <= 65)) || opps.find(l => l.opp === k) || null;
   const ex = homeOf(s.k);
   const build = () => { setBuilding(true); setTimeout(onDone, 1900); };
   const answer = (yes: boolean) => {
@@ -559,7 +562,7 @@ function Builder({ opps, area, ans, setAns, onDone, onBack, startBuilding }: { s
   const drop = () => { if (from.current === null) return; from.current = null; if (Math.abs(dx) > 90) answer(dx > 0); else setDx(0); };
   const round: React.CSSProperties = { width: 56, height: 56, border: "none", borderRadius: 9999, cursor: "pointer", fontSize: 24, display: "flex", alignItems: "center", justifyContent: "center", padding: 0 };
   const stamp = (yes: boolean, on: number) => (
-    <span aria-hidden style={{ position: "absolute", top: 28, [yes ? "left" : "right"]: 28, zIndex: 2, height: 36, padding: "0 16px", display: "flex", alignItems: "center", borderRadius: 9999, background: yes ? "var(--ink)" : "#fff", color: yes ? "rgb(253,252,252)" : "var(--ink)", boxShadow: "0 4px 12px rgba(30,18,12,.16)", font: "700 14px/18px var(--font-sans)", opacity: on, pointerEvents: "none" }}>{yes ? "Add to radar" : "Not now"}</span>
+    <span aria-hidden style={{ position: "absolute", left: "50%", top: "36%", zIndex: 4, height: 48, padding: "0 22px", display: "flex", alignItems: "center", borderRadius: 9999, background: yes ? "var(--ink)" : "rgb(253,252,252)", color: yes ? "rgb(253,252,252)" : "var(--ink)", boxShadow: "0 4px 14px rgba(18,18,18,.18)", font: "700 18px/22px var(--font-sans)", whiteSpace: "nowrap", transform: `translate(-50%,-50%) rotate(${yes ? -8 : 8}deg) scale(${0.85 + 0.15 * on})`, opacity: on, pointerEvents: "none" }}>{yes ? "Add to radar" : "Not now"}</span>
   );
   return <>
     <OppPins items={opps} shown={() => true} labels={!building && s.k !== "owner" /* every home is lit then: the labels would pile up */}
@@ -581,22 +584,25 @@ function Builder({ opps, area, ans, setAns, onDone, onBack, startBuilding }: { s
             const front = n === 0, k = Math.max(0, n - (fly ? 1 : 0)), x0 = fly ? (fly === "R" ? 640 : -640) : dx, home = homeOf(x.k);
             return (
               <div key={x.k} data-radar-card={front ? x.k : undefined} aria-hidden={!front || undefined}
-                onPointerDown={front ? e => { if (fly) return; from.current = e.clientX; e.currentTarget.setPointerCapture(e.pointerId); } : undefined}
+                onPointerDown={front ? e => { if (fly) return; setTouched(true); from.current = e.clientX; e.currentTarget.setPointerCapture(e.pointerId); } : undefined}
                 onPointerMove={front ? e => { if (from.current !== null) setDx(e.clientX - from.current); } : undefined}
                 onPointerUp={front ? drop : undefined} onPointerCancel={front ? drop : undefined}
-                style={{ position: "absolute", inset: 0, zIndex: 3 - n, boxSizing: "border-box", display: "flex", flexDirection: "column", alignItems: "center", gap: 12, padding: "16px 16px 14px", borderRadius: 28, textAlign: "center",
+                style={{ position: "absolute", inset: 0, zIndex: 3 - n, boxSizing: "border-box", display: "flex", flexDirection: "column", alignItems: "center", gap: 12, padding: home && x.k !== "owner" ? "16px 16px 0" : "16px 16px 28px", overflow: "hidden", borderRadius: 28, textAlign: "center",
                   background: ["rgb(245,240,238)", "rgb(240,233,230)", "rgb(235,226,222)"][k], boxShadow: "0 1px 2px rgba(18,18,18,.04),0 6px 18px rgba(58,42,38,.1)", transformOrigin: "50% 100%",
                   transform: front ? `translateX(${x0}px) rotate(${fly ? (fly === "R" ? 22 : -22) : dx / 18}deg)` : `translateY(${k * 10}px) scale(${1 - k * 0.05})`,
                   transition: front && from.current !== null ? "none" : `transform ${FLY_MS}ms cubic-bezier(.3,.7,.3,1),background ${FLY_MS}ms`,
-                  cursor: front ? "grab" : undefined, touchAction: "pan-y", userSelect: "none" }}>
+                  animation: front && i === 0 && !touched && !fly ? "radarHint 4.2s cubic-bezier(.45,0,.25,1) 1.4s infinite both" : undefined, cursor: front ? "grab" : undefined, touchAction: "pan-y", userSelect: "none" }}>
                 {front && stamp(true, fly === "R" ? 1 : Math.max(0, Math.min(1, dx / 80)))}
                 {front && stamp(false, fly === "L" ? 1 : Math.max(0, Math.min(1, -dx / 80)))}
+                {/* The waiting cards stay blank; the next one shows as the front card is dragged away, as on mobile. */}
+                <div style={{ alignSelf: "stretch", flex: 1, minHeight: 0, display: "flex", flexDirection: "column", alignItems: "center", gap: 12, opacity: k === 0 ? 1 : n === 1 ? Math.min(1, Math.abs(dx) / 120) : 0, transition: from.current !== null ? "none" : `opacity ${FLY_MS}ms` }}>
                 <span style={{ alignSelf: "stretch", flex: 1, minHeight: 0, display: "flex", alignItems: "center", justifyContent: "center", padding: "8px 12px", borderRadius: 20, background: "rgba(253,252,252,.6)", boxSizing: "border-box" }}>
                   <img src={`/radar/${x.k}.webp`} alt="" draggable={false} style={{ width: "100%", height: "100%", objectFit: "contain", pointerEvents: "none" }} />
                 </span>
                 <span style={{ display: "flex", alignItems: "center", gap: 10, height: 44, padding: "0 18px 0 8px", marginTop: 4, borderRadius: 9999, background: "#fff", boxShadow: "0 1px 3px rgba(30,18,12,.1)", font: "700 18px/22px var(--font-sans)" }}><SigIcon k={x.k} size={30} />{x.lb}</span>
                 <span style={{ maxWidth: 340, font: "400 16px/24px var(--font-sans)", color: "rgb(73,67,65)", textWrap: "balance" } as React.CSSProperties}>{x.d}</span>
-                {home && <CardHome l={home} k={x.k} />}
+                {home && x.k !== "owner" && <CardHome l={home} k={x.k} />}
+                </div>
               </div>
             );
           })}
@@ -605,7 +611,7 @@ function Builder({ opps, area, ans, setAns, onDone, onBack, startBuilding }: { s
         <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 20 }}>
           <button onClick={() => answer(false)} aria-label="Not now" title="Not now (←)" style={{ ...round, background: "#fff", boxShadow: "0 0 0 1px rgba(13,12,12,.1),0 6px 16px rgba(30,18,12,.12)" }}><i className="ph-bold ph-x" /></button>
           <span aria-live="polite" style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2, minWidth: 140 }}>
-            <span style={{ font: "700 15px/20px var(--font-sans)", fontVariantNumeric: "tabular-nums" }}>{added} of {SIGNALS.length} added</span>
+            <span style={{ font: "400 15px/20px var(--font-sans)" }}>{added} of {SIGNALS.length} added</span>
             <span style={smallS}>{enough ? "You can add more" : `Add at least ${MIN_PICKS}`}</span>
           </span>
           <button onClick={() => answer(true)} aria-label="Add to radar" title="Add to radar (→)" style={{ ...round, background: "rgb(13,87,57)", color: "#fff" }}><i className="ph-bold ph-check" /></button>
@@ -713,7 +719,7 @@ function BackBtn({ onClick }: { onClick: () => void }) {
 
 /** A signal's round icon; owner contact details (not a map signal) gets the ink address book. */
 function SigIcon({ k, size }: { k: SigK; size: number }) {
-  if (k === "owner") return <span style={{ flex: "none", width: size, height: size, borderRadius: 9999, background: "linear-gradient(180deg,#5b5553,#2a2625)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "inset 0 0 0 1px rgba(18,18,18,.24)" }}><i className="ph-fill ph-address-book" style={{ fontSize: size * 0.52 }} /></span>;
+  if (k === "owner") return <span style={{ flex: "none", width: size, height: size, borderRadius: 9999, background: "linear-gradient(180deg,#F9DBB4,#AD740A)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "inset 0 0 0 1px rgba(18,18,18,.24)" }}><i className="ph-fill ph-phone" style={{ fontSize: size * 0.55 }} /></span>;
   return <SignalDot type={k} size={size} icon={Math.round(size * 0.55)} />;
 }
 
