@@ -7,7 +7,7 @@ import { OPP, OPP_TYPES, OppType } from "@/lib/fake";
 import { SignalDot } from "@/components/PinPalette";
 import { isReel } from "@/lib/reel";
 
-export function Where({ onPick, style, title = "Where do you mainly work?", body = "We'll scan the area you sell in for deals other agents miss, not just where you are right now.", logo = true, titleSize = 38 }: { onPick: (p: Place) => void; style: React.CSSProperties; title?: string; body?: string; logo?: boolean; titleSize?: number }) {
+export function Where({ onPick, style, title = "Where do you mainly work?", body = "We'll scan the area you sell in for deals other agents miss, not just where you are right now.", logo = true, titleSize = 38, center }: { center?: boolean; onPick: (p: Place) => void; style: React.CSSProperties; title?: string; body?: string; logo?: boolean; titleSize?: number }) {
   const [q, setQ] = useState("");
   const [res, setRes] = useState<Place[]>([]);
   const [busy, setBusy] = useState(false);
@@ -20,8 +20,8 @@ export function Where({ onPick, style, title = "Where do you mainly work?", body
       {logo && <span style={{ display: "flex", alignItems: "center", gap: 10, position: "absolute", top: 32, left: 32 }}>
         <span style={{ width: 70, height: 24, background: "var(--ink)", WebkitMask: "url(/brand/splash-wordmark.svg) left center/contain no-repeat", mask: "url(/brand/splash-wordmark.svg) left center/contain no-repeat" }} />
       </span>}
-      <span style={{ font: `300 ${titleSize}px/1.16 var(--font-sans)`, letterSpacing: "-.02em" }}>{title}</span>
-      <span style={{ font: "400 16px/23px var(--font-sans)", color: "var(--fg-2)" }}>{body}</span>
+      <span style={{ font: `300 ${titleSize}px/1.16 var(--font-sans)`, letterSpacing: "-.02em", textAlign: center ? "center" : undefined }}>{title}</span>
+      <span style={{ font: "400 16px/23px var(--font-sans)", color: "var(--fg-2)", textAlign: center ? "center" : undefined }}>{body}</span>
       <div style={{ display: "flex", alignItems: "center", gap: 10, height: 56, padding: "0 16px", borderRadius: 9999, boxShadow: "inset 0 0 0 1.5px var(--ink)" }}>
         <i className="ph-bold ph-magnifying-glass" style={{ fontSize: 20, color: "var(--fg-2)" }} />
         <input autoFocus value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && res[0]) onPick(res[0]); }} placeholder="Enter a ZIP code or city" style={{ flex: 1, border: "none", outline: "none", background: "none", font: "400 16px/22px var(--font-sans)" }} />
@@ -37,7 +37,7 @@ export function Where({ onPick, style, title = "Where do you mainly work?", body
           ))}
         </div>
       )}
-      {!q && <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>{chips.map(c => <button key={c.id} onClick={() => onPick(c)} style={{ height: 36, padding: "0 14px", border: "none", borderRadius: 9999, background: "rgba(18,18,18,.06)", font: "400 14px/18px var(--font-sans)", cursor: "pointer" }}>{c.label}</button>)}</div>}
+      {!q && <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: center ? "center" : undefined }}>{chips.map(c => <button key={c.id} onClick={() => onPick(c)} style={{ height: 36, padding: "0 14px", border: "none", borderRadius: 9999, background: "rgba(18,18,18,.06)", font: "400 14px/18px var(--font-sans)", cursor: "pointer" }}>{c.label}</button>)}</div>}
       <div style={{ display: "flex", alignItems: "center", gap: 12 }}><span style={{ flex: 1, height: 1, background: "rgba(13,12,12,.1)" }} /><span style={{ font: "400 13px/16px var(--font-sans)", color: "rgb(98,90,89)" }}>or</span><span style={{ flex: 1, height: 1, background: "rgba(13,12,12,.1)" }} /></div>
       <button className="btn-dark" onClick={() => { setBusy(true); setTimeout(() => onPick(chips[0]), 900); }}>
         {busy ? <span style={{ width: 16, height: 16, borderRadius: 9999, border: "2px solid rgba(255,255,255,.3)", borderTopColor: "#fff", animation: "spin .8s linear infinite" }} /> : <i className="ph-bold ph-navigation-arrow" />}

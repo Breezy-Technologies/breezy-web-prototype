@@ -224,7 +224,7 @@ export default function Onboarding() {
 
       {step === "market" && (errPlace
         ? <MarketErr place={errPlace} onBack={() => setErrPlace(null)} onSilverLake={pickSL} />
-        : <Where style={{ ...panelS(), justifyContent: "center", gap: 22 }} title="Where's your market?" body="We'll scan for opportunities within a 20 mile radius." onPick={async p => { if (!isCovered(p)) { setErrPlace(p.label); return; } await app.choosePlace(p); go("scan"); }} />
+        : <Where style={{ ...panelS(), justifyContent: "center", gap: 22 }} center title="Where's your market?" body="We'll scan for opportunities within a 20 mile radius." onPick={async p => { if (!isCovered(p)) { setErrPlace(p.label); return; } await app.choosePlace(p); go("scan"); }} />
       )}
 
       {step === "scan" && <Scan opps={opps} n={rN} counts={counts} area={app.place.name} onNext={() => go("builder")} onBack={back} />}
@@ -463,7 +463,7 @@ function Scan({ opps, n, counts, area, onNext, onBack }: { opps: Listing[]; n: n
   const done = n >= opps.length && opps.length > 0;
   const [line, setLine] = useState(0);
   const [hold, setHold] = useState(false);
-  const LINES = ["Scanning listings…", "Checking zoning…", "Matching recent sales…", "Finding owners…"];
+  const LINES = ["Finding your opportunities…", "Scanning listings…", "Checking zoning…", "Matching recent sales…", "Finding owners…"];
   useEffect(() => { if (done) return; const id = setInterval(() => setLine(i => (i + 1) % LINES.length), 900); return () => clearInterval(id); }, [done]); // eslint-disable-line react-hooks/exhaustive-deps
   return <>
     <RadarSweep active={!done} />
@@ -638,9 +638,9 @@ function SignUp({ onBack, onDone, startSent }: { onBack: () => void; onDone: (vi
     <div style={{ ...panelS(), justifyContent: "center", gap: 16 }}>
       <BackBtn onClick={sent ? () => setSent(false) : onBack} />
       {!sent ? <>
-        <span style={titleS}>Find your next deal</span>
-        <span style={bodyS}>Create your free account and start making moves in your market.</span>
-        <button onClick={() => go("google")} className="btn-soft" style={{ height: 52, background: "#fff", boxShadow: "inset 0 0 0 1px rgba(13,12,12,.16)", marginTop: 8 }}>{busy === "google" ? spin : <GoogleG />}Continue with Google</button>
+        <span style={{ ...titleS, textAlign: "center" }}>Find your next deal</span>
+        <span style={{ ...bodyS, textAlign: "center" }}>Create your free account and start making moves in your market.</span>
+        <button onClick={() => go("google")} className="btn-dark" style={{ height: 52, marginTop: 8 }}>{busy === "google" ? spin : <GoogleG />}Continue with Google</button>
         <button onClick={() => go("apple")} className="btn-dark" style={{ height: 52 }}>{busy === "apple" ? spin : <i className="ph-fill ph-apple-logo" style={{ fontSize: 18 }} />}Continue with Apple</button>
         <span style={{ display: "flex", alignItems: "center", gap: 12, ...smallS }}><span style={{ flex: 1, height: 1, background: "rgba(13,12,12,.1)" }} />or<span style={{ flex: 1, height: 1, background: "rgba(13,12,12,.1)" }} /></span>
         <form onSubmit={e => { e.preventDefault(); if (ok) setSent(true); }} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
@@ -648,8 +648,8 @@ function SignUp({ onBack, onDone, startSent }: { onBack: () => void; onDone: (vi
           <button type="submit" className="btn-soft" disabled={!ok} style={{ height: 52, opacity: ok ? 1 : .55 }}>Sign up with email</button>
         </form>
       </> : <>
-        <span style={titleS}>Check your email</span>
-        <span style={bodyS}>Enter the 6-digit code we sent to <b style={{ color: "var(--ink)" }}>{email}</b>.</span>
+        <span style={{ ...titleS, textAlign: "center" }}>Check your email</span>
+        <span style={{ ...bodyS, textAlign: "center" }}>We sent a 6-digit verification code to <b style={{ color: "var(--ink)" }}>{email}</b></span>
         <form onSubmit={e => { e.preventDefault(); if (code.length === 6) go("email"); }} style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 6 }}>
           <input autoFocus inputMode="numeric" value={code} onChange={e => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="000000" aria-label="6-digit code"
             style={{ ...input, textAlign: "center", letterSpacing: ".5em", font: "700 22px/22px var(--font-sans)" }} />
@@ -675,8 +675,7 @@ function NameStep({ prefill, onBack, onDone }: { prefill: string | null; onBack:
   return (
     <form onSubmit={e => { e.preventDefault(); if (first.trim()) onDone(); }} style={{ ...panelS(), justifyContent: "center", gap: 18 }}>
       <BackBtn onClick={onBack} />
-      <span style={titleS}>What&apos;s your name?</span>
-      <span style={bodyS}>So clients and owners know who&apos;s getting in touch.</span>
+      <span style={{ ...titleS, textAlign: "center" }}>What&apos;s your name?</span>
       {field("First name", first, setFirst, true)}
       {field("Last name", last, setLast)}
       <button type="submit" className="btn-dark" disabled={!first.trim()} style={{ height: 52, marginTop: 6, opacity: first.trim() ? 1 : .5 }}>Confirm</button>
@@ -695,9 +694,9 @@ function MarketErr({ place, onBack, onSilverLake }: { place: string; onBack: () 
   return (
     <div style={{ ...panelS(), justifyContent: "center", gap: 16 }}>
       <BackBtn onClick={onBack} />
-      <img src="/iso/empty-search.png" alt="" style={{ alignSelf: "flex-start", height: 112, marginLeft: -8 }} />
-      <span style={titleS}>We&apos;re not in {city} yet</span>
-      <span style={bodyS}>Breezy covers California and Dallas today, and we&apos;re adding markets every month. We&apos;ll email you when {city} goes live.</span>
+      <img src="/iso/empty-search.png" alt="" style={{ alignSelf: "center", height: 112 }} />
+      <span style={{ ...titleS, textAlign: "center" }}>We&apos;re not in {city} yet</span>
+      <span style={{ ...bodyS, textAlign: "center" }}>Breezy covers California and Dallas today, and we&apos;re adding markets every month. We&apos;ll email you when {city} goes live.</span>
       {done ? (
         <span style={{ display: "flex", alignItems: "center", gap: 10, padding: "14px 16px", borderRadius: 16, background: "rgb(232,243,237)", font: "400 14px/19px var(--font-sans)" }}><i className="ph-fill ph-check-circle" style={{ fontSize: 20, color: "rgb(49,140,96)" }} />You&apos;re on the list for {city}.</span>
       ) : (

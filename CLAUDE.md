@@ -37,7 +37,7 @@ Env keys are listed in `.env.example`, set locally in `.env.local`, and stored f
 
 ## Onboarding (`/onboarding`): the mobile flow on web (18 Dec, branch `claude/zen-bardeen-7bwxtz`)
 
-Adapted from Ann's mobile control flow (activation-ab.vercel.app/control) after the 16 Dec design sync (Jimsy: follow the mobile order, builder first; trim the copy to mobile's; use the web's room: a wider panel, a hint of the scoring and the estimate, no "Learn more" flip; don't stall after the scan; no house numbers on the map) and #ws-web 17 Dec (Jimsy: **new web sign-ups must go through the paywall**; Stripe, for discounts). Plan and mapping: `docs/onboarding-mobile-to-web.md`.
+**Re-checked against Ann's latest prototype on 29 Dec:** every single-question step is centred (market, outside coverage, sign up, code, name), both sign-up buttons are dark, the name step has no subtitle, the scan opens on "Finding your opportunities…", and the email alerts step shows mobile's stack of alerts. Adapted from Ann's mobile control flow (activation-ab.vercel.app/control) after the 16 Dec design sync (Jimsy: follow the mobile order, builder first; trim the copy to mobile's; use the web's room: a wider panel, a hint of the scoring and the estimate, no "Learn more" flip; don't stall after the scan; no house numbers on the map) and #ws-web 17 Dec (Jimsy: **new web sign-ups must go through the paywall**; Stripe, for discounts). Plan and mapping: `docs/onboarding-mobile-to-web.md`.
 
 `STEPS = landing → market → scan → builder → ready → signup → name`, then `/home` (the freebie tour and the heat map moved to Home, 18 Dec toolbar comments).
 
