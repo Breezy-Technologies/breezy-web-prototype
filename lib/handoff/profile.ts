@@ -90,7 +90,7 @@ const snap = () => { load(); return state; };
 /** Billing for each trial state (lib/billing.ts). `dismissed` = no plan, the 14-day trial
  *  still on offer; `subscribed_apple` = active, billed by Apple (no web checkout). */
 function applyBilling(t: TrialState, day = snap().day) {
-  const fresh = { used: { maxBuild: 0, roi: 0, contacts: 0 }, credits: { maxBuild: 0, roi: 0, contacts: 0 }, owned: [], log: [] };
+  const fresh = { used: { reports: 0, contacts: 0 }, credits: { reports: 0, contacts: 0 }, owned: [], log: [] };
   // Dismissed the trial on the phone: a new user on the web (the entry paywall, can't be closed).
   if (t === "dismissed") billing.set({ ...fresh, status: "none", segment: "new2", trialVariant: 14, hadPlan: false, store: "web" });
   if (t === "active") billing.set({ ...fresh, status: "trial", segment: "new2", trialVariant: 14, trialDay: day, hadPlan: true, store: "web" });

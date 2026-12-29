@@ -24,7 +24,7 @@ import { compsFor } from "@/lib/comps";
 import { UpsideReportV2 } from "./roi2/UpsideReportV2";
 import { askSalePrice } from "./roi2/compsCase";
 import { upsideOf } from "@/lib/roi";
-import { paywall, reportKey, useEntitlements } from "@/lib/billing";
+import { reportKey, unlockReport, useEntitlements } from "@/lib/billing";
 import { allowanceOf, PRICING } from "@/lib/pricing.config";
 import { LockVeil } from "../billing/Paywall";
 
@@ -156,11 +156,9 @@ export function ReportFlow({ l, kind: kind0, navW, cached, back = "Back to map",
   // as the property's tiles do; the mobile design has no frame for this). Already unlocked, included
   // or bought this period: it switches at once. Other lock styles keep the veil over the report.
   const pickAsk = (k: FlowKind, pre?: () => void) => {
-    const f = k === "ub" ? "maxBuild" as const : k === "roi" ? "roi" as const : null;
-    const a = f ? ent.access(f, pk) : null;
-    if (f && ent.s.lockStyle === "tile" && (a === "allowance" || a === "credit" || a === "locked" || a === "plan") && !(k === kind && phase === "report"))
-      return paywall.open({ kind: "unlock", feature: f, key: pk, then: () => { pre?.(); pick(k); } });
-    pre?.(); pick(k);
+    const go = () => { pre?.(); pick(k); };
+    if ((k === "ub" || k === "roi") && ent.s.lockStyle === "tile" && !(k === kind && phase === "report")) return unlockReport(pk, go);
+    go();
   };
 
   // The detail panel's Max build / Profit potential tiles switch the docked report's tab.
@@ -183,14 +181,14 @@ export function ReportFlow({ l, kind: kind0, navW, cached, back = "Back to map",
   // an active trial / plan. "Lock style" (Dev menu) sets how much shows: partial or full blur.
   const ent = useEntitlements();
   const pk = reportKey(l);
-  const feat = kind === "ub" ? "maxBuild" as const : kind === "roi" ? "roi" as const : null;
+  const feat = kind === "ub" || kind === "roi" ? "reports" as const : null; // one report opens both
   const acc = feat ? ent.access(feat, pk) : ent.access("comps");
   const locked = acc === "credit" || acc === "locked" || acc === "plan";
   useEffect(() => {
     if (phase !== "report" || !feat || acc !== "allowance") return;
     ent.spend(feat, pk);
     const n = ent.left(feat) - 1;
-    onToast?.(`${PRICING.names[feat]} · ${n} of ${allowanceOf(feat)} left this month`, "neutral");
+    onToast?.(`Build potential and ROI unlocked · ${n} of ${allowanceOf(feat)} reports left this month`, "neutral");
   }, [phase, kind, acc]); // eslint-disable-line react-hooks/exhaustive-deps
   // Docked: the report stays while the comps review / choice runs over it; the page slides it
   // away once comps start (dock.leaving), and Cancel leaves it as it was.
@@ -199,7 +197,7 @@ export function ReportFlow({ l, kind: kind0, navW, cached, back = "Back to map",
     if (!feat) return;
     const was = ent.access(feat, pk);
     const a = ent.spend(feat, pk);
-    if (a === "credit" || was === "credit") onToast?.(`${PRICING.names[feat]} unlocked · 1 extra used`, "positive");
+    if (a === "credit" || was === "credit") onToast?.("Build potential and ROI unlocked · 1 extra report used", "positive");
   };
 
   const tabs = (

@@ -3,7 +3,7 @@ import { isReel, reelPlan } from "./reel";
 // Mock billing + entitlements for the Nimbus paywall. No payments: the state lives in
 // localStorage (`bz-billing`) and the Dev menu sets it (presets below). Components ask
 // `useEntitlements()` what a feature costs right now and spend it:
-//   metered (Max Build, ROI, contacts): monthly allowance first, then purchased credits,
+//   metered (reports: Max Build + ROI together; contacts): monthly allowance first, then purchased credits,
 //   then locked (upsell); unmetered (comps, assistant, alerts, news): open while the
 //   trial or plan is active, locked otherwise. "Unlimited (internal)" bypasses all of it
 //   and is never offered as a plan.
@@ -25,7 +25,7 @@ export type BillingState = {
   trialDay: number;
   used: Record<Metered, number>;
   credits: Record<Metered, number>;
-  /** Unlocked items this period ("maxBuild:<property key>"): reopening is free. */
+  /** Unlocked items this period ("reports:<property key>"): reopening is free. */
   owned: string[];
   /** Each use this period, newest last (Plan & usage → Usage detail). */
   log: UseLog[];
@@ -45,26 +45,26 @@ export type BillingState = {
   hadPlan?: boolean;
   /** Bought reports without a plan (pay as you go): lets a new user in, in exploration mode. */
   paygo?: boolean;
-  /** State version: 2 = locked tiles open the paywall only (17 Nov review). */
+  /** State version: 3 = one report allowance for Build potential and ROI (29 Dec). */
   v?: number;
 };
 
-const ZERO = { maxBuild: 0, roi: 0, contacts: 0 };
+const ZERO = { reports: 0, contacts: 0 };
 // The prototype starts as a new user with no trial (21 Dec, the entry paywall): Home asks to
 // start the free trial or buy reports first. The Dev menu's Plan state… presets set the rest.
-const BASE: BillingState = { unlimited: false, status: "none", hadPlan: false, segment: "new2", trialVariant: 14, trialDay: 3, used: { ...ZERO }, credits: { ...ZERO }, owned: [], log: [], cancelled: false, lockStyle: "tile", store: "web", holiday: undefined, v: 2 };
+const BASE: BillingState = { unlimited: false, status: "none", hadPlan: false, segment: "new2", trialVariant: 14, trialDay: 3, used: { ...ZERO }, credits: { ...ZERO }, owned: [], log: [], cancelled: false, lockStyle: "tile", store: "web", holiday: undefined, v: 3 };
 
 /** Dev menu presets (one tap sets the whole state). */
 export const PRESETS: { id: string; label: string; state: Partial<BillingState> }[] = [
   { id: "new", label: "New user · no trial yet (entry paywall)", state: { status: "none", segment: "new2", hadPlan: false } },
   { id: "trial", label: "Trial · day 3 of 14", state: { status: "trial", segment: "new2", trialVariant: 14, trialDay: 3, hadPlan: true } },
-  { id: "trial30", label: "Trial · day 27 of 30", state: { status: "trial", segment: "new2", trialVariant: 30, trialDay: 27, used: { maxBuild: 3, roi: 1, contacts: 9 } } },
+  { id: "trial30", label: "Trial · day 27 of 30", state: { status: "trial", segment: "new2", trialVariant: 30, trialDay: 27, used: { reports: 3, contacts: 9 } } },
   { id: "active", label: "Active · fresh month", state: { status: "active" } },
-  { id: "some", label: "Active · some used", state: { status: "active", used: { maxBuild: 2, roi: 3, contacts: 18 } } },
+  { id: "some", label: "Active · some used", state: { status: "active", used: { reports: 3, contacts: 18 } } },
   { id: "out", label: "Active · allowance used up", state: { status: "active", used: { ...PRICING.allowance } } },
-  { id: "credits", label: "Used up · has extras bought", state: { status: "active", used: { ...PRICING.allowance }, credits: { maxBuild: 5, roi: 5, contacts: 10 } } },
+  { id: "credits", label: "Used up · has extras bought", state: { status: "active", used: { ...PRICING.allowance }, credits: { reports: 5, contacts: 10 } } },
   { id: "discount", label: "Active · discounted price", state: { status: "active", hadPlan: true, holiday: "claimed" } },
-  { id: "cancelled", label: "Cancelled · access until the month ends", state: { status: "active", hadPlan: true, cancelled: true, used: { maxBuild: 3, roi: 4, contacts: 18 } } },
+  { id: "cancelled", label: "Cancelled · access until the month ends", state: { status: "active", hadPlan: true, cancelled: true, used: { reports: 4, contacts: 18 } } },
   { id: "expired", label: "Trial expired (lapsed: paywall each visit)", state: { status: "expired", trialDay: 14, hadPlan: true } },
   { id: "churned2", label: "Agents Pro ended (lapsed)", state: { status: "none", segment: "new2", hadPlan: true } },
   { id: "churned1", label: "1.0 churned · 60 days free", state: { status: "none", segment: "churned1" } },
@@ -86,7 +86,8 @@ function load() {
   loaded = true;
   try {
     const s = localStorage.getItem(KEY);
-    if (s) { const o = JSON.parse(s); state = { ...BASE, ...o, ...(o.v === 2 ? {} : { lockStyle: "tile", v: 2 }) }; }
+    // Older saved states counted Build potential and ROI apart: usage starts again, the plan stays.
+    if (s) { const o = JSON.parse(s); state = { ...BASE, ...o, ...(o.v === 3 ? {} : { lockStyle: "tile", used: { ...ZERO }, credits: { ...ZERO }, owned: [], log: [], v: 3 }) }; }
   } catch {}
   // Recording mode (lib/reel.ts): everything open, nothing counted, no paywall or promo.
   if (isReel()) {
@@ -181,7 +182,7 @@ export const periodEnd = (s: BillingState) => { const d = new Date(); if (s.stat
 const leftOf = (s: BillingState, f: Metered) => Math.max(0, allowanceOf(f) - usedOf(s, f));
 function accessOf(s: BillingState, f: Feature, key?: string): Access {
   if (s.unlimited) return "unlimited";
-  const metered = f === "maxBuild" || f === "roi" || f === "contacts";
+  const metered = f === "reports" || f === "contacts";
   // Without a plan, reports bought one at a time still open (pay as you go, 21 Dec).
   if (!planActive(s)) {
     if (!metered) return "plan";
@@ -227,10 +228,11 @@ export type PaywallReq =
   | { kind: "plan"; tab?: string; sheet?: "included" | "buy" | "cancel"; feature?: Metered }
   /** "Your plan just got an upgrade": Essentials is now Agents Pro (Figma 9557:47370). */
   | { kind: "upgrade" }
-  /** Unlock a report (Figma Project Nimbus (Core) 10365:185277 "Unlock reports", 23 Dec): confirm
-   *  with reports left, buy reports when none are left, restart the plan when it has lapsed.
+  /** Unlock a property's Build potential and ROI with one report (Figma Project Nimbus (Core)
+   *  10365:185277, 23 Dec; both together since 29 Dec): confirm with reports left, buy more when
+   *  the plan's are used. Without a plan the paywall comes first (`unlockReport`).
    *  `step: "welcome"` opens on Welcome back after a restart. */
-  | { kind: "unlock"; feature: "maxBuild" | "roi"; key: string; then?: () => void; step?: "welcome" }
+  | { kind: "unlock"; key: string; then?: () => void; step?: "welcome" }
   | { kind: "winback" }
   | { kind: "news" }
   | { kind: "holiday"; /** Dev menu preview: nothing claimed. */ preview?: boolean }
@@ -242,6 +244,17 @@ export const paywall = {
   close() { req = null; reqSubs.forEach(f => f()); },
   isOpen: () => !!req,
 };
+/** Open a report on a property (Max build or Profit potential: one report unlocks both). Already
+ *  unlocked: straight on. No plan and nothing bought (never subscribed, trial or plan ended): the
+ *  Agents Pro paywall first, with buying reports as its second choice (29 Dec sprint planning),
+ *  then back here. Otherwise the unlock dialog: confirm, or buy when the month's are used. */
+export function unlockReport(key: string, then: () => void) {
+  const a = accessNow("reports", key);
+  if (a === "owned" || a === "unlimited") return then();
+  if (a !== "plan") return paywall.open({ kind: "unlock", key, then });
+  const returning = !!snap().hadPlan;
+  paywall.open({ kind: "offer", feature: "reports", then: () => paywall.open({ kind: "unlock", key, then, step: returning && planActive(snap()) ? "welcome" : undefined }) });
+}
 export function usePaywallReq() {
   return useSyncExternalStore(f => { reqSubs.add(f); return () => { reqSubs.delete(f); }; }, () => req, () => null);
 }

@@ -2,7 +2,8 @@
 // one typed place. Components read from here and never hard-code a price or a limit, so
 // changing a figure is a one-line edit. Billing itself is mocked (lib/billing.ts).
 
-export type Metered = "maxBuild" | "roi" | "contacts";
+/** `reports`: one report unlocks Build potential (Max build) and ROI (Profit potential) together for a property. */
+export type Metered = "reports" | "contacts";
 export type Unmetered = "comps" | "assistant" | "alerts" | "news";
 export type Feature = Metered | Unmetered;
 
@@ -39,34 +40,30 @@ export const PRICING = {
     trialDays: 14,
     default: "monthly" as "monthly" | "yearly",
   },
-  /** Monthly allowances; reset on the renewal date. **Build potential and ROI reports each have
-   *  their own 5 (29 Dec, William: follow mobile's Membership, Figma 9081:7571)**; they shared
-   *  one pool of 5 from 17 to 29 Dec. */
-  allowance: { maxBuild: 5, roi: 5, contacts: 25 } satisfies Record<Metered, number>,
+  /** Monthly allowances; reset on the renewal date. **One report unlocks Build potential and ROI
+   *  together (29 Dec sprint planning)**: 5 reports open both on 5 properties. Contacts apart. */
+  allowance: { reports: 5, contacts: 25 } satisfies Record<Metered, number>,
   /** What the plan includes, in the order the offer card lists it. */
   included: [
     ["Comps & notes", "Unlimited"],
     ["AI assistant", "Unlimited"],
     ["Market Radar alerts", "Unlimited"],
     ["Inman News", "Included"],
-    ["Underbuilt reports", "5 / month"],
-    ["ROI reports", "5 / month"],
+    ["Build potential + ROI reports", "5 / month"],
     ["Owner contacts", "25 / month"],
   ] as [string, string][],
-  names: { maxBuild: "Build potential report", roi: "ROI report", contacts: "owner contact", comps: "Comps", assistant: "AI assistant", alerts: "Market Radar alerts", news: "Inman News" } satisfies Record<Feature, string>,
+  names: { reports: "report", contacts: "owner contact", comps: "Comps", assistant: "AI assistant", alerts: "Market Radar alerts", news: "Inman News" } satisfies Record<Feature, string>,
   /** Extras once the allowance runs out: one-time purchases that never expire. */
   skus: [
-    // Mobile's prices (29 Dec, William; Figma 9081:8706 / 8900 / 9108).
-    { id: "ub-1", label: "1 report", adds: { maxBuild: 1 }, price: usd(55.9) },
-    { id: "ub-5", label: "5 reports", adds: { maxBuild: 5 }, price: usd(224.5), each: usd(44.9), vs: "ub-1" },
-    { id: "roi-1", label: "1 report", adds: { roi: 1 }, price: usd(79.9) },
-    { id: "roi-5", label: "5 reports", adds: { roi: 5 }, price: usd(319.5), each: usd(63.9), vs: "roi-1" },
+    // **Report prices are a placeholder**: mobile's ROI prices, until the team sets one for the
+    // report that unlocks both. Contacts: Figma 9108 ($50); the 29 Dec meeting said $5 for 10, to confirm.
+    { id: "rep-1", label: "1 report", adds: { reports: 1 }, price: usd(79.9) },
+    { id: "rep-5", label: "5 reports", adds: { reports: 5 }, price: usd(319.5), each: usd(63.9), vs: "rep-1" },
     { id: "ct-10", label: "10 contacts", adds: { contacts: 10 }, price: usd(50), each: usd(5) },
   ] as Sku[],
   /** Which SKUs the upsell sheet offers for each metered feature: [single, pack] pairs. */
   upsell: {
-    maxBuild: [["ub-1", "ub-5"]],
-    roi: [["roi-1", "roi-5"]],
+    reports: [["rep-1", "rep-5"]],
     contacts: [["ct-10"]],
   } as Record<Metered, string[][]>,
   /** Offers by user segment. `card`: a card is required upfront. */
@@ -84,7 +81,7 @@ export const PRICING = {
 
 export type Segment = keyof typeof PRICING.segments;
 
-/** The monthly allowance of a feature (5 Build potential reports, 5 ROI reports, 25 contacts). */
+/** The monthly allowance of a feature (5 reports, 25 contacts). */
 export const allowanceOf = (f: Metered) => PRICING.allowance[f];
 /** How many a SKU adds. */
 export const countOf = (s: Sku) => Object.values(s.adds)[0] ?? 0;

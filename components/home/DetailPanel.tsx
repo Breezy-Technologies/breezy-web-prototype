@@ -14,7 +14,6 @@ import { CompsEstimate } from "../comps/CompsEstimate";
 import type { CompsSession } from "../comps/useComps";
 import { accessNow, billing, paywall, reportKey, useEntitlements } from "@/lib/billing";
 import { PRICING, money, sku } from "@/lib/pricing.config";
-import { UsageChip } from "../billing/Paywall";
 import { preloadUBReport } from "../report/UBReport";
 import { StatusTag } from "../StatusBadge";
 import { statusColor } from "@/lib/status";
@@ -80,7 +79,14 @@ export function DetailPanel({ l, onClose, onGetComps, onFlow, alertN = 0, onBell
   const cAcc = ent.access("contacts", ownerKey);
   const [revealed, setRevealed] = useState(() => unlockedOwners.has(ownerKey) || cAcc === "owned");
   const pk = reportKey(l);
-  const tileAcc = { ub: ent.access("maxBuild", pk), roi: ent.access("roi", pk) };
+  // One report unlocks Max build and Profit potential together (29 Dec): one access, one line for both.
+  const rAcc = ent.access("reports", pk);
+  const rCap = PRICING.allowance.reports, rLeft = ent.left("reports"), rExtra = ent.s.credits.reports;
+  const rLine: [string, string] | null = rAcc === "allowance" ? ["1 report unlocks both", `${rLeft} of ${rCap} left this month`]
+    : rAcc === "credit" ? ["1 report unlocks both", `${rExtra} left`]
+    : rAcc === "locked" ? ["1 report unlocks both", "0 left this month"]
+    : rAcc === "plan" ? ["Unlock both", `Part of ${PRICING.plan.name}`]
+    : rAcc === "owned" ? ["Both unlocked", ent.planOn ? `${rLeft} of ${rCap} reports left` : `${rExtra} report${rExtra === 1 ? "" : "s"} left`] : null;
   const ownerRef = useRef<HTMLDivElement>(null);
   // Contact owner reveals the contact lines and scrolls the Owner section into view,
   // just under the compact header and the sticky tabs (review feedback).
@@ -302,28 +308,37 @@ export function DetailPanel({ l, onClose, onGetComps, onFlow, alertN = 0, onBell
             )}
           </div>
           {/* Max build + Profit potential tiles (canvas `detailTiles`): open the Underbuilt / ROI report flows */}
-          <div style={css("position:relative;z-index:7;display:flex;gap:8px;padding:16px 16px 0")}>
-            {tiles.map(([v, k, c, ic]) => {
-              // Usage on the tile (Nimbus): "3 left", credits, or a lock. In the "Locked tile"
-              // lock style the figure itself is hidden until the report is unlocked.
-              const fk = k.startsWith("Max") ? "ub" : "roi", a = tileAcc[fk];
+          {/* One group (29 Dec): the two tiles share a surface and a single usage line, since one report unlocks both. */}
+          <div style={css("position:relative;z-index:7;padding:16px 16px 0")}>
+          <div data-report-group={rAcc} style={css("border-radius:16px;background:rgb(245,240,238);overflow:hidden")}>
+          <div style={{ display: "flex" }}>
+            {tiles.map(([v, k, c, ic], ti) => {
+              // In the "Locked tile" lock style the figure itself is hidden until the report is unlocked.
+              const fk = k.startsWith("Max") ? "ub" : "roi", a = rAcc;
               const hide = ent.s.lockStyle === "tile" && (a === "locked" || a === "plan" || a === "credit");
               return (
               // 18 Nov comment: the quick estimate's composition. Icon + label left-aligned on
               // top (usage chip on the right), the value under it in larger type, blurred while locked.
-              <button key={k} data-tour={k.startsWith("Max") ? "max-build" : undefined} className="dt-tile" onClick={() => onFlow?.(fk)} title={k.startsWith("Max") ? "Underbuilt analysis" : "Upside analysis"} style={css("flex:1;min-width:0;box-sizing:border-box;display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:12px 12px 14px 14px;border:none;border-radius:16px;cursor:pointer;text-align:left;transition:box-shadow .3s ease,background .3s ease;background:rgb(245,240,238);box-shadow:none")}>
+              <button key={k} data-tour={k.startsWith("Max") ? "max-build" : undefined} className="dt-tile" onClick={() => onFlow?.(fk)} title={k.startsWith("Max") ? "Underbuilt analysis" : "Upside analysis"} style={css("flex:1;min-width:0;box-sizing:border-box;display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:12px 12px 14px 14px;border:none;cursor:pointer;text-align:left;transition:background .3s ease;background:none;" + (ti ? "border-left:1px solid rgba(58,42,38,.1)" : ""))}>
                 <span style={css("height:20px;display:flex;align-items:center;gap:5px;min-width:0")}>
                   <span style={maskIco(ic, 13, "rgb(129,117,111)")} />
                   <span style={css("font:700 11px/14px var(--font-sans);letter-spacing:.08em;text-transform:uppercase;color:rgb(129,117,111);white-space:nowrap")}>{k}</span>
                 </span>
-                {/* 18 Nov comment: the usage chip sits on the value row (it overflowed beside the long label) */}
-                <span style={css("display:flex;align-items:flex-end;justify-content:space-between;gap:8px;min-width:0")}>
+                <span style={css("display:flex;min-width:0")}>
                   <span style={{ ...css("min-width:0;font:300 30px/1.1 var(--font-sans);letter-spacing:-.8px;white-space:nowrap;color:" + c), ...(hide ? { filter: "blur(9px)", userSelect: "none" } : {}) }} aria-hidden={hide || undefined}>{hide ? (fk === "ub" ? "64%" : "$1.2m") : v}</span>
-                  <span style={css("flex:none;margin-bottom:5px;display:flex")}><UsageChip access={a} feature={fk === "ub" ? "maxBuild" : "roi"} /></span>
                 </span>
               </button>
               );
             })}
+          </div>
+          {rLine && (
+            <div data-report-usage="" style={css("display:flex;align-items:center;gap:8px;padding:10px 14px;border-top:1px solid rgba(58,42,38,.1);font:400 13px/18px var(--font-sans);color:rgb(98,90,89);white-space:nowrap")}>
+              <i className={`ph-bold ph-${rAcc === "owned" ? "lock-simple-open" : rAcc === "allowance" ? "files" : "lock-simple"}`} aria-hidden style={{ flex: "none", fontSize: 15, color: "rgb(147,89,75)" }} />
+              <b style={{ fontWeight: 700, color: INK }}>{rLine[0]}</b>
+              <span style={{ marginLeft: "auto", overflow: "hidden", textOverflow: "ellipsis" }}>{rLine[1]}</span>
+            </div>
+          )}
+          </div>
           </div>
           {/* Owner: `onOwnersTab` (View history), contact lines unlock with Contact owner (`onOwnerReveal`) */}
           <div ref={ownerRef} style={css("display:flex;flex-direction:column;gap:12px;padding:24px 16px 8px")}>

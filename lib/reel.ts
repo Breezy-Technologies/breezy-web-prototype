@@ -34,7 +34,7 @@ export function isReel(): boolean {
 
 /** The plan a take plays with (`&plan=` on the reel link): "unlimited" (default: nothing metered,
  *  no paywall), "new" (a new user: Home's entry paywall, which can't be closed, with Start free
- *  trial and Buy reports), "out" (Agents Pro with its 5 Build potential and 5 ROI reports used: Max build / Profit potential
+ *  trial and Buy reports), "out" (Agents Pro with its 5 reports used: Max build / Profit potential
  *  lock and open the buy-reports options). Never saved to the billing state. */
 export function reelPlan(): "unlimited" | "new" | "out" {
   return isReel() ? plan : "unlimited";

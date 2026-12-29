@@ -508,19 +508,20 @@ function Scan({ opps, n, counts, area, onNext, onBack }: { opps: Listing[]; n: n
 // Swipe or drag it, ✕ / ✓, or ← / →. "Add everything" turns into "Let's go" from 5. The map lights
 // that signal's pins.
 const FLY_MS = 320;
-/** Mobile's dark data strip along the foot of the card (Figma 1374:59354 / 59443), with a home from the scan.
+/** Mobile's data strip along the foot of the card (Figma 1374:59354 / 59443) with a home from the scan, on the
+    card's own colour under a hairline (29 Dec toolbar comment: one unified colour, no container round the image).
     High ROI and High build potential carry mobile's own line; the other signals show the home's three figures (29 Dec, William). */
 function CardHome({ l, k }: { l: Listing; k: SigK }) {
-  const lbS: React.CSSProperties = { font: "400 13px/17px var(--font-sans)", letterSpacing: ".01em", color: "rgba(253,252,252,.66)", whiteSpace: "nowrap" };
-  const valS: React.CSSProperties = { font: "700 20px/25px var(--font-sans)", letterSpacing: "-.01em", color: "rgb(253,252,252)", whiteSpace: "nowrap" };
+  const lbS: React.CSSProperties = { font: "400 13px/17px var(--font-sans)", letterSpacing: ".01em", color: "rgb(98,90,89)", whiteSpace: "nowrap" };
+  const valS: React.CSSProperties = { font: "700 20px/25px var(--font-sans)", letterSpacing: "-.01em", color: "rgb(18,18,18)", whiteSpace: "nowrap" };
   const cells: [string, string][] = k === "roi" ? [["Estimated ROI", `${l.roi}% return`]]
     : k === "ub" ? [["Room to grow", `${l.sqft.toLocaleString("en-US")} ft² → ${(Math.round(l.sqft / (1 - l.ub / 100) / 10) * 10).toLocaleString("en-US")} ft²`]]
     : [["Estimate", shortPrice(l.qe.value)], ["ROI", `${l.roi}%`], ["Underbuilt", `${l.ub}%`]];
   return (
-    <span data-card-home style={{ alignSelf: "stretch", margin: "4px -16px 0", padding: "12px 16px 13px", background: "linear-gradient(180deg,#4a2e27,#271a16)", display: "flex", flexDirection: "column", gap: 6, textAlign: "center" }}>
+    <span data-card-home style={{ alignSelf: "stretch", margin: "4px 0 0", padding: "14px 0 16px", borderTop: "1px solid rgba(58,42,38,.12)", display: "flex", flexDirection: "column", gap: 6, textAlign: "center" }}>
       <span style={{ display: "grid", gridTemplateColumns: `repeat(${cells.length},minmax(0,1fr))` }}>
         {cells.map(([lb, v], n) => (
-          <span key={lb} style={{ display: "flex", flexDirection: "column", gap: 1, borderLeft: n ? "1px solid rgba(253,252,252,.14)" : undefined }}>
+          <span key={lb} style={{ display: "flex", flexDirection: "column", gap: 1, borderLeft: n ? "1px solid rgba(58,42,38,.12)" : undefined }}>
             <span style={lbS}>{lb}</span><span style={valS}>{v}</span>
           </span>
         ))}
@@ -596,8 +597,8 @@ function Builder({ opps, area, ans, setAns, onDone, onBack, startBuilding }: { s
                 {front && stamp(false, fly === "L" ? 1 : Math.max(0, Math.min(1, -dx / 80)))}
                 {/* The waiting cards stay blank; the next one shows as the front card is dragged away, as on mobile. */}
                 <div style={{ alignSelf: "stretch", flex: 1, minHeight: 0, display: "flex", flexDirection: "column", alignItems: "center", gap: 12, opacity: k === 0 ? 1 : n === 1 ? Math.min(1, Math.abs(dx) / 120) : 0, transition: from.current !== null ? "none" : `opacity ${FLY_MS}ms` }}>
-                <span style={{ alignSelf: "stretch", flex: 1, minHeight: 0, display: "flex", alignItems: "center", justifyContent: "center", padding: "8px 12px", borderRadius: 20, background: "rgba(253,252,252,.6)", boxSizing: "border-box" }}>
-                  <img src={`/radar/${x.k}.webp`} alt="" draggable={false} style={{ width: "100%", height: "100%", objectFit: "contain", pointerEvents: "none" }} />
+                <span style={{ alignSelf: "stretch", flex: 1, minHeight: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                  <img src={`/radar/${x.k}.webp`} alt="" draggable={false} style={{ width: "80%", height: "80%", objectFit: "contain", pointerEvents: "none" }} />
                 </span>
                 <span style={{ display: "flex", alignItems: "center", gap: 10, height: 44, padding: "0 18px 0 8px", marginTop: 4, borderRadius: 9999, background: "#fff", boxShadow: "0 1px 3px rgba(30,18,12,.1)", font: "700 18px/22px var(--font-sans)" }}><SigIcon k={x.k} size={30} />{x.lb}</span>
                 <span style={{ maxWidth: 340, font: "400 16px/24px var(--font-sans)", color: "rgb(73,67,65)", textWrap: "balance" } as React.CSSProperties}>{x.d}</span>

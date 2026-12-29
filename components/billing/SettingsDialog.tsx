@@ -55,7 +55,7 @@ function useJourneysOpen() {
 export function SettingsDialog({ tab: tab0, sheet: sheet0, feature, onClose, onToast }: { tab?: string; sheet?: "included" | "buy" | "cancel"; feature?: Metered; onClose: () => void; onToast: Toast }) {
   const [tab, setTab] = useState<Tab>((ITEMS.find(i => i.id === tab0)?.id) ?? "membership");
   // Sheets opened from inside (What's included, Buy more, Cancel membership) sit over the dialog.
-  const [sheet, setSheet] = useState<Sheet>(sheet0 === "buy" ? { kind: "buy", f: feature ?? "maxBuild" } : sheet0 ? { kind: sheet0 } : null);
+  const [sheet, setSheet] = useState<Sheet>(sheet0 === "buy" ? { kind: "buy", f: feature ?? "reports" } : sheet0 ? { kind: sheet0 } : null);
   const journeys = useJourneysOpen();
   useEffect(() => {
     if (sheet) return;
@@ -102,7 +102,7 @@ export function SettingsDialog({ tab: tab0, sheet: sheet0, feature, onClose, onT
             <div style={{ width: "100%", minHeight: "100%", display: "flex", justifyContent: "center", alignItems: "flex-start", padding: "32px 44px 44px", boxSizing: "border-box" }}>
               <div style={{ width: "100%", maxWidth: 900, minWidth: 0, display: "flex", flexDirection: "column" }}>
                 {tab === "membership" && <Membership onBilling={() => setTab("billing")} onIncluded={() => setSheet({ kind: "included" })} onCancel={() => setSheet({ kind: "cancel" })} onToast={onToast} onBuy={f => setSheet({ kind: "buy", f })} />}
-                {tab === "billing" && <Billing onToast={onToast} onBuy={() => setSheet({ kind: "buy", f: "maxBuild" })} />}
+                {tab === "billing" && <Billing onToast={onToast} onBuy={() => setSheet({ kind: "buy", f: "reports" })} />}
                 {tab === "profile" && <Profile onToast={onToast} />}
                 {tab === "account" && <Account />}
                 {tab === "ai-note-taker" && <NoteTaker onToast={onToast} />}
@@ -159,7 +159,7 @@ function Membership({ onBilling, onIncluded, onCancel, onBuy, onToast }: { onBil
         </div>
       </section>
       <NoteCard>
-        <span>{s.status === "expired" ? "Your free trial has ended." : "There's no plan on this account."} Start {P.name} to get comps, {PRICING.allowance.maxBuild} Build potential reports, {PRICING.allowance.roi} ROI reports and {PRICING.allowance.contacts} owner contacts every month.</span>
+        <span>{s.status === "expired" ? "Your free trial has ended." : "There's no plan on this account."} Start {P.name} to get comps, {PRICING.allowance.reports} Build potential + ROI reports and {PRICING.allowance.contacts} owner contacts every month.</span>
         <button onClick={() => paywall.open({ kind: "offer" })} style={primaryBtn}>Upgrade now</button>
       </NoteCard>
     </>
@@ -226,7 +226,7 @@ function Usage({ onBuy }: { onBuy: (f: Metered) => void }) {
           <h3 style={label}>Usage</h3>
           <span style={{ font: font(400, 13, 18), color: T.ter }}>{s.unlimited ? "Not counted (internal)" : s.cancelled ? `Yours until ${end}` : `Resets ${end}`}</span>
         </div>
-        {!s.unlimited && <button onClick={() => onBuy(METERS.find(f => usedOf(s, f) / allowanceOf(f) >= 0.8) ?? "maxBuild")} className="st-hover" style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "6px 10px", margin: "0 -10px 0 0", border: 0, borderRadius: 9999, background: "transparent", color: T.ink, font: font(400, 15, 20), cursor: "pointer" }}>Buy more<i className="ph ph-arrow-circle-right" aria-hidden style={{ fontSize: 20 }} /></button>}
+        {!s.unlimited && <button onClick={() => onBuy(METERS.find(f => usedOf(s, f) / allowanceOf(f) >= 0.8) ?? "reports")} className="st-hover" style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "6px 10px", margin: "0 -10px 0 0", border: 0, borderRadius: 9999, background: "transparent", color: T.ink, font: font(400, 15, 20), cursor: "pointer" }}>Buy more<i className="ph ph-arrow-circle-right" aria-hidden style={{ fontSize: 20 }} /></button>}
       </div>
       <div style={{ display: "grid", gridTemplateColumns: `repeat(${METERS.length},minmax(0,1fr))`, border: hair, borderRadius: 24, background: "#fdfcfc" }}>
         {METERS.map((f, i) => {
@@ -236,6 +236,7 @@ function Usage({ onBuy }: { onBuy: (f: Metered) => void }) {
           return (
             <div key={f} style={{ minWidth: 0, padding: "20px 22px 18px", borderLeft: i ? hair : 0 }}>
               <div id={`u-${f}`} style={{ font: font(400, 15, 20), color: T.ink }}>{METER[f].title}</div>
+              <div style={{ marginTop: 2, font: font(400, 13, 18), color: T.ter }}>{METER[f].sub}</div>
               <div role="progressbar" aria-labelledby={`u-${f}`} aria-valuemin={0} aria-valuemax={limit} aria-valuenow={used}
                 style={{ height: 6, margin: "12px 0 8px", borderRadius: 9999, background: "rgba(0,0,0,.08)", overflow: "hidden" }}>
                 <div style={{ width: `${pct}%`, height: "100%", borderRadius: 9999, background: low ? RED : "#af7f71", transition: "width .4s ease" }} />
