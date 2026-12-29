@@ -508,6 +508,27 @@ function Scan({ opps, n, counts, area, onNext, onBack }: { opps: Listing[]; n: n
 // Swipe or drag it, ✕ / ✓, or ← / →. "Add everything" turns into "Let's go" from 5. The map lights
 // that signal's pins.
 const FLY_MS = 320;
+/** The home behind a radar card, in three figures (29 Dec, William: show the value of the property data). The signal's own figure is lit. */
+function CardHome({ l, k }: { l: Listing; k: SigK }) {
+  const owner = k === "owner";
+  const cells: [string, string, string?, boolean?][] = owner
+    ? [["Phone", "(310) 555-0142"], ["Email", "owner@mail.com"], ["Mailing", "1209 Lakeshore"]] // fixed dummy values, always blurred
+    : [["Estimate", shortPrice(l.qe.value)], ["ROI", `${l.roi}%`, "rgb(13,87,57)", k === "roi"], ["Underbuilt", `${l.ub}%`, "rgb(147,89,75)", k === "ub"]];
+  return (
+    <span data-card-home style={{ alignSelf: "stretch", display: "flex", flexDirection: "column", gap: 8 }}>
+      <span style={{ display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: 8 }}>
+        {cells.map(([lb, v, c, on]) => (
+          <span key={lb} style={{ display: "flex", flexDirection: "column", gap: 2, padding: "9px 12px 10px", borderRadius: 14, background: "#fff", textAlign: "left", boxShadow: on ? `inset 0 0 0 1.5px ${c}` : undefined }}>
+            <span style={{ font: "400 12px/16px var(--font-sans)", color: "var(--fg-2)" }}>{lb}</span>
+            <span aria-hidden={owner || undefined} style={{ font: "400 22px/26px var(--font-sans)", letterSpacing: "-.01em", color: c || "var(--ink)", filter: owner ? "blur(6px)" : undefined, whiteSpace: "nowrap", overflow: owner ? undefined : "hidden", ...(owner ? { fontSize: 14 } : {}) }}>{v}</span>
+          </span>
+        ))}
+      </span>
+      <span style={{ ...smallS, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}><i className="ph ph-map-pin" aria-hidden style={{ marginRight: 4 }} />{l.addr}</span>
+    </span>
+  );
+}
+
 function Builder({ opps, area, ans, setAns, onDone, onBack, startBuilding }: { startBuilding?: boolean; opps: Listing[]; area: string; ans: Partial<Record<SigK, boolean>>; setAns: React.Dispatch<React.SetStateAction<Partial<Record<SigK, boolean>>>>; onDone: () => void; onBack: () => void }) {
   const [i, setI] = useState(0);
   const [fly, setFly] = useState<"L" | "R" | null>(null);
@@ -517,7 +538,8 @@ function Builder({ opps, area, ans, setAns, onDone, onBack, startBuilding }: { s
   useEffect(() => { if (startBuilding) { setI(SIGNALS.length); setBuilding(true); const t = setTimeout(onDone, 1900); return () => clearTimeout(t); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const s = SIGNALS[Math.min(i, SIGNALS.length - 1)];
   const added = SIGNALS.filter(x => ans[x.k]).length, enough = added >= MIN_PICKS;
-  const ex = s.k === "owner" ? opps[2] || null : opps.find(l => l.opp === s.k) || null;
+  const homeOf = (k: SigK) => k === "owner" ? opps[2] || null : opps.find(l => l.opp === k) || null;
+  const ex = homeOf(s.k);
   const build = () => { setBuilding(true); setTimeout(onDone, 1900); };
   const answer = (yes: boolean) => {
     if (fly || building || i >= SIGNALS.length) return;
@@ -551,18 +573,18 @@ function Builder({ opps, area, ans, setAns, onDone, onBack, startBuilding }: { s
           <span style={bodyS}>{added} of {SIGNALS.length} signals on around {area}</span>
         </div>
       ) : <>
-        <span style={{ ...titleS, fontSize: 28, lineHeight: "34px", textAlign: "center" }}>Personalize your Market Radar</span>
+        <span className="bz-radar-title" style={{ ...titleS, fontSize: 28, lineHeight: "34px", textAlign: "center" }}>Personalize your Market Radar</span>
 
         {/* The stack: the next two cards wait behind and step forward as the front one leaves. */}
-        <div style={{ position: "relative", flex: "1 1 auto", minHeight: 340, maxHeight: 520, marginBottom: 20 }}>
+        <div style={{ position: "relative", flex: "1 1 auto", minHeight: 340, maxHeight: 600, marginBottom: 20 }}>
           {SIGNALS.slice(i, i + 3).map((x, n) => {
-            const front = n === 0, k = Math.max(0, n - (fly ? 1 : 0)), x0 = fly ? (fly === "R" ? 640 : -640) : dx;
+            const front = n === 0, k = Math.max(0, n - (fly ? 1 : 0)), x0 = fly ? (fly === "R" ? 640 : -640) : dx, home = homeOf(x.k);
             return (
               <div key={x.k} data-radar-card={front ? x.k : undefined} aria-hidden={!front || undefined}
                 onPointerDown={front ? e => { if (fly) return; from.current = e.clientX; e.currentTarget.setPointerCapture(e.pointerId); } : undefined}
                 onPointerMove={front ? e => { if (from.current !== null) setDx(e.clientX - from.current); } : undefined}
                 onPointerUp={front ? drop : undefined} onPointerCancel={front ? drop : undefined}
-                style={{ position: "absolute", inset: 0, zIndex: 3 - n, boxSizing: "border-box", display: "flex", flexDirection: "column", alignItems: "center", gap: 14, padding: "16px 16px 28px", borderRadius: 28, textAlign: "center",
+                style={{ position: "absolute", inset: 0, zIndex: 3 - n, boxSizing: "border-box", display: "flex", flexDirection: "column", alignItems: "center", gap: 12, padding: "16px 16px 14px", borderRadius: 28, textAlign: "center",
                   background: ["rgb(245,240,238)", "rgb(240,233,230)", "rgb(235,226,222)"][k], boxShadow: "0 1px 2px rgba(18,18,18,.04),0 6px 18px rgba(58,42,38,.1)", transformOrigin: "50% 100%",
                   transform: front ? `translateX(${x0}px) rotate(${fly ? (fly === "R" ? 22 : -22) : dx / 18}deg)` : `translateY(${k * 10}px) scale(${1 - k * 0.05})`,
                   transition: front && from.current !== null ? "none" : `transform ${FLY_MS}ms cubic-bezier(.3,.7,.3,1),background ${FLY_MS}ms`,
@@ -574,6 +596,7 @@ function Builder({ opps, area, ans, setAns, onDone, onBack, startBuilding }: { s
                 </span>
                 <span style={{ display: "flex", alignItems: "center", gap: 10, height: 44, padding: "0 18px 0 8px", marginTop: 4, borderRadius: 9999, background: "#fff", boxShadow: "0 1px 3px rgba(30,18,12,.1)", font: "700 18px/22px var(--font-sans)" }}><SigIcon k={x.k} size={30} />{x.lb}</span>
                 <span style={{ maxWidth: 340, font: "400 16px/24px var(--font-sans)", color: "rgb(73,67,65)", textWrap: "balance" } as React.CSSProperties}>{x.d}</span>
+                {home && <CardHome l={home} k={x.k} />}
               </div>
             );
           })}
