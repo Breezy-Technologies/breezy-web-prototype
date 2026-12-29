@@ -418,7 +418,7 @@ export default function HomeWeb() {
     setFlow({ l: r.l, kind: r.kind as FlowKind });
   };
   // Paywall, "Locked tile" lock style (Dev menu): a locked Max build / Profit potential tile
-  // opens the upsell (or a credit confirmation) over the map instead of a veiled report.
+  // opens the upsell (or a confirmation) over the map instead of a veiled report.
   const ent = useEntitlements();
   const openReport = (l: Listing, kind: "ub" | "roi") => {
     const f = kind === "ub" ? "maxBuild" as const : "roi" as const, key = reportKey(l), a = accessNow(f, key);
@@ -1089,13 +1089,23 @@ export default function HomeWeb() {
       // Unlock reports
       case "rep-ub": billing.preset("trial"); open(nth(4), l => openReport(l, "ub")); break;
       case "rep-roi": billing.preset("trial"); open(nth(5), l => openReport(l, "roi")); break;
-      case "rep-last": billing.preset("trial"); billing.set({ used: { ...billing.get().used, maxBuild: A.reports - 1, roi: 0 } }); open(nth(6), l => openReport(l, "roi")); break;
-      case "rep-out": billing.preset("trial"); billing.set({ used: { ...billing.get().used, maxBuild: A.reports, roi: 0 }, credits: { maxBuild: 0, roi: 0, contacts: 0 } }); open(nth(7), l => openReport(l, "roi")); break;
+      case "rep-last": billing.preset("trial"); billing.set({ used: { ...billing.get().used, roi: A.roi - 1 } }); open(nth(6), l => openReport(l, "roi")); break;
+      case "rep-out": billing.preset("trial"); billing.set({ used: { ...billing.get().used, roi: A.roi }, credits: { maxBuild: 0, roi: 0, contacts: 0 } }); open(nth(7), l => openReport(l, "roi")); break;
       // Inactive subscription (trial or plan ended) holding reports bought one at a time.
       case "rep-in-3": billing.preset("expired"); billing.set({ credits: { maxBuild: 3, roi: 0, contacts: 0 }, paygo: true }); open(nth(8), l => openReport(l, "ub")); break;
-      case "rep-in-last": billing.preset("expired"); billing.set({ credits: { maxBuild: 1, roi: 0, contacts: 0 }, paygo: true }); open(nth(9), l => openReport(l, "roi")); break;
+      case "rep-in-last": billing.preset("expired"); billing.set({ credits: { maxBuild: 0, roi: 1, contacts: 0 }, paygo: true }); open(nth(9), l => openReport(l, "roi")); break;
       case "rep-in-out": billing.preset("expired"); billing.set({ credits: { maxBuild: 0, roi: 0, contacts: 0 } }); open(nth(10), l => openReport(l, "ub")); break;
       case "reports": navPick("Reports"); break;
+      // Membership (Settings → Membership, mobile's states)
+      case "m-trial": billing.preset("trial"); billing.set({ used: { maxBuild: 1, roi: 2, contacts: 4 } }); paywall.open({ kind: "plan", tab: "membership" }); break;
+      case "m-discount": billing.preset("discount"); billing.set({ used: { maxBuild: 3, roi: 2, contacts: 12 } }); paywall.open({ kind: "plan", tab: "membership" }); break;
+      case "m-low": billing.preset("active"); billing.set({ used: { maxBuild: 4, roi: A.roi, contacts: 18 } }); paywall.open({ kind: "plan", tab: "membership" }); break;
+      case "m-cancelled": billing.preset("cancelled"); paywall.open({ kind: "plan", tab: "membership" }); break;
+      case "m-active": case "m-included": case "m-buy-ub": case "m-buy-roi": case "m-buy-ct": case "m-cancel": case "m-upgrade":
+        billing.preset("active"); billing.set({ used: { maxBuild: 3, roi: 2, contacts: 12 } });
+        if (k === "m-upgrade") paywall.open({ kind: "upgrade" });
+        else paywall.open({ kind: "plan", tab: "membership", sheet: k === "m-active" ? undefined : k === "m-included" ? "included" : k === "m-cancel" ? "cancel" : "buy", feature: k === "m-buy-roi" ? "roi" : k === "m-buy-ct" ? "contacts" : "maxBuild" });
+        break;
       // Get started checklist
       case "gs-buyer": case "gs-contact": case "gs-comps": case "gs-underbuilt": onPlan(); startTask(k.slice(3) as Task); break;
     }

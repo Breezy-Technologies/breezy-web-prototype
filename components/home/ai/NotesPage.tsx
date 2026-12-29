@@ -115,12 +115,12 @@ Debrief with Priya after Sunday's open house at 3016 Effie St.
 ### Action items
 - Priya: follow up with the 6 groups by Monday.
 - James: get a contractor quote for the second bathroom.
-- James: call the sellers about offering a credit instead of repairs.`,
+- James: call the sellers about lowering the price instead of repairs.`,
     transcript: [
       [2, "Priya Raman", "Busy one! Forty-one groups by my count."],
       [7, "James Carter", "And six asked for disclosures, which is a good sign."],
       [13, "Priya Raman", "The second bath came up a lot though. People liked everything else."],
-      [21, "James Carter", "Let's get a quote, then the sellers can decide between fixing it and offering a credit."],
+      [21, "James Carter", "Let's get a quote, then the sellers can decide between fixing it and lowering the price."],
     ] },
   { id: "n4", title: "Team pipeline review", d: 2, h: 11, m: 0, src: "google", read: true,
     who: [{ name: "Priya Raman", email: "priya@carterhomes.com" }, { name: "Tom Alvarez", email: "tom@carterhomes.com" }, JAMES],

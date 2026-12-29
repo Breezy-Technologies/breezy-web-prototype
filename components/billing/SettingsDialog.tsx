@@ -5,14 +5,15 @@
 // Settings/Billing/BillingSettingsContent(.styles).tsx), light-theme token values inlined.
 // Membership and Billing read the mock billing (lib/billing.ts) and the Nimbus pricing
 // (lib/pricing.config.ts): Agents Pro, the metered allowances, the trial. Membership's usage
-// matches the iPhone (17 Dec); the prototype's usage history stays under it. Cancel my plan opens the save offer. Opened by every
+// is the iPhone's (29 Dec, Figma Project Nimbus (Core) 9081:7571); the prototype's usage history
+// stays under it. Opened by every
 // `paywall.open({ kind: "plan" })` (side nav Settings, the allowance ring, the trial card).
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useApp } from "@/components/AppState";
-import { extraOf, paywall, useEntitlements, usedOf } from "@/lib/billing";
-import { type Metered, PRICING, allowanceOf, money } from "@/lib/pricing.config";
-import { BuyMoreSheet, CancelSheet, METER, METERS, UsageDetail, inDays } from "./Paywall";
+import { billing, discounted, extraOf, paywall, periodEnd, planPrice, useEntitlements, usedOf } from "@/lib/billing";
+import { HOLIDAY_PAYWALL, type Metered, PRICING, allowanceOf, money } from "@/lib/pricing.config";
+import { BuyMoreSheet, CancelSheet, IncludedSheet, METER, METERS, UsageDetail } from "./Paywall";
 
 type Toast = (text: string, tone?: "positive" | "neutral" | "negative") => void;
 const P = PRICING.plan;
@@ -28,7 +29,6 @@ const font = (w: number, s: number, l: number) => `${w} ${s}px/${l}px var(--font
 
 const longDate = (d: Date) => d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 const dayOffset = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return d; };
-const monthOn = () => { const d = new Date(); d.setMonth(d.getMonth() + 1); return d; };
 
 type Tab = "profile" | "membership" | "billing" | "account" | "ai-note-taker" | "notifications" | "appearance";
 const ITEMS: { id: Tab; label: string; icon: string }[] = [
@@ -41,10 +41,22 @@ const ITEMS: { id: Tab; label: string; icon: string }[] = [
   { id: "appearance", label: "Appearance", icon: "sun" },
 ];
 
-export function SettingsDialog({ tab: tab0, onClose, onToast }: { tab?: string; onClose: () => void; onToast: Toast }) {
+type Sheet = null | { kind: "cancel" } | { kind: "included" } | { kind: "buy"; f: Metered };
+/** The Journeys panel floats over the top right: the dialog leaves it room while it's open. */
+function useJourneysOpen() {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    const look = () => requestAnimationFrame(() => setOn(!!document.querySelector("aside[data-journeys]")));
+    look(); window.addEventListener("bz-journey-state", look);
+    return () => window.removeEventListener("bz-journey-state", look);
+  }, []);
+  return on;
+}
+export function SettingsDialog({ tab: tab0, sheet: sheet0, feature, onClose, onToast }: { tab?: string; sheet?: "included" | "buy" | "cancel"; feature?: Metered; onClose: () => void; onToast: Toast }) {
   const [tab, setTab] = useState<Tab>((ITEMS.find(i => i.id === tab0)?.id) ?? "membership");
-  // Sheets opened from inside (Buy credits, Cancel my plan) sit over the dialog.
-  const [sheet, setSheet] = useState<null | { kind: "cancel" } | { kind: "buy"; f: Metered }>(null);
+  // Sheets opened from inside (What's included, Buy more, Cancel membership) sit over the dialog.
+  const [sheet, setSheet] = useState<Sheet>(sheet0 === "buy" ? { kind: "buy", f: feature ?? "maxBuild" } : sheet0 ? { kind: sheet0 } : null);
+  const journeys = useJourneysOpen();
   useEffect(() => {
     if (sheet) return;
     const k = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); onClose(); } };
@@ -59,7 +71,7 @@ export function SettingsDialog({ tab: tab0, onClose, onToast }: { tab?: string; 
   return createPortal(
     <div onClick={onClose} style={{ position: "fixed", inset: 0, zIndex: 410, background: T.scrim, animation: "fadeIn .2s ease both" }}>
       <div role="dialog" aria-label="Settings" onClick={e => e.stopPropagation()}
-        style={{ position: "absolute", inset: "60px 70px", display: "flex", flexDirection: "column", overflow: "hidden", borderRadius: 16, background: T.bg, color: T.ink, animation: "riseIn .28s cubic-bezier(.2,.8,.2,1) both" }}>
+        style={{ position: "absolute", inset: journeys ? "60px 292px 60px 70px" : "60px 70px", display: "flex", flexDirection: "column", overflow: "hidden", borderRadius: 16, background: T.bg, color: T.ink, animation: "riseIn .28s cubic-bezier(.2,.8,.2,1) both" }}>
         <div style={{ flex: "0 0 76px", display: "flex", alignItems: "center", gap: 16, padding: 20, borderBottom: hair }}>
           <h2 style={{ flex: 1, margin: 0, font: font(300, 22, 32), color: T.ink }}>Settings</h2>
           <button onClick={onClose} aria-label="Close dialog" className="st-hover" style={{ width: 40, height: 40, border: 0, borderRadius: 9999, background: T.drop2, color: T.ink, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
@@ -89,7 +101,7 @@ export function SettingsDialog({ tab: tab0, onClose, onToast }: { tab?: string; 
           <section style={{ position: "relative", flex: 1, minWidth: 0, minHeight: 0, overflow: "auto" }}>
             <div style={{ width: "100%", minHeight: "100%", display: "flex", justifyContent: "center", alignItems: "flex-start", padding: "32px 44px 44px", boxSizing: "border-box" }}>
               <div style={{ width: "100%", maxWidth: 900, minWidth: 0, display: "flex", flexDirection: "column" }}>
-                {tab === "membership" && <Membership onBilling={() => setTab("billing")} onCancel={() => setSheet({ kind: "cancel" })} onBuy={f => setSheet({ kind: "buy", f })} />}
+                {tab === "membership" && <Membership onBilling={() => setTab("billing")} onIncluded={() => setSheet({ kind: "included" })} onCancel={() => setSheet({ kind: "cancel" })} onToast={onToast} onBuy={f => setSheet({ kind: "buy", f })} />}
                 {tab === "billing" && <Billing onToast={onToast} onBuy={() => setSheet({ kind: "buy", f: "maxBuild" })} />}
                 {tab === "profile" && <Profile onToast={onToast} />}
                 {tab === "account" && <Account />}
@@ -101,6 +113,7 @@ export function SettingsDialog({ tab: tab0, onClose, onToast }: { tab?: string; 
           </section>
         </div>
       </div>
+      {sheet?.kind === "included" && <IncludedSheet onClose={() => setSheet(null)} />}
       {sheet?.kind === "cancel" && <CancelSheet onClose={() => setSheet(null)} onToast={onToast} />}
       {sheet?.kind === "buy" && <BuyMoreSheet feature={sheet.f} onClose={() => setSheet(null)} onToast={onToast} />}
     </div>,
@@ -122,114 +135,113 @@ function NoteCard({ children }: { children: React.ReactNode }) {
 }
 
 /* ---------- Membership ----------
-   Usage shown as on the iPhone (17 Dec, Figma Project Nimbus (Core) 9081:7571, Membership /
-   Running low): a "Usage" heading with the reset date and Buy more, then one row per metered
-   item: its name, a bar and "3/5 used", red from 80% used. Laid out across for the web. The
-   price follows the new paywall ($39.00/month). No "credits" wording (17 Dec): bought extras
-   read "+n extra". */
-const PLAN_PRICE = PRICING.paywall.monthly;
-const USAGE_LABEL: Record<Metered, string> = { maxBuild: "Reports", roi: "Reports", contacts: "Owner contacts" };
-const USAGE_SUB: Partial<Record<Metered, string>> = { maxBuild: "Underbuilt or ROI" };
+   The iPhone's Membership (29 Dec; Figma Project Nimbus (Core) 9081:7571), laid out for the web:
+   the clay plan card (Free trial / Active / Cancelled, red once cancelled) beside Billing, then
+   Usage across (red from 80% used), the prototype's usage history, and Cancel membership.
+   Never "credits" in the copy: usage, reports, contacts, extra. */
 const shortMonthDay = (d: Date) => d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-function Membership({ onBilling, onCancel, onBuy }: { onBilling: () => void; onCancel: () => void; onBuy: (f: Metered) => void }) {
+const RED = "#c34137";
+const label: React.CSSProperties = { margin: 0, font: font(700, 16, 22), color: T.ink };
+function Membership({ onBilling, onIncluded, onCancel, onBuy, onToast }: { onBilling: () => void; onIncluded: () => void; onCancel: () => void; onBuy: (f: Metered) => void; onToast: Toast }) {
   const { s, planOn, trialLeft } = useEntitlements();
-  const trial = s.status === "trial";
-  const unl = s.unlimited;
-  const status = unl ? "Unlimited (internal)" : trial ? `Trial · ${trialLeft} day${trialLeft === 1 ? "" : "s"} left` : s.status === "active" ? "Active" : s.status === "expired" ? "Trial ended" : "Inactive";
-  const next = trial ? dayOffset(trialLeft) : monthOn();
-  const price = s.saved ? PRICING.saveOffer.price : PLAN_PRICE;
-  const rows: [string, string, string?][] = [
+  const trial = s.status === "trial", gone = !!s.cancelled, unl = s.unlimited, off = discounted(s);
+  const end = periodEnd(s), price = planPrice(s), full = PRICING.paywall.monthly;
+  if (!planOn) return (
+    <>
+      <PageTitle>Membership</PageTitle>
+      <section style={{ border: hair, borderRadius: 24, padding: "26px 28px" }}>
+        <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 16 }}>
+          <div style={{ minWidth: 0 }}>
+            <h3 style={{ margin: 0, font: font(300, 30, 34), letterSpacing: "-.02em", color: T.ink }}>No active plan</h3>
+            <p style={{ margin: "4px 0 0", font: font(400, 14, 20), color: T.ter }}>The map, search and your saved work stay open. Reports, comps, owner contacts and AI are part of {P.name}.</p>
+          </div>
+          <span style={{ flex: "none", padding: "6px 14px", borderRadius: 9999, border: hair, font: font(400, 13, 16), color: T.sec }}>{s.status === "expired" ? "Trial ended" : "Inactive"}</span>
+        </div>
+      </section>
+      <NoteCard>
+        <span>{s.status === "expired" ? "Your free trial has ended." : "There's no plan on this account."} Start {P.name} to get comps, {PRICING.allowance.maxBuild} Build potential reports, {PRICING.allowance.roi} ROI reports and {PRICING.allowance.contacts} owner contacts every month.</span>
+        <button onClick={() => paywall.open({ kind: "offer" })} style={primaryBtn}>Upgrade now</button>
+      </NoteCard>
+    </>
+  );
+  const status = unl ? "Unlimited (internal)" : gone ? "Cancelled" : trial ? "Free trial" : "Active";
+  const notice = unl ? null
+    : gone ? `You'll keep ${P.name} until ${longDate(end)}.${trial ? " You won't be charged." : ""} Re-subscribe to keep your reports, comps and owner contacts.`
+    : trial ? `${trialLeft} day${trialLeft === 1 ? "" : "s"} left in your free trial. Your membership starts on ${longDate(end)}.`
+    : off ? `You're on a discounted price until ${HOLIDAY_PAYWALL.until}. After this your plan will renew at ${money(full, "month")}.` : null;
+  const rows: [string, React.ReactNode][] = [
     ["Plan", "Monthly"],
-    [trial ? "First payment" : "Next payment", `${money(price)} on ${shortMonthDay(next)}`, s.saved ? "Save offer" : trial ? "Nothing to pay during the trial" : undefined],
-    ["Member since", longDate(dayOffset(-(trial ? s.trialDay : 30 + s.trialDay)))],
+    gone ? ["Access ends", longDate(end)] : [trial ? "First payment" : "Next payment", `${money(price)} on ${shortMonthDay(end)}`],
+    ["Member since", longDate(dayOffset(-(trial ? s.trialDay : 212)))],
   ];
-  const included: [string, string][] = [["Comps", "Unlimited"], ["AI Notes", "Unlimited"], ["AI Assistant", "Unlimited"], ["Market Radar alerts", "Unlimited"]];
+  const card: React.CSSProperties = { minWidth: 0, borderRadius: 24, boxSizing: "border-box" };
   return (
     <>
-      <PageTitle>Your membership</PageTitle>
-      <section style={{ border: hair, borderRadius: 24, overflow: "hidden", padding: planOn ? 0 : "26px 28px" }}>
-        <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 16, padding: planOn ? "26px 28px 20px" : "0 0 20px", borderBottom: planOn ? hair : 0 }}>
-          <div style={{ minWidth: 0 }}>
-            <h3 style={{ margin: 0, font: font(300, 30, 34), letterSpacing: "-.02em", color: T.ink }}>{planOn ? P.name : "No active plan"}</h3>
-            <p style={{ margin: "4px 0 0", font: font(400, 14, 20), color: T.ter }}>{planOn ? `Monthly · ${money(price, "month")}` : `Heat layers stay free. Reports, comps and owner contacts are part of ${P.name}.`}</p>
+      <PageTitle>Membership</PageTitle>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(300px,1fr))", gap: 16 }}>
+        <section aria-label="Your plan" data-plan-card={status} style={{ ...card, display: "flex", flexDirection: "column", padding: "24px 24px 8px", color: "#fdfcfc", background: gone ? "linear-gradient(180deg,#8c2620,#c34137)" : "linear-gradient(180deg,#4a2e27,#ae6a5b)", boxShadow: "inset 0 0 0 .5px rgba(243,242,241,.8)" }}>
+          <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12 }}>
+            <h3 style={{ margin: 0, font: font(300, 28, 34), letterSpacing: "-.01em" }}>{P.name}</h3>
+            <span style={{ flex: "none", padding: "5px 11px", borderRadius: 40, boxShadow: "inset 0 0 0 1px #fdfcfc", font: font(700, 12, 16) }}>{status}</span>
           </div>
-          <span style={{ flex: "0 0 auto", padding: "6px 14px", borderRadius: 9999, border: hair, font: font(400, 13, 16), color: T.sec }}>{status}</span>
-        </div>
-        {planOn && (
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr" }}>
-            <section aria-label="Included" style={{ minWidth: 0, padding: "22px 28px 24px" }}>
-              <h4 style={{ margin: "0 0 10px", font: font(700, 12, 16), letterSpacing: ".05em", textTransform: "uppercase", color: T.ter }}>Included</h4>
-              {included.map(([k, v], i) => (
-                <div key={k} style={{ display: "flex", justifyContent: "space-between", gap: 16, padding: "9px 0", borderBottom: i === included.length - 1 ? 0 : hair, font: font(400, 14, 18) }}>
-                  <span style={{ color: T.sec }}>{k}</span><span style={{ color: T.ink }}>{v}</span>
-                </div>
-              ))}
-            </section>
-            <section aria-label="Billing" style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", minWidth: 0, padding: "22px 28px 24px", borderLeft: hair }}>
-              <h4 style={{ margin: "0 0 10px", font: font(700, 12, 16), letterSpacing: ".05em", textTransform: "uppercase", color: T.ter }}>Billing</h4>
-              <dl style={{ alignSelf: "stretch", margin: 0 }}>
-                {rows.map(([k, v, note], i) => (
-                  <div key={k} style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 16, padding: "9px 0", borderBottom: i === rows.length - 1 ? 0 : hair }}>
-                    <dt style={{ margin: 0, font: font(400, 14, 18), color: T.sec }}>{k}</dt>
-                    <dd style={{ margin: 0, font: font(400, 14, 18), color: T.ink, textAlign: "right" }}>{v}{note && <span style={{ display: "block", marginTop: 2, font: font(400, 12, 16), color: T.ter }}>{note}</span>}</dd>
-                  </div>
-                ))}
-              </dl>
-              <button onClick={onBilling} className="st-hover" style={{ ...outlineBtn, alignSelf: "stretch", marginTop: 14 }}>Billing history</button>
-            </section>
-          </div>
-        )}
-      </section>
-      {planOn && <Usage onBuy={onBuy} />}
-      {!planOn && (
-        <NoteCard>
-          <span>{s.status === "expired" ? "Your free trial has ended." : "There's no plan on this account."} Start {P.name} to get comps, {PRICING.allowance.reports} Underbuilt or ROI reports and {PRICING.allowance.contacts} owner contacts every month.</span>
-          <button onClick={() => paywall.open({ kind: "offer" })} style={primaryBtn}>Upgrade Now</button>
-        </NoteCard>
-      )}
-      {planOn && (
-        <>
-          <h3 style={{ margin: "34px 0 14px", font: font(400, 20, 26), color: T.ink }}>Usage history</h3>
-          <div style={{ border: hair, borderRadius: 24, padding: "22px 28px 24px" }}><UsageDetail /></div>
-        </>
-      )}
-      {planOn && !unl && (
-        <div style={{ display: "flex", alignItems: "center", gap: 18, marginTop: 22, flexWrap: "wrap" }}>
-          <button onClick={onCancel} style={{ padding: "12px 24px", border: 0, borderRadius: 9999, background: "transparent", color: T.warn, font: font(700, 15, 20), cursor: "pointer" }}>Cancel membership</button>
-          <span style={{ maxWidth: 420, font: font(400, 13, 19), color: T.ter, textWrap: "pretty" } as React.CSSProperties}>
-            {trial ? `Cancel before ${longDate(next)} and you won't be charged.` : `You'll keep full access until ${longDate(next)}, the end of the period you've already paid for.`}
-          </span>
-        </div>
-      )}
+          <p style={{ margin: "2px 0 0", font: font(400, 14, 20) }}>Monthly · {money(price, "month")}</p>
+          {notice && (
+            <div role="status" style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 18, padding: 14, borderRadius: 16, font: font(400, 13, 19), ...(gone ? { background: "#fddcd9", color: T.ink } : { background: "#ae6a5b", boxShadow: "inset 0 0 0 1px rgba(253,252,252,.4)" }) }}>
+              <span style={{ display: "flex", gap: 10, textWrap: "pretty" } as React.CSSProperties}><i className="ph ph-info" aria-hidden style={{ flex: "none", fontSize: 17, marginTop: 1 }} />{notice}</span>
+              {gone && <button onClick={() => { billing.resubscribe(); onToast(`Welcome back · ${P.name} is active again`, "positive"); }} style={{ ...primaryBtn, height: 40, padding: 0 }}>Re-subscribe</button>}
+            </div>
+          )}
+          <span style={{ flex: 1, minHeight: 20 }} />
+          <button onClick={onIncluded} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", height: 52, padding: 0, border: 0, borderTop: "0.5px solid rgba(253,252,252,.5)", background: "none", color: "inherit", font: font(400, 15, 20), cursor: "pointer" }}>What&apos;s included<i className="ph ph-caret-right" aria-hidden style={{ fontSize: 17 }} /></button>
+        </section>
+        <section aria-label="Billing" style={{ ...card, display: "flex", flexDirection: "column", border: hair, background: "#fdfcfc", padding: "22px 24px 8px" }}>
+          <h3 style={{ ...label, marginBottom: 8 }}>Billing</h3>
+          <dl style={{ margin: 0 }}>
+            {rows.map(([k, v]) => (
+              <div key={k} style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 16, padding: "13px 0", borderBottom: hair }}>
+                <dt style={{ margin: 0, font: font(400, 14, 18), color: T.sec }}>{k}</dt>
+                <dd style={{ margin: 0, font: font(400, 14, 18), color: T.ink, textAlign: "right" }}>{v}</dd>
+              </div>
+            ))}
+          </dl>
+          <span style={{ flex: 1 }} />
+          <button onClick={onBilling} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", height: 52, padding: 0, border: 0, background: "none", color: T.ink, font: font(400, 14, 18), cursor: "pointer" }}>Billing history<i className="ph ph-caret-right" aria-hidden style={{ fontSize: 17 }} /></button>
+        </section>
+      </div>
+      <Usage onBuy={onBuy} />
+      <h3 style={{ ...label, margin: "32px 0 12px" }}>Usage history</h3>
+      <div style={{ border: hair, borderRadius: 24, padding: "20px 24px" }}><UsageDetail /></div>
+      {!unl && !gone && <button onClick={onCancel} style={{ alignSelf: "center", marginTop: 26, padding: "10px 20px", border: 0, borderRadius: 9999, background: "transparent", color: "#851b39", font: font(700, 15, 20), cursor: "pointer" }}>Cancel membership</button>}
     </>
   );
 }
 /** The iPhone's usage block, across: name, bar, "n/m used" (red from 80%), "+n extra" bought. */
 function Usage({ onBuy }: { onBuy: (f: Metered) => void }) {
   const { s } = useEntitlements();
+  const end = shortMonthDay(periodEnd(s));
   return (
     <section aria-label="Usage" style={{ marginTop: 28 }}>
       <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 16, marginBottom: 12 }}>
         <div>
-          <h3 style={{ margin: 0, font: font(700, 16, 22), color: T.ink }}>Usage</h3>
-          <span style={{ font: font(400, 13, 18), color: T.ter }}>{s.unlimited ? "Not counted (internal)" : `Resets ${shortMonthDay(monthOn())}`}</span>
+          <h3 style={label}>Usage</h3>
+          <span style={{ font: font(400, 13, 18), color: T.ter }}>{s.unlimited ? "Not counted (internal)" : s.cancelled ? `Yours until ${end}` : `Resets ${end}`}</span>
         </div>
-        {!s.unlimited && <button onClick={() => onBuy("maxBuild")} className="st-hover" style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "6px 4px", border: 0, background: "transparent", color: T.ink, font: font(400, 15, 20), cursor: "pointer" }}>Buy more<i className="ph ph-arrow-circle-right" style={{ fontSize: 18 }} /></button>}
+        {!s.unlimited && <button onClick={() => onBuy(METERS.find(f => usedOf(s, f) / allowanceOf(f) >= 0.8) ?? "maxBuild")} className="st-hover" style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "6px 10px", margin: "0 -10px 0 0", border: 0, borderRadius: 9999, background: "transparent", color: T.ink, font: font(400, 15, 20), cursor: "pointer" }}>Buy more<i className="ph ph-arrow-circle-right" aria-hidden style={{ fontSize: 20 }} /></button>}
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: `repeat(${METERS.length},minmax(0,1fr))`, border: hair, borderRadius: 20, background: "#fff" }}>
+      <div style={{ display: "grid", gridTemplateColumns: `repeat(${METERS.length},minmax(0,1fr))`, border: hair, borderRadius: 24, background: "#fdfcfc" }}>
         {METERS.map((f, i) => {
           const limit = allowanceOf(f), used = Math.min(limit, usedOf(s, f));
           const pct = s.unlimited ? 0 : Math.round((used / limit) * 100), low = !s.unlimited && used / limit >= 0.8;
           const extra = extraOf(s, f);
           return (
             <div key={f} style={{ minWidth: 0, padding: "20px 22px 18px", borderLeft: i ? hair : 0 }}>
-              <div id={`u-${f}`} style={{ font: font(400, 16, 22), color: T.ink }}>{USAGE_LABEL[f]}{USAGE_SUB[f] && <span style={{ marginLeft: 8, font: font(400, 13, 18), color: T.ter }}>{USAGE_SUB[f]}</span>}</div>
+              <div id={`u-${f}`} style={{ font: font(400, 15, 20), color: T.ink }}>{METER[f].title}</div>
               <div role="progressbar" aria-labelledby={`u-${f}`} aria-valuemin={0} aria-valuemax={limit} aria-valuenow={used}
-                style={{ height: 6, margin: "12px 0 8px", borderRadius: 9999, background: "rgba(13,12,12,.08)", overflow: "hidden" }}>
-                <div style={{ width: `${pct}%`, height: "100%", borderRadius: 9999, background: low ? "#c8463a" : T.fill, transition: "width .4s ease" }} />
+                style={{ height: 6, margin: "12px 0 8px", borderRadius: 9999, background: "rgba(0,0,0,.08)", overflow: "hidden" }}>
+                <div style={{ width: `${pct}%`, height: "100%", borderRadius: 9999, background: low ? RED : "#af7f71", transition: "width .4s ease" }} />
               </div>
               <div style={{ display: "flex", justifyContent: "space-between", gap: 8, font: font(400, 13, 17) }}>
-                <span style={{ color: low ? "#c8463a" : T.sec }}>{s.unlimited ? "Unlimited" : `${used}/${limit} used`}</span>
+                <span style={{ color: low ? RED : T.sec }}>{s.unlimited ? "Unlimited" : `${used}/${limit} used`}</span>
                 {extra > 0 && <span style={{ color: T.ter }}>+{extra} extra</span>}
               </div>
             </div>
@@ -277,7 +289,7 @@ function Billing({ onToast, onBuy }: { onToast: Toast; onBuy: () => void }) {
       <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
         {planOn ? (
           <SubCard icon={cardIcon} plan={P.name} badge={trial ? "Free trial" : undefined} source="Breezy web · billed by Stripe"
-            facts={[["Status", trial ? `Trial, ${trialLeft} day${trialLeft === 1 ? "" : "s"} left` : "Active"], [trial ? "First charge" : "Renews", longDate(trial ? dayOffset(trialLeft) : monthOn())], ["Amount", `${s.saved ? money(PRICING.saveOffer.price) : money(PLAN_PRICE)} / month`]]}
+            facts={[["Status", s.cancelled ? "Cancelled" : trial ? `Trial, ${trialLeft} day${trialLeft === 1 ? "" : "s"} left` : "Active"], [s.cancelled ? "Access ends" : trial ? "First charge" : "Renews", longDate(periodEnd(s))], ["Amount", `${money(planPrice(s))} / month`]]}
             action={<button onClick={() => onToast("Stripe isn't connected in the prototype", "neutral")} style={{ ...primaryBtn, flex: "none" }}>Manage in Stripe</button>} />
         ) : (
           <SubCard icon={cardIcon} plan="No subscription" source="No paid subscription on this account" facts={[["Status", s.status === "expired" ? "Trial ended" : "Inactive"]]}

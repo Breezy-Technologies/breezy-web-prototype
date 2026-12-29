@@ -93,6 +93,7 @@ export function SideNav({ expanded, onToggle, active = "Map", onPick, userName, 
     // The entry paywall by user state (21 Dec): sets the plan state, then opens it as Home would.
     { group: "Paywall", label: "Entry: new user (trial or buy reports, can't close)", icon: "ph-door", run: () => { billing.preset("new"); setTimeout(() => paywall.open({ kind: "offer", gate: "new" }), 50); } },
     { group: "Paywall", label: "Entry: lapsed user (closes into exploration)", icon: "ph-door-open", run: () => { billing.preset("expired"); setTimeout(() => paywall.open({ kind: "offer", gate: "lapsed" }), 50); } },
+    { group: "Plan & billing", label: "View: your plan got an upgrade", icon: "ph-door-open", run: () => paywall.open({ kind: "upgrade" }) },
     { group: "Paywall", label: "View: Holiday gift (web subscriber)", icon: "ph-gift", run: () => paywall.open({ kind: "holiday", preview: true }) },
     // Log in with the iPhone (27 Nov, William): the scan-to-link login (QR, email link, 6-digit
     // code) and the simulated iPhone. "Simulate phone" on the login screen approves the QR here.

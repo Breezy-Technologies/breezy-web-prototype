@@ -1,29 +1,32 @@
 "use client";
 // Nimbus paywall UI (prices and limits from lib/pricing.config.ts, state from lib/billing.ts):
-//  - OfferCard: Agents Pro, struck-through price, what's included, the 2027 footnote.
-//  - UpsellOptions: single vs 5-pack side by side with the saving (plus Max Build + ROI).
+//  - OfferCard: Agents Pro, the price, what's included.
+//  - UpsellOptions: one report or five, ten contacts (PackList, shared by every buy view).
 //  - LockVeil: the lock at the point of need, laid over a preview of what's locked
-//    (a report writing itself, the comps): a light "use a credit" confirmation, the
+//    (a report writing itself, the comps): a light "use 1 extra" confirmation, the
 //    upsell, or the plan offer. Calm: a lock, what's left, one main action.
-//  - UsageChip: "3 left" / credits / lock on the action itself.
+//  - UsageChip: "3 left" / "2 extra" / lock on the action itself.
 //  - BillingHost: sheets any component can open via `paywall.open` (upsell, offer, Plan &
-//    usage with the cancel save offer, win-back, Inman News).
+//    usage with What's included, Buy more and Cancel, win-back, Inman News).
 //  - TrialCard (side nav) and BillingDevPanel (Dev menu).
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { type Access, type BillingState, holidayDue, spend, PAYWALL_VERSIONS, type PaywallVersion, PRESETS, billing, extraOf, paywall, trialLength, useBilling, useEntitlements, usePaywallReq } from "@/lib/billing";
+import { type Access, type BillingState, holidayDue, spend, PAYWALL_VERSIONS, type PaywallVersion, PRESETS, billing, extraOf, paywall, periodEnd, trialLength, useBilling, useEntitlements, usePaywallReq } from "@/lib/billing";
 import { SettingsDialog } from "./SettingsDialog";
 import { HolidayPaywall } from "./HolidayPaywall";
 import { HolidayClaim } from "./HolidayClaim";
-import { type Feature, type Metered, PRICING, type Segment, allowanceOf, money, saving, sku } from "@/lib/pricing.config";
+import { type Feature, type Metered, PRICING, type Segment, type Sku, allowanceOf, countOf, money, saving, sku } from "@/lib/pricing.config";
 
 const INK = "rgb(18,18,18)", MUTED = "rgb(98,90,89)", CLAY = "rgb(147,89,75)", SOFT = "rgb(245,240,238)", PAPER = "rgb(253,252,252)";
 const P = PRICING.plan;
 type Toast = (text: string, tone?: "positive" | "neutral" | "negative") => void;
 
-export const renewDate = () => { const d = new Date(); d.setMonth(d.getMonth() + 1); return d.toLocaleDateString("en-US", { month: "long", day: "numeric" }); };
 export const inDays = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString("en-US", { month: "long", day: "numeric" }); };
-const LONG: Record<Metered, string> = { maxBuild: "reports", roi: "reports", contacts: "owner contacts" };
+const LONG: Record<Metered, string> = { maxBuild: "Build potential reports", roi: "ROI reports", contacts: "owner contacts" };
+/** "1 ROI report", "5 Build potential reports". */
+const count = (n: number, f: Metered) => `${n} ${n === 1 ? LONG[f].slice(0, -1) : LONG[f]}`;
+const added = (k: Sku, f: Metered) => `${count(countOf(k), f)} added`;
+const longDay = (d: Date) => d.toLocaleDateString("en-US", { month: "long", day: "numeric" });
 const winOffer = (seg: Segment) => { const s = PRICING.segments[seg]; return "trialDays" in s && typeof s.trialDays === "number" && seg !== "new2" ? s : null; };
 
 /* ---------- shared bits ---------- */
@@ -62,14 +65,11 @@ export function OfferCard({ compact, onDone, feature }: { compact?: boolean; onD
       {feature && <span style={{ display: "flex", alignItems: "center", gap: 8, font: "400 14px/20px var(--font-sans)", color: MUTED }}><Lock size={14} color={MUTED} />{LOCKED[feature]} part of {P.name}{s.status === "expired" ? ". Your trial has ended." : "."}</span>}
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
         <span style={{ font: "300 28px/1.15 var(--font-sans)", letterSpacing: "-.5px", color: INK }}>{P.name}</span>
-        <span style={{ height: 24, padding: "0 10px", display: "flex", alignItems: "center", borderRadius: 9999, background: "rgb(255,209,41)", font: "700 12px/16px var(--font-sans)", color: INK }}>{P.badge}</span>
       </div>
       <div style={{ display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
         <span style={{ font: "400 34px/1 var(--font-sans)", letterSpacing: "-1px", color: INK }}>{money(P.price)}</span>
         <span style={{ font: "400 15px/20px var(--font-sans)", color: MUTED }}>/{P.period}</span>
-        <s style={{ font: "400 15px/20px var(--font-sans)", color: "rgb(150,140,136)" }}>{money(P.was, P.period)}</s>
       </div>
-      <span style={{ font: "400 14px/20px var(--font-sans)", color: MUTED }}>{P.tagline} · {P.seats} user</span>
       <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gridTemplateColumns: compact ? "1fr" : "1fr 1fr", gap: "8px 16px" }}>
         {PRICING.included.map(([k, v]) => (
           <li key={k} style={{ display: "flex", alignItems: "flex-start", gap: 8, font: "400 14px/19px var(--font-sans)", color: INK }}>
@@ -82,26 +82,13 @@ export function OfferCard({ compact, onDone, feature }: { compact?: boolean; onD
         {busy && <i className="ph-bold ph-circle-notch" style={{ animation: "spin .8s linear infinite" }} />}{busy ? "Starting" : cta}
       </button>
       <span style={{ font: "400 12px/17px var(--font-sans)", color: MUTED, textAlign: "center" }}>
-        {win ? `Card required. Then ${money(P.price, P.period)}. ` : trialAgain ? `No card needed. ` : ""}{P.footnote}
+        {win ? `Card required. Then ${money(P.price, P.period)}. ` : trialAgain ? `No card needed. ` : ""}Cancel anytime.
       </span>
     </div>
   );
 }
 
-/* ---------- Agents Pro offer, full sheet (review: two panels, like a trial paywall) ----------
-   Left on paper: what you'd start (a big title, one line, the price, one main action).
-   Right on a dark panel: what's included, one row per feature with an icon and what it
-   does; the feature that brought you here is lit. The compact OfferCard stays for the
-   lock veils, which sit inside the page. */
-const FEATURES: { f: Feature | null; icon: string; t: string; d: string }[] = [
-  { f: "comps", icon: "files", t: "Comps & notes", d: "Unlimited AI-picked comps and price estimates, with notes on any home" },
-  { f: "assistant", icon: "sparkle", t: "AI assistant", d: "Ask anything about a property, an area or the market" },
-  { f: "alerts", icon: "bell-ringing", t: "Market Radar alerts", d: "Unlimited alerts on price drops, expired and stale listings" },
-  { f: "maxBuild", icon: "ruler", t: "Underbuilt & ROI reports", d: `${PRICING.allowance.reports} a month, either kind: what the lot allows, or buy, improve, sell and the profit` },
-  { f: "contacts", icon: "address-book", t: "Owner contacts", d: `${PRICING.allowance.contacts} a month: phone, email and mailing address` },
-  { f: "news", icon: "newspaper", t: "Inman News", d: "The real-estate news agents read, included" },
-];
-const LOCKED: Record<Feature, string> = { maxBuild: "Max Build reports are", roi: "ROI reports are", contacts: "Owner contacts are", comps: "Comps are", assistant: "The AI assistant is", alerts: "Market Radar alerts are", news: "Inman News is" };
+const LOCKED: Record<Feature, string> = { maxBuild: "Build potential reports are", roi: "ROI reports are", contacts: "Owner contacts are", comps: "Comps are", assistant: "The AI assistant is", alerts: "Market Radar alerts are", news: "Inman News is" };
 // The regular paywall (17 Dec, William: match the mobile "Try Agents Pro for free" sheet,
 // Figma Project Nimbus (Core) 9750:46452, in a web layout). Left: the title and the five
 // features with the mobile's isometric icons and allowance tags (the one that brought you
@@ -110,16 +97,47 @@ const LOCKED: Record<Feature, string> = { maxBuild: "Max Build reports are", roi
 // Figures from PRICING.paywall.
 const MOBILE_FEATURES: { f: Feature[]; img: string; t: string; d: string; tag?: string }[] = [
   { f: ["comps"], img: "/paywall/comps.png", t: "Unlimited comps", d: "Run a comp on any property" },
-  { f: ["maxBuild", "roi"], img: "/paywall/reports.png", t: "Underbuilt & ROI Reports", d: "Find out what any lot could become and what it could be worth", tag: `${PRICING.allowance.reports}/month` },
+  { f: ["maxBuild"], img: "/paywall/ub.png", t: "Underbuilt reports", d: "Find out what any lot could become", tag: `${PRICING.allowance.maxBuild}/month` },
+  { f: ["roi"], img: "/paywall/roi.png", t: "ROI reports", d: "Get the projected return for resale or rental", tag: `${PRICING.allowance.roi}/month` },
   { f: ["contacts"], img: "/paywall/contacts.png", t: "Owner contact details", d: "Get in touch with potential clients", tag: `${PRICING.allowance.contacts}/month` },
   { f: ["alerts"], img: "/paywall/alerts.png", t: "Market Radar alerts", d: "See new opportunities first" },
   { f: ["assistant"], img: "/paywall/assistant.png", t: "AI Assistant & notes", d: "Ask anything about a property or your market." },
 ];
+/** Build potential / ROI / Contacts, dark when picked (mobile's Buy more, Figma 9081:8706). */
+function FeatureTabs({ list, value, onPick }: { list: Metered[]; value: Metered; onPick: (f: Metered) => void }) {
+  return (
+    <div role="tablist" aria-label="What to buy" style={{ display: "flex", gap: 2, padding: 3, borderRadius: 9999, background: "rgba(18,18,18,.06)" }}>
+      {list.map(f => <button key={f} role="tab" aria-selected={value === f} onClick={() => onPick(f)} style={{ flex: 1, height: 36, border: "none", borderRadius: 9999, cursor: "pointer", font: `${value === f ? 700 : 400} 14px/18px var(--font-sans)`, color: value === f ? PAPER : INK, background: value === f ? INK : "none", whiteSpace: "nowrap", transition: "background .15s" }}>{METER[f].tab}</button>)}
+    </div>
+  );
+}
+/** One or five reports (ten contacts), a row each: the price of each, "Best value" on the pack. */
+function PackList({ feature, pick, onPick }: { feature: Metered; pick: string; onPick: (id: string) => void }) {
+  return (
+    <div role="radiogroup" aria-label="How many" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      {PRICING.upsell[feature].flat().map(sku).map(o => {
+        const on = pick === o.id;
+        return (
+          <button key={o.id} role="radio" aria-checked={on} onClick={() => onPick(o.id)}
+            style={{ display: "flex", alignItems: "center", gap: 12, padding: "14px 16px", border: "none", borderRadius: 16, cursor: "pointer", textAlign: "left",
+              background: on ? "rgb(244,231,227)" : "rgb(255,255,255)", boxShadow: on ? "inset 0 0 0 1.5px rgb(196,150,136)" : "inset 0 0 0 1px rgba(18,18,18,.12)", transition: "background .15s, box-shadow .15s" }}>
+            <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
+              <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <span style={{ font: "700 16px/20px var(--font-sans)", color: INK }}>{o.label}</span>
+                {saving(o) > 0 && <span style={{ height: 22, padding: "0 9px", display: "inline-flex", alignItems: "center", borderRadius: 9999, background: "rgb(70,155,112)", font: "700 11px/14px var(--font-sans)", color: "#fff" }}>Best value</span>}
+              </span>
+              <span style={{ font: "400 13px/18px var(--font-sans)", color: MUTED }}>{money(o.each ?? o.price)} each</span>
+            </span>
+            <span style={{ flex: "none", font: "400 18px/22px var(--font-sans)", color: INK }}>{money(o.price)}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 /** The "Buy reports" view of the paywall's right column (mobile "Buy reports", Figma 9081:8706):
- *  one report or a pack of 5, a one-time purchase, no plan. Reports are one pool: each opens an
- *  Underbuilt (Max build) or an ROI report. Never says "credit". */
-function BuyReports({ rep, setRep, busy, onBuy, onBack }: { rep: string; setRep: (id: string) => void; busy: boolean; onBuy: () => void; onBack: () => void }) {
-  const opts = PRICING.upsell.maxBuild[0].map(sku);
+ *  Build potential or ROI, one report or five, a one-time purchase, no plan. */
+function BuyReports({ f, setF, rep, setRep, busy, onBuy, onBack }: { f: Metered; setF: (f: Metered) => void; rep: string; setRep: (id: string) => void; busy: boolean; onBuy: () => void; onBack: () => void }) {
   const k = sku(rep);
   return (
     <>
@@ -128,27 +146,10 @@ function BuyReports({ rep, setRep, busy, onBuy, onBack }: { rep: string; setRep:
       </button>
       <span style={{ display: "flex", flexDirection: "column", gap: 4 }}>
         <span style={{ font: "300 26px/1.15 var(--font-sans)", letterSpacing: "-.4px", color: INK }}>Buy reports</span>
-        <span style={{ font: "400 14px/20px var(--font-sans)", color: MUTED, textWrap: "pretty" } as React.CSSProperties}>Each report opens an Underbuilt or an ROI report on any property. No subscription, no expiry.</span>
+        <span style={{ font: "400 14px/20px var(--font-sans)", color: MUTED, textWrap: "pretty" } as React.CSSProperties}>{f === "roi" ? "See what a property could return." : "See what could be built on a lot."} No subscription, no expiry.</span>
       </span>
-      <div role="radiogroup" aria-label="How many reports" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        {opts.map(o => {
-          const on = rep === o.id, pct = saving(o);
-          return (
-            <button key={o.id} role="radio" aria-checked={on} onClick={() => setRep(o.id)}
-              style={{ display: "flex", alignItems: "center", gap: 12, padding: "14px 16px", border: "none", borderRadius: 16, cursor: "pointer", textAlign: "left",
-                background: on ? "rgb(244,231,227)" : "rgb(255,255,255)", boxShadow: on ? "inset 0 0 0 1.5px rgb(196,150,136)" : "inset 0 0 0 1px rgba(18,18,18,.12)", transition: "background .15s, box-shadow .15s" }}>
-              <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
-                <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <span style={{ font: "700 16px/20px var(--font-sans)", color: INK }}>{o.label[0].toUpperCase() + o.label.slice(1)}</span>
-                  {pct > 0 && <span style={{ height: 22, padding: "0 9px", display: "inline-flex", alignItems: "center", borderRadius: 9999, background: "rgb(70,155,112)", font: "700 11px/14px var(--font-sans)", color: "#fff" }}>Best value · save {pct}%</span>}
-                </span>
-                <span style={{ font: "400 13px/18px var(--font-sans)", color: MUTED }}>{money(o.each ?? o.price)} each</span>
-              </span>
-              <span style={{ flex: "none", font: "700 18px/22px var(--font-sans)", color: INK }}>{money(o.price)}</span>
-            </button>
-          );
-        })}
-      </div>
+      <FeatureTabs list={["maxBuild", "roi"]} value={f} onPick={setF} />
+      <PackList feature={f} pick={rep} onPick={setRep} />
       <button onClick={onBuy} disabled={busy} style={{ ...btnPrimary, alignSelf: "stretch", height: 54, fontSize: 16 }}>
         {busy && <i className="ph-bold ph-circle-notch" style={{ animation: "spin .8s linear infinite" }} />}{busy ? "Buying" : `Buy ${k.label} · ${money(k.price)}`}
       </button>
@@ -169,10 +170,12 @@ function OfferSheet({ onClose, onDone, feature, title, kicker, onToast, preview,
   // A click outside or Escape pulses the main button instead (18 Dec toolbar comment), so it's clear what to do.
   const shut = locked ? () => setNudge(n => n + 1) : onClose;
   // "Buy reports" (21 Dec, William): without a plan, reports can be bought one at a time instead
-  // (the mobile "Buy reports" sheet, Figma 9081:8706; no "credit" wording). Not for plan holders.
+  // (the mobile "Buy reports" sheet, Figma 9081:8706; one-time purchase). Not for plan holders.
   const canBuy = !!preview || !(s.status === "trial" || s.status === "active");
   const [view, setView] = useState<"plan" | "reports">("plan");
-  const [rep, setRep] = useState("rep-1");
+  const [buyF, setBuyF0] = useState<Metered>(feature === "roi" ? "roi" : "maxBuild");
+  const [rep, setRep] = useState(PRICING.upsell[buyF][0][0]);
+  const setBuyF = (f: Metered) => { setBuyF0(f); setRep(PRICING.upsell[f][0][0]); };
   // The Dev menu preview shows the new-user version, as the mobile sheet: the trial first.
   const trial = !!(win || trialAgain || preview);
   const days = win ? win.trialDays : W.trialDays;
@@ -191,7 +194,7 @@ function OfferSheet({ onClose, onDone, feature, title, kicker, onToast, preview,
     return () => window.removeEventListener("keydown", k, true);
   }, [onClose, locked]); // eslint-disable-line react-hooks/exhaustive-deps
   const buy = () => { setBusy(true); setTimeout(() => { if (!preview) billing.buyReports(rep); const k = sku(rep); setBusy(false);
-    onToast?.(preview ? "Preview: nothing was bought" : `${k.label[0].toUpperCase()}${k.label.slice(1)} added · Use ${k.adds.maxBuild === 1 ? "it" : "them"} on any property's Max build or Profit potential`, preview ? "neutral" : "positive");
+    onToast?.(preview ? "Preview: nothing was bought" : `${added(k, buyF)} · Use ${countOf(k) === 1 ? "it" : "them"} on any property's ${buyF === "roi" ? "Profit potential" : "Max build"}`, preview ? "neutral" : "positive");
     (onBought ?? onDone)(); }, 700); };
   const card = (id: "yearly" | "monthly") => {
     const on = plan === id;
@@ -245,7 +248,7 @@ function OfferSheet({ onClose, onDone, feature, title, kicker, onToast, preview,
         </div>
         {/* Right: the plan, the action, how it's billed */}
         <div style={{ display: "flex", flexDirection: "column", justifyContent: "center", gap: 14, padding: "40px 36px 32px", background: "rgb(248,246,245)" }}>
-          {view === "reports" ? <BuyReports rep={rep} setRep={setRep} busy={busy} onBuy={buy} onBack={() => setView("plan")} /> : <>
+          {view === "reports" ? <BuyReports f={buyF} setF={setBuyF} rep={rep} setRep={setRep} busy={busy} onBuy={buy} onBack={() => setView("plan")} /> : <>
           <span style={{ font: "700 12px/16px var(--font-sans)", letterSpacing: ".06em", textTransform: "uppercase", color: MUTED }}>Choose your plan</span>
           <div role="radiogroup" aria-label="Billing period" style={{ display: "flex", gap: 10 }}>{card("yearly")}{card("monthly")}</div>
           {/* What's due, then the secure checkout (17 Dec comments: use the space, mention Stripe). */}
@@ -262,7 +265,7 @@ function OfferSheet({ onClose, onDone, feature, title, kicker, onToast, preview,
           {canBuy && (
             <button onClick={() => setView("reports")} className="st-hover"
               style={{ alignSelf: "stretch", height: 48, display: "flex", alignItems: "center", justifyContent: "center", gap: 8, border: "none", borderRadius: 9999, cursor: "pointer", background: "rgb(255,255,255)", boxShadow: "inset 0 0 0 1px rgba(18,18,18,.18)", font: "700 15px/20px var(--font-sans)", color: INK }}>
-              <i className="ph-bold ph-files" style={{ fontSize: 16 }} />Buy reports instead<span style={{ fontWeight: 400, color: MUTED }}>· from {money(sku("rep-5").each ?? sku("rep-1").price)}</span>
+              <i className="ph-bold ph-files" style={{ fontSize: 16 }} />Buy reports instead<span style={{ fontWeight: 400, color: MUTED }}>· from {money(sku("ub-5").each ?? sku("ub-1").price)}</span>
             </button>
           )}
           {/* The two CTAs stay together, the Stripe line under them (21 Dec toolbar comment). */}
@@ -287,82 +290,20 @@ function OfferSheet({ onClose, onDone, feature, title, kicker, onToast, preview,
 }
 const linkBtnSm: React.CSSProperties = { padding: 0, border: "none", background: "none", cursor: "pointer", font: "700 13px/18px var(--font-sans)", color: INK };
 
-/* ---------- Trial timeline (18 Nov review, after the NYT trial screen) ----------
-   On every "Start free trial" path: what happens and when, so the end of the trial
-   and the first charge are never a surprise. Today (full access) → a reminder email
-   and in-app notice (PRICING.trialReminders) → the last email → the day it ends, with
-   the price. Without a card (new 2.0 users) nothing is charged until one is added. */
-function TrialTimeline({ days, card, back }: { days: number; card: boolean; back: boolean }) {
-  const R = PRICING.trialReminders, A = PRICING.allowance;
-  const at = (d: number) => new Date(Date.now() + d * 864e5).toLocaleDateString("en-US", { month: "short", day: "numeric" });
-  const steps: { t: string; d: React.ReactNode; done?: boolean; now?: boolean; icon?: string }[] = [
-    { t: back ? "Welcome back" : "Account created", d: back ? "Your saved searches, properties and reports are still here." : "Your Breezy account is ready.", done: true },
-    { t: "Today", d: `Every ${P.name} feature for ${days} days, free: unlimited comps, ${A.reports} Underbuilt or ROI reports, ${A.contacts} owner contacts.`, now: true },
-    { t: `${at(days - R.firstDaysBefore)} · ${R.firstDaysBefore} days before`, d: "We email you and show a notice in Breezy that your trial ends soon, with what you've used.", icon: "ph-envelope-simple" },
-    { t: `${at(days - R.lastDaysBefore)} · the day before`, d: card ? `A last email with the date and amount of your first charge.` : "A last email. Add a card to keep going; nothing changes until you do.", icon: "ph-bell-simple" },
-    { t: `${at(days)} · trial ends`, icon: "ph-credit-card", d: <>
-        <s style={{ color: "rgb(150,140,136)" }}>{money(P.was)}</s> <b style={{ fontWeight: 700, color: INK }}>{money(P.price, P.period)}</b>{" "}
-        {card ? "billed monthly from today. Cancel before this date and you won't be charged." : "once you add a card. No card, no charge: your account stays, the Pro features lock."}
-      </> },
-  ];
-  return (
-    <div style={{ position: "relative", marginTop: 10, padding: "22px 20px 6px", borderRadius: 16, boxShadow: "inset 0 0 0 1px rgba(13,12,12,.14)" }}>
-      <span style={{ position: "absolute", left: "50%", top: 0, transform: "translate(-50%,-50%)", height: 24, padding: "0 10px", display: "flex", alignItems: "center", borderRadius: 9999, background: PAPER, boxShadow: "inset 0 0 0 1px rgba(13,12,12,.6)", font: "700 11px/14px var(--font-sans)", letterSpacing: ".06em", textTransform: "uppercase", color: INK, whiteSpace: "nowrap" }}>{P.badge}</span>
-      {steps.map((x, i) => {
-        const last = i === steps.length - 1;
-        return (
-          <div key={x.t} style={{ display: "flex", gap: 12 }}>
-            {/* the rail: a filled check, then rings; solid up to today, thin after */}
-            <span style={{ flex: "none", width: 18, display: "flex", flexDirection: "column", alignItems: "center" }}>
-              <span style={{ flex: "none", width: 18, height: 18, marginTop: 1, borderRadius: 9999, boxSizing: "border-box", display: "flex", alignItems: "center", justifyContent: "center",
-                background: x.done ? INK : PAPER, boxShadow: `inset 0 0 0 ${x.done ? 0 : x.now ? 2.5 : 1.5}px ${x.now ? INK : "rgb(120,112,108)"}` }}>
-                {x.done && <i className="ph-bold ph-check" style={{ fontSize: 10, color: PAPER }} />}
-              </span>
-              {!last && <span style={{ flex: 1, width: i < 1 ? 2 : 1, margin: "4px 0", background: i < 1 ? INK : "rgb(170,162,158)" }} />}
-            </span>
-            <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 2, paddingBottom: last ? 14 : 16 }}>
-              <span style={{ display: "flex", alignItems: "center", gap: 6, font: "700 14px/18px var(--font-sans)", color: INK }}>{x.icon && <i className={`ph ${x.icon}`} style={{ fontSize: 14, color: MUTED }} />}{x.t}</span>
-              <span style={{ font: "400 13px/18px var(--font-sans)", color: MUTED, textWrap: "pretty" } as React.CSSProperties}>{x.d}</span>
-            </span>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
 /* ---------- Upsell: single vs pack ---------- */
-export function UpsellOptions({ feature, onBought, compact }: { feature: Metered; onBought: (skuId: string) => void; compact?: boolean }) {
-  const groups = PRICING.upsell[feature];
-  const [pick, setPick] = useState(groups[0][groups[0].length - 1]);
+export function UpsellOptions({ feature, onBought }: { feature: Metered; onBought: (skuId: string) => void }) {
+  const [pick, setPick] = useState(PRICING.upsell[feature][0][0]);
   const [busy, setBusy] = useState(false);
   const chosen = sku(pick);
   const buy = () => { setBusy(true); setTimeout(() => { billing.buy(pick); setBusy(false); onBought(pick); }, 800); };
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-      {groups.map((g, gi) => (
-        <div key={gi} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-          {groups.length > 1 && <span style={{ font: "700 12px/16px var(--font-sans)", letterSpacing: ".04em", textTransform: "uppercase", color: MUTED }}>{gi === 0 ? PRICING.names[feature].replace(" report", "") + " only" : "Max Build + ROI"}</span>}
-          <div style={{ display: "grid", gridTemplateColumns: `repeat(${g.length},1fr)`, gap: 8 }}>
-            {g.map(id => {
-              const x = sku(id), on = pick === id, off = saving(x);
-              return (
-                <button key={id} role="radio" aria-checked={on} onClick={() => setPick(id)}
-                  style={{ position: "relative", display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 2, padding: compact ? "10px 12px" : "12px 14px", border: "none", borderRadius: 16, cursor: "pointer", textAlign: "left", background: on ? PAPER : "rgb(249,247,246)", boxShadow: on ? `inset 0 0 0 1.5px ${INK}` : "inset 0 0 0 1px rgba(13,12,12,.1)" }}>
-                  {off > 0 && <span style={{ position: "absolute", right: 10, top: 10, height: 20, padding: "0 8px", display: "flex", alignItems: "center", borderRadius: 9999, background: "rgb(226,240,231)", font: "700 11px/14px var(--font-sans)", color: "rgb(41,105,74)" }}>Save {off}%</span>}
-                  <span style={{ font: "400 13px/17px var(--font-sans)", color: MUTED }}>{x.each ? "5-pack" : Object.values(x.adds)[0] === 10 ? "Pack of 10" : "Single"}</span>
-                  <span style={{ font: "400 20px/26px var(--font-sans)", color: INK }}>{money(x.each ?? x.price)}<span style={{ font: "400 13px/17px var(--font-sans)", color: MUTED }}>{x.each ? " each" : feature === "contacts" ? "" : " per report"}</span></span>
-                  <span style={{ font: "400 12px/16px var(--font-sans)", color: MUTED }}>{x.each ? `${money(x.price)} for 5` : x.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      ))}
-      <button onClick={buy} disabled={busy} style={{ ...btnPrimary, marginTop: 4 }}>
-        {busy && <i className="ph-bold ph-circle-notch" style={{ animation: "spin .8s linear infinite" }} />}{busy ? "Processing" : `Buy ${chosen.label} · ${money(chosen.price)}`}
+    <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 14 }}>
+      <PackList feature={feature} pick={pick} onPick={setPick} />
+      <span style={{ flex: 1, marginTop: -14 }} />
+      <button onClick={buy} disabled={busy} style={{ ...btnPrimary, height: 52, fontSize: 16 }}>
+        {busy && <i className="ph-bold ph-circle-notch" style={{ animation: "spin .8s linear infinite" }} />}{busy ? "Processing" : `Buy ${chosen.label}`}
       </button>
-      <span style={{ font: "400 12px/17px var(--font-sans)", color: MUTED, textAlign: "center" }}>Charged to the card on file. Prototype: no payment is taken.</span>
+      <span style={{ font: "400 13px/18px var(--font-sans)", color: MUTED, textAlign: "center" }}>One-time purchase with Stripe</span>
     </div>
   );
 }
@@ -389,7 +330,7 @@ export function LockVeil({ access, feature, clear = 0, onUnlock, onToast, title,
                 <span style={{ font: "400 14px/20px var(--font-sans)", color: MUTED, textWrap: "pretty" } as React.CSSProperties}>
                   {access === "credit"
                     ? (s.status === "trial" || s.status === "active") ? <>You&apos;ve used the {allowanceOf(feature as Metered)} {LONG[feature as Metered]} included this month. You have {extraOf(s, feature as Metered)} extra on top.</> : <>You have {extraOf(s, feature as Metered)} {LONG[feature as Metered]} to use.</>
-                    : <>You&apos;ve used the {allowanceOf(feature as Metered)} {LONG[feature as Metered]} included this month{left(feature as Metered) === 0 ? `; they reset on ${renewDate()}` : ""}. Buy more to keep going now.</>}
+                    : <>You&apos;ve used the {allowanceOf(feature as Metered)} {LONG[feature as Metered]} included this month{left(feature as Metered) === 0 ? `; they reset on ${longDay(periodEnd(s))}` : ""}. Buy more to keep going now.</>}
                 </span>
               </span>
             </div>
@@ -397,7 +338,7 @@ export function LockVeil({ access, feature, clear = 0, onUnlock, onToast, title,
               ? <div style={{ display: "flex", gap: 8 }}>
                   <button onClick={onUnlock} style={{ ...btnPrimary, flex: 1 }}>Use 1 extra</button>
                 </div>
-              : <UpsellOptions feature={feature as Metered} compact={card < 440} onBought={id => { onToast?.(`${sku(id).label} added`, "positive"); onUnlock(); }} />}
+              : <UpsellOptions feature={feature as Metered} onBought={id => { onToast?.(added(sku(id), feature as Metered), "positive"); onUnlock(); }} />}
           </>
         )}
       </div>
@@ -421,14 +362,14 @@ export function UsageChip({ access, feature, dark }: { access: Access; feature: 
 }
 
 /* ---------- Settings: Plan & usage ---------- */
-/** One meter per pool (17 Dec): reports (Max Build or ROI, kept under maxBuild) and owner contacts. */
-export const METERS: Metered[] = ["maxBuild", "contacts"];
-export const METER: Record<Metered, { title: string; icon: string; tip: string }> = {
-  maxBuild: { title: "Reports", icon: "files", tip: "Underbuilt (Max Build) or ROI: each report uses one. Reopening a report you've unlocked is free." },
-  roi: { title: "ROI reports", icon: "chart-line-up", tip: "Upside analysis: buy, improve, sell, profit. Reopening a report you've unlocked is free." },
-  contacts: { title: "Owner contacts", icon: "address-book", tip: "The owner's phone, email and mailing address. Each owner counts once a month." },
+/** One meter each (29 Dec): Build potential, ROI and owner contacts have their own allowance. */
+export const METERS: Metered[] = ["maxBuild", "roi", "contacts"];
+export const METER: Record<Metered, { title: string; tab: string }> = {
+  maxBuild: { title: "Build potential", tab: "Build potential" },
+  roi: { title: "ROI reports", tab: "ROI" },
+  contacts: { title: "Owner contacts", tab: "Contacts" },
 };
-const shortDay = (t: number) => new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+const shortDay = (t: number | Date) => new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 export function UsageDetail() {
   const { s } = useEntitlements();
   const log = [...(s.log || [])].reverse();
@@ -452,7 +393,7 @@ export function UsageDetail() {
         <span style={head}>Item</span><span style={head}>Property</span><span style={head}>Date</span><span style={{ ...head, textAlign: "right" }}>Paid with</span>
         {log.map((u, i) => (
           <div key={i} style={{ display: "contents" }}>
-            <span style={cell}>{u.f === "contacts" ? "Owner contact" : u.f === "roi" ? "ROI report" : "Underbuilt report"}</span>
+            <span style={cell}>{u.f === "contacts" ? "Owner contact" : u.f === "roi" ? "ROI report" : "Build potential report"}</span>
             <span style={{ ...cell, color: MUTED }}>{u.key.split("|")[0]}</span>
             <span style={{ ...cell, color: MUTED }}>{shortDay(u.at)}</span>
             <span style={{ ...cell, textAlign: "right", color: u.via === "credit" ? CLAY : INK }}>{u.via === "credit" ? "Extra" : "Included"}</span>
@@ -460,43 +401,111 @@ export function UsageDetail() {
         ))}
       </div>
       {earlier > 0 && <span style={{ font: "400 13px/18px var(--font-sans)", color: MUTED }}>{log.length ? "Plus " : ""}{earlier} included use{earlier === 1 ? "" : "s"} from earlier this month.</span>}
-      {!log.length && !earlier && <span style={{ padding: "14px 0", font: "400 14px/19px var(--font-sans)", color: MUTED }}>Nothing used yet this month. Open a Max Build or ROI report, or unlock an owner, and it shows here.</span>}
+      {!log.length && !earlier && <span style={{ padding: "14px 0", font: "400 14px/19px var(--font-sans)", color: MUTED }}>Nothing used yet this month. Open a Build potential or ROI report, or unlock an owner, and it shows here.</span>}
     </div>
   );
 }
 
 /* ---------- Settings → Membership: the sheets it opens over the dialog ---------- */
-/** Buy more: a Max Build / ROI / Owner contacts switch over the packs (no "credits" wording, 17 Dec). */
+/** Buy more (Figma 9081:8706 / 8900 / 9108): Build potential / ROI / Contacts over the packs. */
 export function BuyMoreSheet({ feature, onClose, onToast }: { feature: Metered; onClose: () => void; onToast: Toast }) {
   const [buyFor, setBuyFor] = useState<Metered>(feature);
   return (
-    <Sheet onClose={onClose} label="Buy more" width={560}>
-      <span style={{ font: "300 26px/1.2 var(--font-sans)", letterSpacing: "-.4px" }}>Buy more</span>
-      <span style={{ marginTop: -8, font: "400 14px/20px var(--font-sans)", color: MUTED }}>Added on top of your monthly allowance. No expiry.</span>
-      <div role="tablist" aria-label="Buy more" style={{ display: "flex", gap: 2, padding: 3, borderRadius: 9999, background: "rgba(18,18,18,.06)" }}>
-        {METERS.map(f => <button key={f} role="tab" aria-selected={buyFor === f} onClick={() => setBuyFor(f)} style={{ flex: 1, height: 34, border: "none", borderRadius: 9999, cursor: "pointer", font: `${buyFor === f ? 700 : 400} 13px/16px var(--font-sans)`, color: INK, background: buyFor === f ? PAPER : "none", boxShadow: buyFor === f ? "0 1px 3px rgba(30,18,12,.14)" : "none", whiteSpace: "nowrap" }}>{METER[f].title}</button>)}
+    <Sheet onClose={onClose} label="Buy more" width={480}>
+      <span style={{ display: "flex", flexDirection: "column", gap: 6, paddingRight: 40 }}>
+        <span style={{ font: "300 28px/1.15 var(--font-sans)", letterSpacing: "-.4px" }}>Buy more</span>
+        <span style={{ font: "400 14px/20px var(--font-sans)", color: MUTED }}>Added on top of your monthly allowance. No expiry.</span>
+      </span>
+      <FeatureTabs list={METERS} value={buyFor} onPick={setBuyFor} />
+      {/* as tall as two rows, so Contacts (one pack) doesn't make the dialog jump */}
+      <div style={{ minHeight: 254, display: "flex", flexDirection: "column" }}>
+        <UpsellOptions key={buyFor} feature={buyFor} onBought={id => { onToast(added(sku(id), buyFor), "positive"); onClose(); }} />
       </div>
-      <UpsellOptions key={buyFor} feature={buyFor} onBought={id => { onToast(`${sku(id).label} added`, "positive"); onClose(); }} />
     </Sheet>
   );
 }
-/** Cancel my plan: the save offer first, then Cancel anyway. */
-export function CancelSheet({ onClose, onToast }: { onClose: () => void; onToast: Toast }) {
+/** What's included (Figma 9081:8497): every feature, its monthly allowance and what it does. */
+const INCLUDED: { img: string; t: string; tag?: string; d: string }[] = [
+  { img: "comps", t: "Unlimited comps", d: "Run a comp on any property" },
+  { img: "ub", t: "Underbuilt reports", tag: `${PRICING.allowance.maxBuild}/month`, d: "Find out what any lot could become" },
+  { img: "contacts", t: "Owner contacts info", tag: `${PRICING.allowance.contacts}/month`, d: "Get in touch with potential clients" },
+  { img: "roi", t: "ROI reports", tag: `${PRICING.allowance.roi}/month`, d: "Get the projected return for resale or rental" },
+  { img: "alerts", t: "Market Radar alerts", d: "See new opportunities first" },
+  { img: "assistant", t: "AI Assistant", d: "Ask anything about a property or your market." },
+  { img: "notes", t: "Unlimited notes", d: "Keep every property detail in one place." },
+];
+const Icon = ({ img, size }: { img: string; size: number }) => <img src={`/paywall/${img}.png`} alt="" style={{ flex: "none", width: size, height: size, objectFit: "contain" }} />;
+export function IncludedSheet({ onClose }: { onClose: () => void }) {
   return (
-    <Sheet onClose={onClose} label="Cancel plan" width={480}>
-      <span style={{ font: "300 26px/1.2 var(--font-sans)", letterSpacing: "-.4px", paddingRight: 40 }}>Before you go</span>
-      <div style={{ display: "flex", flexDirection: "column", gap: 10, padding: 20, borderRadius: 20, background: "rgb(250,246,244)", boxShadow: "inset 0 0 0 1px rgb(234,215,210)" }}>
-        <span style={{ font: "700 13px/16px var(--font-sans)", letterSpacing: ".04em", textTransform: "uppercase", color: CLAY }}>Offer for you</span>
-        <span style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
-          <span style={{ font: "400 34px/1 var(--font-sans)", letterSpacing: "-1px" }}>{money(PRICING.saveOffer.price)}</span>
-          <span style={{ font: "400 15px/20px var(--font-sans)", color: MUTED }}>/{PRICING.saveOffer.period}</span>
-          <s style={{ font: "400 15px/20px var(--font-sans)", color: "rgb(150,140,136)" }}>{money(P.price, P.period)}</s>
-        </span>
-        <span style={{ font: "400 14px/20px var(--font-sans)", color: MUTED }}>Keep everything in {P.name}: unlimited comps, the AI assistant, Market Radar alerts and your monthly reports.</span>
-        <button onClick={() => { billing.acceptSave(); onToast(`You're on ${money(PRICING.saveOffer.price, PRICING.saveOffer.period)}`, "positive"); onClose(); }} style={btnPrimary}>Keep {P.name} for {money(PRICING.saveOffer.price, PRICING.saveOffer.period)}</button>
+    <Sheet onClose={onClose} label={`What's included with ${P.name}`} width={520}>
+      <span style={{ font: "300 28px/1.15 var(--font-sans)", letterSpacing: "-.4px", paddingRight: 40 }}>What&apos;s included with {P.name}</span>
+      <div style={{ display: "flex", flexDirection: "column", gap: 18, padding: "6px 0 4px" }}>
+        {INCLUDED.map(x => (
+          <div key={x.t} style={{ display: "flex", alignItems: "center", gap: 16 }}>
+            <Icon img={x.img} size={44} />
+            <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
+              <span style={{ display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}><span style={{ font: "700 15px/20px var(--font-sans)", color: INK }}>{x.t}</span>{x.tag && <span style={{ font: "700 13px/16px var(--font-sans)", color: "rgb(160,72,52)" }}>{x.tag}</span>}</span>
+              <span style={{ font: "400 14px/19px var(--font-sans)", color: MUTED }}>{x.d}</span>
+            </span>
+          </div>
+        ))}
       </div>
-      <button onClick={() => { billing.cancel(); onToast("Plan cancelled", "neutral"); onClose(); }} style={{ ...btnSoft }}>Cancel anyway</button>
-      <span style={{ font: "400 12px/17px var(--font-sans)", color: MUTED, textAlign: "center" }}>You keep access until {renewDate()}.</span>
+    </Sheet>
+  );
+}
+/** Cancel membership (Figma 9081:8811): what they've done with the plan, what goes, then the two
+ *  ways out. No price offer (29 Dec, William: follow mobile). Cancelling keeps access until the
+ *  period ends. After that the web stays open to browse, so mobile's "you won't be able to use
+ *  Breezy" is reworded. The totals before this month are demo figures. TODO(backend). */
+const PAST = { comps: 17, maxBuild: 31, roi: 21, contacts: 17 };
+export function CancelSheet({ onClose, onToast }: { onClose: () => void; onToast: Toast }) {
+  const s = useBilling();
+  const trial = s.status === "trial", past = trial ? { comps: Math.min(PAST.comps, s.trialDay), maxBuild: 0, roi: 0, contacts: 0 } : PAST;
+  const end = periodEnd(s).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  const tiles: [number, string, string][] = ([
+    [past.comps, "Comps run", "comps"],
+    [past.maxBuild + s.used.maxBuild, "Build potential reports", "ub"],
+    [past.roi + s.used.roi, "ROI reports", "roi"],
+    [past.contacts + s.used.contacts, "Owner contacts", "contacts"],
+  ] as [number, string, string][]).filter(t => t[0] > 0);
+  const lose = [`${PRICING.allowance.maxBuild} monthly Build potential reports`, `${PRICING.allowance.roi} monthly ROI reports`, `${PRICING.allowance.contacts} monthly owner contacts`, "Unlimited comps", "Unlimited notes", "AI Assistant"];
+  const head: React.CSSProperties = { font: "700 14px/18px var(--font-sans)", color: INK };
+  return (
+    <Sheet onClose={onClose} label="Cancel membership" width={560}>
+      <span style={{ display: "flex", flexDirection: "column", gap: 8, paddingRight: 40 }}>
+        <span style={{ font: "300 30px/1.15 var(--font-sans)", letterSpacing: "-.5px" }}>Are you sure you want to cancel?</span>
+        <span style={{ font: "400 14px/20px var(--font-sans)", color: MUTED, textWrap: "pretty" } as React.CSSProperties}>You&apos;ll keep {P.name} until {end}. After that you can still browse the map and your saved work, but reports, comps, owner contacts and AI stop.</span>
+      </span>
+      <span style={head}>Your time with {P.name}</span>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: -6 }}>
+        {tiles.map(([n, t, img]) => (
+          <div key={t} style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8, padding: "14px 14px 14px 18px", borderRadius: 16, background: SOFT }}>
+            <span style={{ display: "flex", flexDirection: "column", gap: 4 }}><span style={{ font: "400 24px/28px var(--font-sans)", letterSpacing: "-.4px", color: INK }}>{n}</span><span style={{ font: "400 13px/18px var(--font-sans)", color: MUTED }}>{t}</span></span>
+            <Icon img={img} size={40} />
+          </div>
+        ))}
+      </div>
+      <span style={head}>You&apos;ll lose access to</span>
+      <ul style={{ listStyle: "none", margin: "-6px 0 0", padding: "16px 18px", display: "grid", gridTemplateColumns: "1.3fr 1fr", gap: "10px 16px", borderRadius: 16, background: SOFT }}>
+        {lose.map(t => <li key={t} style={{ display: "flex", alignItems: "center", gap: 10, font: "400 14px/19px var(--font-sans)", color: INK }}><i className="ph ph-x" style={{ flex: "none", fontSize: 14 }} aria-hidden />{t}</li>)}
+      </ul>
+      <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 4 }}>
+        <button onClick={() => { billing.cancel(); onToast(`Membership cancelled · You keep ${P.name} until ${end}`, "neutral"); onClose(); }} style={{ ...btnPrimary, height: 52, fontSize: 16 }}>Continue to cancel</button>
+        <button onClick={onClose} style={{ ...btnSoft, height: 52, fontSize: 16 }}>Keep {P.name}</button>
+      </div>
+    </Sheet>
+  );
+}
+/** Essentials subscribers, once: the plan's new name and what's new (Figma 9557:47370). */
+function UpgradeSheet({ onClose }: { onClose: () => void }) {
+  return (
+    <Sheet onClose={onClose} label="Your plan just got an upgrade" width={480}>
+      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10, padding: "12px 8px 4px", textAlign: "center" }}>
+        <img src="/paywall/door.png" alt="" style={{ height: 174, marginBottom: 8 }} />
+        <span style={{ font: "300 28px/1.15 var(--font-sans)", letterSpacing: "-.4px", color: INK }}>Your plan just got an upgrade</span>
+        <span style={{ font: "400 15px/22px var(--font-sans)", color: MUTED, textWrap: "pretty" } as React.CSSProperties}>Essentials is now {P.name}, for the same price. Now with the Breezy map experience, real-time alerts on new opportunities in your market, and monthly owner contacts and Underbuilt + ROI reports.</span>
+      </div>
+      <button onClick={() => paywall.open({ kind: "plan", sheet: "included" })} style={{ ...btnPrimary, height: 52, fontSize: 16 }}>Explore {P.name}</button>
     </Sheet>
   );
 }
@@ -569,7 +578,8 @@ export function BillingHost({ onToast }: { onToast: Toast }) {
   }, [s.status, s.holiday, s.unlimited, s.segment]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!r) return null;
   const close = () => paywall.close();
-  if (r.kind === "plan") return <SettingsDialog tab={r.tab} onClose={close} onToast={onToast} />;
+  if (r.kind === "upgrade") return <UpgradeSheet onClose={close} />;
+  if (r.kind === "plan") return <SettingsDialog key={`${r.tab ?? ""}|${r.sheet ?? ""}|${r.feature ?? ""}`} tab={r.tab} sheet={r.sheet} feature={r.feature} onClose={close} onToast={onToast} />;
   if (r.kind === "unlock") return <UnlockSheet key={`${r.feature}|${r.key}|${r.step ?? ""}`} req={r} onClose={close} onToast={onToast} />;
   if (r.kind === "winback") return <WinBack onClose={close} onToast={onToast} />;
   if (r.kind === "news") return <News onClose={close} onToast={onToast} />;
@@ -602,7 +612,7 @@ export function BillingHost({ onToast }: { onToast: Toast }) {
  * One dialog for every case the mobile flow draws, with an active plan or without one:
  *  - reports left: "Build potential / ROI for this property", Unlock now · 1 report,
  *    "You have n reports · Resets Jan 3" ("Uses your last report" for the last one; no reset date without a plan);
- *  - none left: Buy reports (1 report $79.90 / 5 reports at $63.90 each), "Added on top of your
+ *  - none left: Buy reports (1 report / 5 reports, that kind's own prices), "Added on top of your
  *    monthly plan (resets …). These never expire." with a plan, "One-time purchase…" without one,
  *    where Restart Agents Pro sits beside Buy (→ the Agents Pro paywall → Welcome back to Agents Pro);
  *  - after buying: "n reports added" as a toast at the bottom of the screen, the dialog on Unlock now.
@@ -611,13 +621,12 @@ const UNLOCK = {
   maxBuild: { ic: "ph-target", tint: "rgb(147,89,75)", bg: "rgb(246,236,232)", title: "Build potential for this property", sub: "See what you could build on this lot, with an Underbuilt score.", done: "Build potential" },
   roi: { ic: "ph-chart-bar", tint: "rgb(70,155,112)", bg: "rgb(232,243,237)", title: "ROI for this property", sub: "See what you could build on this lot, what it would cost and your projected return.", done: "ROI" },
 } as const;
-const shortDate = () => { const d = new Date(); d.setMonth(d.getMonth() + 1); return d.toLocaleDateString("en-US", { month: "short", day: "numeric" }); };
 function UnlockSheet({ req, onClose, onToast }: { req: { feature: "maxBuild" | "roi"; key: string; then?: () => void; step?: "welcome" }; onClose: () => void; onToast: Toast }) {
   const { s, planOn, left } = useEntitlements();
   const f = req.feature, u = UNLOCK[f];
   const total = (planOn ? left(f) : 0) + extraOf(s, f);
   const [step, setStep] = useState<"confirm" | "buy" | "welcome">(req.step ?? (total > 0 ? "confirm" : "buy"));
-  const [rep, setRep] = useState("rep-1");
+  const [rep, setRep] = useState(PRICING.upsell[f][0][0]);
   const [busy, setBusy] = useState(false);
   const k = sku(rep);
   const unlock = () => {
@@ -625,7 +634,7 @@ function UnlockSheet({ req, onClose, onToast }: { req: { feature: "maxBuild" | "
     setTimeout(() => {
       spend(f, req.key);
       const n = Math.max(0, total - 1);
-      onToast(`${u.done} unlocked · ${n === 0 ? "No reports left" : `${n} report${n === 1 ? "" : "s"} left`}`, "positive");
+      onToast(`${u.done} unlocked · ${n === 0 ? `No ${LONG[f]} left` : `${count(n, f)} left`}`, "positive");
       onClose(); req.then?.();
     }, 450);
   };
@@ -635,8 +644,7 @@ function UnlockSheet({ req, onClose, onToast }: { req: { feature: "maxBuild" | "
       if (planOn) billing.buy(rep); else billing.buyReports(rep);
       // 23 Dec canvas comment: the confirmation sits at the bottom of the screen (a toast, like
       // mobile's "Reports added" banner), not inside the dialog.
-      const n = sku(rep).adds.maxBuild ?? 1;
-      setBusy(false); setStep("confirm"); onToast(`${n} report${n === 1 ? "" : "s"} added`, "positive");
+      setBusy(false); setStep("confirm"); onToast(added(k, f), "positive");
     }, 800);
   };
   // Restart Agents Pro (no plan): the web paywall, then Welcome back, then back here to unlock.
@@ -653,43 +661,25 @@ function UnlockSheet({ req, onClose, onToast }: { req: { feature: "maxBuild" | "
         </span>
         <span style={{ font: "700 11px/14px var(--font-sans)", letterSpacing: ".12em", textTransform: "uppercase", color: CLAY }}>Welcome to Breezy</span>
         <span style={{ font: "300 30px/1.15 var(--font-sans)", letterSpacing: "-.5px", color: INK }}>Welcome back to {P.name}</span>
-        <span style={{ font: "400 14px/20px var(--font-sans)", color: MUTED, maxWidth: 320 }}>Your {allowanceOf(f)} reports and {allowanceOf("contacts")} owner contacts for this month are ready.</span>
+        <span style={{ font: "400 14px/20px var(--font-sans)", color: MUTED, maxWidth: 320 }}>Your {allowanceOf("maxBuild")} Build potential reports, {allowanceOf("roi")} ROI reports and {allowanceOf("contacts")} owner contacts for this month are ready.</span>
       </div>
       <button onClick={() => setStep("confirm")} style={{ ...btnPrimary, height: 52, fontSize: 16 }}>Continue</button>
     </Sheet>
   );
 
   if (step === "buy") return (
-    <Sheet onClose={onClose} label="Buy reports" width={480}>
+    <Sheet onClose={onClose} label={`Buy ${LONG[f]}`} width={480}>
       <span style={{ display: "flex", flexDirection: "column", gap: 6, paddingRight: 40 }}>
-        <span style={{ font: "300 28px/1.15 var(--font-sans)", letterSpacing: "-.4px", color: INK }}>Buy reports</span>
-        <span style={{ font: "400 14px/20px var(--font-sans)", color: MUTED }}>{planOn ? `Added on top of your monthly plan (resets ${shortDate()}). These never expire.` : "One-time purchase. Reports you buy never expire."}</span>
+        <span style={{ font: "300 28px/1.15 var(--font-sans)", letterSpacing: "-.4px", color: INK }}>Buy {LONG[f]}</span>
+        <span style={{ font: "400 14px/20px var(--font-sans)", color: MUTED }}>{planOn ? `Added on top of your monthly plan (resets ${shortDay(periodEnd(s))}). These never expire.` : "One-time purchase. Reports you buy never expire."}</span>
       </span>
-      <div role="radiogroup" aria-label="How many reports" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        {PRICING.upsell.maxBuild[0].map(sku).map(o => {
-          const on = rep === o.id;
-          return (
-            <button key={o.id} role="radio" aria-checked={on} onClick={() => setRep(o.id)}
-              style={{ display: "flex", alignItems: "center", gap: 12, padding: "14px 16px", border: "none", borderRadius: 16, cursor: "pointer", textAlign: "left",
-                background: on ? "rgb(244,231,227)" : "rgb(255,255,255)", boxShadow: on ? "inset 0 0 0 1.5px rgb(196,150,136)" : "inset 0 0 0 1px rgba(18,18,18,.12)", transition: "background .15s, box-shadow .15s" }}>
-              <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
-                <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <span style={{ font: "700 16px/20px var(--font-sans)", color: INK }}>{o.label[0].toUpperCase() + o.label.slice(1)}</span>
-                  {saving(o) > 0 && <span style={{ height: 22, padding: "0 9px", display: "inline-flex", alignItems: "center", borderRadius: 9999, background: "rgb(70,155,112)", font: "700 11px/14px var(--font-sans)", color: "#fff" }}>Best value</span>}
-                </span>
-                <span style={{ font: "400 13px/18px var(--font-sans)", color: MUTED }}>{money(o.each ?? o.price)} each</span>
-              </span>
-              <span style={{ flex: "none", font: "400 18px/22px var(--font-sans)", color: INK }}>{money(o.price)}</span>
-            </button>
-          );
-        })}
-      </div>
+      <PackList feature={f} pick={rep} onPick={setRep} />
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         <div style={{ display: "flex", gap: 10 }}>
           {!planOn && <button onClick={restart} style={{ ...btnPrimary, flex: 1, height: 52, background: "#fff", color: INK, boxShadow: "inset 0 0 0 1px rgba(18,18,18,.16), 0 2px 6px rgba(18,18,18,.06)" }}>{neverHad ? `Try ${P.name} free` : `Restart ${P.name}`}</button>}
           <button onClick={buy} disabled={busy} style={{ ...btnPrimary, flex: 1, height: 52, fontSize: 16 }}>{spin || <i className="ph-bold ph-credit-card" />}{busy ? "Buying" : `Buy ${k.label}`}</button>
         </div>
-        {foot(planOn ? "You have 0 reports · One-time purchase with Stripe" : "You have 0 reports · Securely with Stripe")}
+        {foot(planOn ? `You have 0 ${LONG[f]} · One-time purchase with Stripe` : `You have 0 ${LONG[f]} · Securely with Stripe`)}
       </div>
     </Sheet>
   );
@@ -703,7 +693,7 @@ function UnlockSheet({ req, onClose, onToast }: { req: { feature: "maxBuild" | "
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         <button onClick={unlock} disabled={busy} style={{ ...btnPrimary, height: 52, fontSize: 16 }}>{spin || <i className="ph-bold ph-lock-simple-open" />}{busy ? "Unlocking" : "Unlock now · 1 report"}</button>
-        {foot(`${total === 1 ? "Uses your last report" : `You have ${total} reports`}${planOn ? ` · Resets ${shortDate()}` : ""}`)}
+        {foot(`${total === 1 ? `Uses your last ${count(1, f).slice(2)}` : `You have ${count(total, f)}`}${planOn ? ` · Resets ${shortDay(periodEnd(s))}` : ""}`)}
       </div>
     </Sheet>
   );
@@ -719,12 +709,12 @@ function UpsellSheet({ feature, then, onClose, onToast }: { feature: Metered; th
         <span style={{ flex: "none", width: 40, height: 40, borderRadius: 9999, background: SOFT, display: "flex", alignItems: "center", justifyContent: "center" }}><Lock size={18} color={CLAY} /></span>
         <span style={{ display: "flex", flexDirection: "column", gap: 4 }}>
           <span style={{ font: "700 17px/22px var(--font-sans)" }}>{a === "credit" ? `Use one of your extra ${LONG[feature]}` : `You're out of ${LONG[feature]}`}</span>
-          <span style={{ font: "400 14px/20px var(--font-sans)", color: MUTED }}>{a === "credit" ? (s.status === "trial" || s.status === "active") ? `${extraOf(s, feature)} extra left after this month's ${allowanceOf(feature)}.` : `You have ${extraOf(s, feature)} ${feature === "contacts" ? "owner contacts" : "reports"} to use.` : `Your ${allowanceOf(feature)} included this month reset on ${renewDate()}.`}</span>
+          <span style={{ font: "400 14px/20px var(--font-sans)", color: MUTED }}>{a === "credit" ? (s.status === "trial" || s.status === "active") ? `${extraOf(s, feature)} extra left after this month's ${allowanceOf(feature)}.` : `You have ${count(extraOf(s, feature), feature)} to use.` : `Your ${allowanceOf(feature)} included this month reset on ${longDay(periodEnd(s))}.`}</span>
         </span>
       </div>
       {a === "credit"
         ? <button onClick={() => { onClose(); then?.(); }} style={btnPrimary}>Use 1 extra</button>
-        : <UpsellOptions feature={feature} onBought={id => { onToast(`${sku(id).label} added`, "positive"); onClose(); then?.(); }} />}
+        : <UpsellOptions feature={feature} onBought={id => { onToast(added(sku(id), feature), "positive"); onClose(); then?.(); }} />}
     </Sheet>
   );
 }
@@ -758,8 +748,8 @@ export function TrialCard({ expanded }: { expanded: boolean }) {
   );
 }
 
-/** Collapsed side nav: a ring round the avatar shows the monthly allowance left (Max
- *  Build + ROI reports + owner contacts, review comment). Ink (black, review: more
+/** Collapsed side nav: a ring round the avatar shows the monthly allowance left (Build
+ *  potential + ROI reports + owner contacts, review comment). Ink (black, review: more
  *  prominent) while there's plenty, clay at a fifth or less. Hover says what's left; click opens Plan & usage.
  *  Without a trial / plan (or with Unlimited) the avatar is drawn plain. */
 export function AllowanceRing({ children }: { children: React.ReactNode }) {
@@ -769,7 +759,7 @@ export function AllowanceRing({ children }: { children: React.ReactNode }) {
   const rest = METERS.reduce((n, f) => n + left(f), 0);
   const frac = cap ? rest / cap : 0, low = frac <= 0.2;
   const R = 20, C = 2 * Math.PI * R;
-  const tip = `${s.status === "trial" ? `Free trial · ${trialLeft} day${trialLeft === 1 ? "" : "s"} left\n` : ""}Left this month: ${left("maxBuild")} of ${PRICING.allowance.reports} reports, ${left("contacts")} of ${PRICING.allowance.contacts} owner contacts`;
+  const tip = `${s.status === "trial" ? `Free trial · ${trialLeft} day${trialLeft === 1 ? "" : "s"} left\n` : ""}Left this month: ${METERS.slice(0, 2).map(f => `${left(f)} of ${allowanceOf(f)} ${LONG[f]}`).join(", ")}, ${left("contacts")} of ${PRICING.allowance.contacts} owner contacts`;
   return (
     <span role="button" tabIndex={0} title={tip} aria-label={tip} onClick={e => { e.stopPropagation(); paywall.open({ kind: "plan" }); }}
       style={{ position: "relative", flex: "none", width: 40, height: 40, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>

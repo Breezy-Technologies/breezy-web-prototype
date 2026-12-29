@@ -12,7 +12,7 @@ const usd = (amount: number): Money => ({ amount, currency: "USD" });
 export type Sku = {
   id: string;
   label: string;
-  /** Credits added per feature on purchase. */
+  /** What the purchase adds, per feature. */
   adds: Partial<Record<Metered, number>>;
   /** Total price of the SKU. */
   price: Money;
@@ -26,13 +26,9 @@ export const PRICING = {
   plan: {
     id: "agents-pro",
     name: "Agents Pro",
-    price: usd(24.9),
-    was: usd(39.9),
+    price: usd(39),
     period: "month" as const,
-    badge: "Special offer",
-    tagline: "$24.90/month for $500/month in value",
     seats: 1,
-    footnote: "2027 offer. Terms may change.",
   },
   /** The regular paywall (17 Dec, matched to the mobile "Try Agents Pro for free" sheet,
    *  Figma Project Nimbus (Core) 9750:46452): Monthly or Yearly, the trial first. */
@@ -43,32 +39,34 @@ export const PRICING = {
     trialDays: 14,
     default: "monthly" as "monthly" | "yearly",
   },
-  /** Monthly allowances; reset on the renewal date. **Reports are one pool (17 Dec; 16 Dec
-   *  handover sync, Christian: "you have 5 reports, you're using 3 out of 5"; James: "it's just
-   *  report")**: a Max Build (Underbuilt) and an ROI report each use one of the same 5. */
-  allowance: { reports: 5, contacts: 25 },
+  /** Monthly allowances; reset on the renewal date. **Build potential and ROI reports each have
+   *  their own 5 (29 Dec, William: follow mobile's Membership, Figma 9081:7571)**; they shared
+   *  one pool of 5 from 17 to 29 Dec. */
+  allowance: { maxBuild: 5, roi: 5, contacts: 25 } satisfies Record<Metered, number>,
   /** What the plan includes, in the order the offer card lists it. */
   included: [
     ["Comps & notes", "Unlimited"],
     ["AI assistant", "Unlimited"],
     ["Market Radar alerts", "Unlimited"],
     ["Inman News", "Included"],
-    ["Underbuilt & ROI reports", "5 / month"],
+    ["Underbuilt reports", "5 / month"],
+    ["ROI reports", "5 / month"],
     ["Owner contacts", "25 / month"],
   ] as [string, string][],
-  names: { maxBuild: "Max Build report", roi: "ROI report", contacts: "owner contact", comps: "Comps", assistant: "AI assistant", alerts: "Market Radar alerts", news: "Inman News" } satisfies Record<Feature, string>,
-  /** Paid overages once the allowance runs out, bought as credits. */
+  names: { maxBuild: "Build potential report", roi: "ROI report", contacts: "owner contact", comps: "Comps", assistant: "AI assistant", alerts: "Market Radar alerts", news: "Inman News" } satisfies Record<Feature, string>,
+  /** Extras once the allowance runs out: one-time purchases that never expire. */
   skus: [
-    // One pool of reports (Underbuilt or ROI): the mobile "Unlock reports" prices (23 Dec, Figma
-    // 10365:185277; Ann, 21 Dec): $79.90 for one, $63.90 each for five.
-    { id: "rep-1", label: "1 report", adds: { maxBuild: 1 }, price: usd(79.9) },
-    { id: "rep-5", label: "5 reports", adds: { maxBuild: 5 }, price: usd(63.9 * 5), each: usd(63.9), vs: "rep-1" },
-    { id: "ct-10", label: "10 owner contacts", adds: { contacts: 10 }, price: usd(5) },
+    // Mobile's prices (29 Dec, William; Figma 9081:8706 / 8900 / 9108).
+    { id: "ub-1", label: "1 report", adds: { maxBuild: 1 }, price: usd(55.9) },
+    { id: "ub-5", label: "5 reports", adds: { maxBuild: 5 }, price: usd(224.5), each: usd(44.9), vs: "ub-1" },
+    { id: "roi-1", label: "1 report", adds: { roi: 1 }, price: usd(79.9) },
+    { id: "roi-5", label: "5 reports", adds: { roi: 5 }, price: usd(319.5), each: usd(63.9), vs: "roi-1" },
+    { id: "ct-10", label: "10 contacts", adds: { contacts: 10 }, price: usd(50), each: usd(5) },
   ] as Sku[],
   /** Which SKUs the upsell sheet offers for each metered feature: [single, pack] pairs. */
   upsell: {
-    maxBuild: [["rep-1", "rep-5"]],
-    roi: [["rep-1", "rep-5"]],
+    maxBuild: [["ub-1", "ub-5"]],
+    roi: [["roi-1", "roi-5"]],
     contacts: [["ct-10"]],
   } as Record<Metered, string[][]>,
   /** Offers by user segment. `card`: a card is required upfront. */
@@ -82,16 +80,14 @@ export const PRICING = {
   /** Trial-end reminders (the trial timeline in the offer sheet): an email and an in-app
    *  notice this many days before the trial ends, then a last email the day before. */
   trialReminders: { firstDaysBefore: 3, lastDaysBefore: 1 },
-  /** Shown before a cancel is confirmed. */
-  saveOffer: { price: usd(9.9), period: "month" as const },
 } as const;
 
 export type Segment = keyof typeof PRICING.segments;
 
-/** The pool a metered feature draws from: Max Build and ROI share "reports". */
-export const poolOf = (f: Metered): "reports" | "contacts" => (f === "contacts" ? "contacts" : "reports");
-/** The monthly allowance a feature draws from (5 reports for Max Build or ROI, 25 contacts). */
-export const allowanceOf = (f: Metered) => PRICING.allowance[poolOf(f)];
+/** The monthly allowance of a feature (5 Build potential reports, 5 ROI reports, 25 contacts). */
+export const allowanceOf = (f: Metered) => PRICING.allowance[f];
+/** How many a SKU adds. */
+export const countOf = (s: Sku) => Object.values(s.adds)[0] ?? 0;
 export const sku = (id: string) => PRICING.skus.find(s => s.id === id)!;
 export const money = (m: Money, period?: string) => `$${m.amount.toFixed(2)}${period ? `/${period}` : ""}`;
 /** Saving of a pack's per-report price against its single SKU, in whole percent. */

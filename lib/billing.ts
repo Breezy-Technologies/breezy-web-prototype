@@ -8,7 +8,7 @@ import { isReel, reelPlan } from "./reel";
 //   trial or plan is active, locked otherwise. "Unlimited (internal)" bypasses all of it
 //   and is never offered as a plan.
 import { useSyncExternalStore } from "react";
-import { type Feature, type Metered, PRICING, type Segment, allowanceOf, poolOf, sku } from "./pricing.config";
+import { type Feature, HOLIDAY_PAYWALL, type Metered, type Money, PRICING, type Segment, allowanceOf, sku } from "./pricing.config";
 
 export type Status = "trial" | "active" | "expired" | "none";
 export type LockStyle = "partial" | "blur" | "tile";
@@ -29,8 +29,8 @@ export type BillingState = {
   owned: string[];
   /** Each use this period, newest last (Plan & usage → Usage detail). */
   log: UseLog[];
-  /** On the $9.90 save offer after trying to cancel. */
-  saved: boolean;
+  /** Cancelled, with access until the trial or the paid month ends (29 Dec, Figma 9083:11661). */
+  cancelled?: boolean;
   lockStyle: LockStyle;
   /** Which paywall every offer in the journey opens (Dev menu → Paywall → Use in the journey):
    *  the web two-panel sheet or the holiday paywall (27 Nov: the mobile import is off main). */
@@ -52,7 +52,7 @@ export type BillingState = {
 const ZERO = { maxBuild: 0, roi: 0, contacts: 0 };
 // The prototype starts as a new user with no trial (21 Dec, the entry paywall): Home asks to
 // start the free trial or buy reports first. The Dev menu's Plan state… presets set the rest.
-const BASE: BillingState = { unlimited: false, status: "none", hadPlan: false, segment: "new2", trialVariant: 14, trialDay: 3, used: { ...ZERO }, credits: { ...ZERO }, owned: [], log: [], saved: false, lockStyle: "tile", store: "web", holiday: undefined, v: 2 };
+const BASE: BillingState = { unlimited: false, status: "none", hadPlan: false, segment: "new2", trialVariant: 14, trialDay: 3, used: { ...ZERO }, credits: { ...ZERO }, owned: [], log: [], cancelled: false, lockStyle: "tile", store: "web", holiday: undefined, v: 2 };
 
 /** Dev menu presets (one tap sets the whole state). */
 export const PRESETS: { id: string; label: string; state: Partial<BillingState> }[] = [
@@ -61,10 +61,12 @@ export const PRESETS: { id: string; label: string; state: Partial<BillingState> 
   { id: "trial30", label: "Trial · day 27 of 30", state: { status: "trial", segment: "new2", trialVariant: 30, trialDay: 27, used: { maxBuild: 3, roi: 1, contacts: 9 } } },
   { id: "active", label: "Active · fresh month", state: { status: "active" } },
   { id: "some", label: "Active · some used", state: { status: "active", used: { maxBuild: 2, roi: 3, contacts: 18 } } },
-  { id: "out", label: "Active · allowance used up", state: { status: "active", used: { maxBuild: 3, roi: 2, contacts: PRICING.allowance.contacts } } },
-  { id: "credits", label: "Used up · has extras bought", state: { status: "active", used: { maxBuild: 3, roi: 2, contacts: PRICING.allowance.contacts }, credits: { maxBuild: 5, roi: 0, contacts: 10 } } },
+  { id: "out", label: "Active · allowance used up", state: { status: "active", used: { ...PRICING.allowance } } },
+  { id: "credits", label: "Used up · has extras bought", state: { status: "active", used: { ...PRICING.allowance }, credits: { maxBuild: 5, roi: 5, contacts: 10 } } },
+  { id: "discount", label: "Active · discounted price", state: { status: "active", hadPlan: true, holiday: "claimed" } },
+  { id: "cancelled", label: "Cancelled · access until the month ends", state: { status: "active", hadPlan: true, cancelled: true, used: { maxBuild: 3, roi: 4, contacts: 18 } } },
   { id: "expired", label: "Trial expired (lapsed: paywall each visit)", state: { status: "expired", trialDay: 14, hadPlan: true } },
-  { id: "churned2", label: "Cancelled Agents Pro (lapsed)", state: { status: "none", segment: "new2", hadPlan: true } },
+  { id: "churned2", label: "Agents Pro ended (lapsed)", state: { status: "none", segment: "new2", hadPlan: true } },
   { id: "churned1", label: "1.0 churned · 60 days free", state: { status: "none", segment: "churned1" } },
   { id: "trial1", label: "1.0 trial, never paid · 30 days", state: { status: "none", segment: "trial1" } },
   { id: "never1", label: "1.0 never activated · 30 days", state: { status: "none", segment: "neverTrial1" } },
@@ -90,7 +92,7 @@ function load() {
   if (isReel()) {
     const pl = reelPlan();
     state = pl === "new" ? { ...BASE, lockStyle: "tile", holiday: "claimed" }
-      : pl === "out" ? { ...BASE, lockStyle: "tile", status: "active", hadPlan: true, segment: "new2", used: { ...ZERO, maxBuild: PRICING.allowance.reports }, holiday: "claimed" }
+      : pl === "out" ? { ...BASE, lockStyle: "tile", status: "active", hadPlan: true, segment: "new2", used: { ...PRICING.allowance, contacts: 0 }, holiday: "claimed" }
       : { ...state, unlimited: true, status: "active", hadPlan: true, holiday: "claimed" };
   }
 }
@@ -117,12 +119,13 @@ export const billing = {
     for (const [k, n] of Object.entries(s.adds) as [Metered, number][]) c[k] += n;
     set({ credits: c });
   },
-  startPlan() { set({ status: "active", hadPlan: true, used: { ...ZERO }, owned: [], log: [], saved: false }); },
-  startTrial() { set({ status: "trial", hadPlan: true, trialDay: 1, used: { ...ZERO }, owned: [], log: [] }); },
+  startPlan() { set({ status: "active", hadPlan: true, used: { ...ZERO }, owned: [], log: [], cancelled: false }); },
+  startTrial() { set({ status: "trial", hadPlan: true, trialDay: 1, used: { ...ZERO }, owned: [], log: [], cancelled: false }); },
   /** Reports bought without a plan (the entry paywall's "Buy reports"). */
   buyReports(id: string) { billing.buy(id); set({ paygo: true }); },
-  cancel() { set({ status: "none", saved: false }); },
-  acceptSave() { set({ saved: true }); },
+  /** Cancelling keeps access until the period ends; Re-subscribe takes it back. */
+  cancel() { set({ cancelled: true }); },
+  resubscribe() { set({ cancelled: false }); },
   claimHoliday() { set({ holiday: "claimed" }); },
 };
 
@@ -131,7 +134,7 @@ export const billing = {
  *  holiday paywall instead, so only an active paid plan qualifies, and only one billed on the
  *  web: iPhone offers aren't supported on the web (4 Dec, team), so App Store subscribers see
  *  nothing here. 1.0 paying users see the migration notice instead. */
-export const holidayDue = (s: BillingState) => !s.unlimited && s.status === "active" && (s.store ?? "web") === "web" && s.segment !== "paying1" && s.holiday !== "claimed";
+export const holidayDue = (s: BillingState) => !s.unlimited && s.status === "active" && !s.cancelled && (s.store ?? "web") === "web" && s.segment !== "paying1" && s.holiday !== "claimed";
 
 /** Which entry paywall Home shows (21 Dec; 16 Dec design sync, James): a new user (never on a
  *  trial or plan, nothing bought) can only get in by starting the free trial or buying reports,
@@ -165,10 +168,16 @@ export function trialLength(s: BillingState) {
 export const reportKey = (l: { addr: string; lng: number; lat: number }) => `${l.addr}|${l.lng.toFixed(5)},${l.lat.toFixed(5)}`;
 
 const planActive = (s: BillingState) => s.unlimited || s.status === "trial" || s.status === "active";
-/** Used this period from the feature's pool: Max Build + ROI together for reports. */
-export const usedOf = (s: BillingState, f: Metered) => (poolOf(f) === "contacts" ? s.used.contacts : s.used.maxBuild + s.used.roi);
-/** Extras bought for the feature's pool (reports are held under maxBuild, any left under roi count too). */
-export const extraOf = (s: BillingState, f: Metered) => (poolOf(f) === "contacts" ? s.credits.contacts : s.credits.maxBuild + s.credits.roi);
+/** Used this period. */
+export const usedOf = (s: BillingState, f: Metered) => s.used[f];
+/** Extras bought and not used yet. */
+export const extraOf = (s: BillingState, f: Metered) => s.credits[f];
+/** On the claimed 50% (HolidayClaim) until `HOLIDAY_PAYWALL.until`. */
+export const discounted = (s: BillingState) => s.status === "active" && s.holiday === "claimed";
+/** What the plan costs a month right now. */
+export const planPrice = (s: BillingState): Money => ({ ...PRICING.paywall.monthly, amount: PRICING.paywall.monthly.amount * (discounted(s) ? 1 - HOLIDAY_PAYWALL.pct / 100 : 1) });
+/** The day the trial or the paid month ends (first / next payment, or the end of access once cancelled). */
+export const periodEnd = (s: BillingState) => { const d = new Date(); if (s.status === "trial") d.setDate(d.getDate() + Math.max(0, trialLength(s) - s.trialDay)); else d.setMonth(d.getMonth() + 1); return d; };
 const leftOf = (s: BillingState, f: Metered) => Math.max(0, allowanceOf(f) - usedOf(s, f));
 function accessOf(s: BillingState, f: Feature, key?: string): Access {
   if (s.unlimited) return "unlimited";
@@ -193,11 +202,7 @@ export function spend(f: Metered, key: string): Access {
   const s = snap(), a = accessOf(s, f, key);
   const log = [...(s.log || []), { f, key, at: Date.now(), via: a === "credit" ? "credit" as const : "allowance" as const }];
   if (a === "allowance") set({ used: { ...s.used, [f]: s.used[f] + 1 }, owned: [...s.owned, `${f}:${key}`], log });
-  else if (a === "credit") {
-    // Spend from the pool: contacts, or a report extra (held under maxBuild, then roi).
-    const k: Metered = f === "contacts" ? "contacts" : s.credits.maxBuild > 0 ? "maxBuild" : "roi";
-    set({ credits: { ...s.credits, [k]: s.credits[k] - 1 }, owned: [...s.owned, `${f}:${key}`], log });
-  }
+  else if (a === "credit") set({ credits: { ...s.credits, [f]: s.credits[f] - 1 }, owned: [...s.owned, `${f}:${key}`], log });
   return a;
 }
 
@@ -218,7 +223,10 @@ export type PaywallReq =
   | { kind: "offer"; feature?: Feature; kicker?: string; then?: () => void; /** Dev menu preview: the trial version, nothing starts. */ preview?: boolean;
       /** Dev menu → View paywall: open this version directly, whatever the paywall setting. */ version?: PaywallVersion;
       /** Home's entry paywall (`entryOf`): "new" can't be dismissed; "lapsed" closes into exploration mode. */ gate?: "new" | "lapsed" }
-  | { kind: "plan"; tab?: string }
+  /** Settings; `sheet` opens one of Membership's sheets over it (`feature`: the Buy more tab). */
+  | { kind: "plan"; tab?: string; sheet?: "included" | "buy" | "cancel"; feature?: Metered }
+  /** "Your plan just got an upgrade": Essentials is now Agents Pro (Figma 9557:47370). */
+  | { kind: "upgrade" }
   /** Unlock a report (Figma Project Nimbus (Core) 10365:185277 "Unlock reports", 23 Dec): confirm
    *  with reports left, buy reports when none are left, restart the plan when it has lapsed.
    *  `step: "welcome"` opens on Welcome back after a restart. */

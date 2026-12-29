@@ -7,7 +7,7 @@
 // A screen is a route plus a key: the panel navigates there (?j=<key>) or, already on the
 // route, fires a `bz-journey` event the page handles (app/onboarding, app/home, app/login).
 
-export type JourneyId = "onboarding" | "create" | "owner" | "reports" | "checklist";
+export type JourneyId = "onboarding" | "create" | "owner" | "reports" | "membership" | "checklist";
 export type User = "new" | "returning";
 export type Plan = "locked" | "trial";
 export type Route = "onboarding" | "home" | "login" | "link" | "market-email";
@@ -17,7 +17,8 @@ export const JOURNEYS: { id: JourneyId; label: string; blurb: string }[] = [
   { id: "onboarding", label: "Onboarding", blurb: "Sign up or log in, the Market Radar, the freebie tour and the paywall" },
   { id: "create", label: "Create new", blurb: "Home with the Create menu: buyer search, area, Underbuilt, comps" },
   { id: "owner", label: "Owner details", blurb: "Unlock an owner's contact details with the monthly allowance" },
-  { id: "reports", label: "Unlock reports", blurb: "Max Build and ROI reports with the monthly allowance, then buy more" },
+  { id: "reports", label: "Unlock reports", blurb: "Build potential and ROI reports with the monthly allowance, then buy more" },
+  { id: "membership", label: "Membership", blurb: "Settings → Membership: the plan, usage, buying more and cancelling (mobile, 29 Dec)" },
   { id: "checklist", label: "Get started checklist", blurb: "Make Breezy yours: the four guided tasks on Home" },
 ];
 
@@ -84,6 +85,20 @@ export function screens(j: JourneyId, user: User): Screen[] {
     { key: "rep-in-last", label: "Last report", route: "home", section: "Inactive subscription" },
     { key: "rep-in-out", label: "No reports left · Buy or restart", route: "home", section: "Inactive subscription" },
     { key: "reports", label: "Reports", route: "home" },
+  ];
+  // Mobile's Membership (Figma Project Nimbus (Core) 9081:7571).
+  if (j === "membership") return [
+    { key: "m-trial", label: "Free trial", route: "home", section: "Plan" },
+    { key: "m-active", label: "Active plan", route: "home", section: "Plan" },
+    { key: "m-included", label: "What's included", route: "home", section: "Plan" },
+    { key: "m-discount", label: "Discounted price", route: "home", section: "Plan" },
+    { key: "m-upgrade", label: "New plan name: your plan got an upgrade", route: "home", section: "Plan" },
+    { key: "m-low", label: "Running low", route: "home", section: "Usage" },
+    { key: "m-buy-ub", label: "Buy Build potential reports", route: "home", section: "Usage" },
+    { key: "m-buy-roi", label: "Buy ROI reports", route: "home", section: "Usage" },
+    { key: "m-buy-ct", label: "Buy owner contacts", route: "home", section: "Usage" },
+    { key: "m-cancel", label: "Trying to cancel", route: "home", section: "Cancel" },
+    { key: "m-cancelled", label: "Cancelled plan · Re-subscribe", route: "home", section: "Cancel" },
   ];
   return [
     { key: "checklist", label: "Get started checklist", route: "home" },
