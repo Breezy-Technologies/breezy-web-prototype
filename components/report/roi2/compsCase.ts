@@ -9,7 +9,8 @@ import type { Listing } from "@/lib/fake";
 import { listingDetail } from "@/lib/fake";
 import { compsFor } from "@/lib/comps";
 import { renovationOf, type RenoComp } from "@/lib/renovation";
-import type { Assumptions } from "@/lib/roi";
+import { outcome, paramsOf } from "@/lib/roi";
+import type { Assumptions, Params } from "@/lib/roi";
 import type { V2Scenario } from "./scenarios";
 
 /** Fewer renovated sales than this and the after-build value reads as a range (Pedro's minSold). */
@@ -28,8 +29,8 @@ export type CompsCase = {
   buyBasis?: LastSale | "none";
 };
 
-export function compsCase(l: Listing, def: V2Scenario, fixtureAq?: number): CompsCase {
-  const reno = renovationOf(l);
+export function compsCase(l: Listing, def: V2Scenario, fixtureAq?: number, at?: { psf: number; size: number }): CompsCase {
+  const reno = renovationOf(l, at);
   const live = def.sales === undefined;
   const failed = !!def.compsFail;
   const pre = live ? compsFor(l).sold.length : def.sales === 0 && !def.noPost ? 0 : Math.max(reno.pre.n, 4);
@@ -40,6 +41,25 @@ export function compsCase(l: Listing, def: V2Scenario, fixtureAq?: number): Comp
     : def.neverSold ? "none" as const
     : { price: fixtureAq ?? last.price, date: last.date };
   return { failed, pre, post, teardown: def.noCompsFor === "teardown", buyBasis };
+}
+
+/** The inputs both tabs price the deal on: the last sale as the purchase price when no comps
+ *  back one, today's size as the ceiling with no capacity, and the kinds left without a value. */
+export function dealOn<P extends Params>(p: P, def: V2Scenario, buyBasis: CompsCase["buyBasis"]) {
+  const bought = typeof buyBasis === "object" ? { ...p, Aq: buyBasis.price } : p;
+  return {
+    p: def.state === "no-capacity" ? { ...bought, Smax: bought.Ex } : bought,
+    opts: { unpriced: [...(def.noCompsFor ? [def.noCompsFor] : []), ...(def.state === "no-capacity" ? ["adu" as const] : [])] },
+  };
+}
+
+/** The build the Upside analysis puts forward at the person's own sale price: its size, price per
+ *  ft² (bigger homes sell for less per ft² than the price they typed, set at today's size) and value. */
+export function yourBuild(l: Listing, def: V2Scenario, deal: Assumptions | undefined) {
+  if (deal?.C_RB === undefined) return undefined;
+  const { p, opts } = dealOn({ ...paramsOf(l), ...(def.params ?? {}) }, def, def.state === "no-build" ? undefined : compsCase(l, def, def.params?.Aq).buyBasis);
+  const { pick } = outcome(p, deal, opts);
+  return { entered: deal.C_RB, psf: pick.gross / pick.S, size: pick.S, value: pick.gross, adu: pick.job?.kind === "adu" };
 }
 
 /** "Sold in May 2019". */

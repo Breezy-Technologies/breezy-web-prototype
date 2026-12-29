@@ -86,6 +86,7 @@ export function DetailPanel({ l, onClose, onGetComps, onFlow, alertN = 0, onBell
     : rAcc === "credit" ? ["1 report unlocks both", `${rExtra} left`]
     : rAcc === "locked" ? ["1 report unlocks both", "0 left this month"]
     : rAcc === "plan" ? ["Unlock both", `Part of ${PRICING.plan.name}`]
+    : rAcc === "owned" && ent.s.free?.includes(`reports:${pk}`) ? ["Both unlocked", "Free, no report used"]
     : rAcc === "owned" ? ["Both unlocked", ent.planOn ? `${rLeft} of ${rCap} reports left` : `${rExtra} report${rExtra === 1 ? "" : "s"} left`] : null;
   const ownerRef = useRef<HTMLDivElement>(null);
   // Contact owner reveals the contact lines and scrolls the Owner section into view,
@@ -295,7 +296,7 @@ export function DetailPanel({ l, onClose, onGetComps, onFlow, alertN = 0, onBell
                   </button>
                 </div>
             ) : (
-            <div style={css("display:flex;align-items:flex-end;gap:12px;padding:16px;border-radius:20px;background:rgb(255,255,255);box-shadow:0 0 0 .5px rgba(13,12,12,.08),0 10px 28px rgba(40,26,20,.12);" + (l.noQe ? "animation:fadeIn .3s ease both" : ""))}>
+            <div data-qe-card="" style={css("display:flex;align-items:flex-end;gap:12px;padding:16px;border-radius:20px;background:rgb(255,255,255);box-shadow:0 0 0 .5px rgba(13,12,12,.08),0 10px 28px rgba(40,26,20,.12);" + (l.noQe ? "animation:fadeIn .3s ease both" : ""))}>
               <span style={css("flex:1;min-width:0;display:flex;flex-direction:column;gap:2px")}>
                 <span style={css("display:flex;align-items:center;gap:5px;font:700 11px/14px var(--font-sans);letter-spacing:.08em;text-transform:uppercase;color:rgb(129,117,111)")}><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" style={{ flex: "none", display: "block" }}><path d="M13.5 2 4 13.5h6.5L9.5 22 20 9.5h-6.5z" /></svg>Quick estimate</span>
                 <span style={css("font:300 36px/1.1 var(--font-sans);letter-spacing:-1px;color:rgb(18,18,18);white-space:nowrap")}>~{shortPrice(l.qe.value)}</span>
@@ -341,7 +342,7 @@ export function DetailPanel({ l, onClose, onGetComps, onFlow, alertN = 0, onBell
           </div>
           </div>
           {/* Owner: `onOwnersTab` (View history), contact lines unlock with Contact owner (`onOwnerReveal`) */}
-          <div ref={ownerRef} style={css("display:flex;flex-direction:column;gap:12px;padding:24px 16px 8px")}>
+          <div ref={ownerRef} data-owner-section="" style={css("display:flex;flex-direction:column;gap:12px;padding:24px 16px 8px")}>
             <div style={css("display:flex;align-items:center;justify-content:space-between;gap:12px")}>
               <span style={css(H17)}>Owner</span>
               <button className="dt-ghost" onClick={() => setTab("Owners")} style={css("flex:none;height:32px;padding:0 10px;margin-right:-10px;border:none;border-radius:9999px;background:none;font:700 14px/18px var(--font-sans);color:rgb(17,16,16);cursor:pointer;white-space:nowrap")}>View history</button>
@@ -361,7 +362,7 @@ export function DetailPanel({ l, onClose, onGetComps, onFlow, alertN = 0, onBell
                     <span style={{ position: "absolute", inset: 0, background: "linear-gradient(100deg,rgba(174,106,91,0) 0%,rgba(174,106,91,.10) 35%,rgba(186,160,251,.12) 55%,rgba(186,160,251,0) 80%)", animation: "revealSheen 1.5s cubic-bezier(.3,.7,.3,1) both" }} />
                   </span>}
                   <CopyLine text={l.owner.phone} reveal={reveal} delay={0} verified={isVerified(l.owner.phone, 0.7)} /><CopyLine text={l.owner.email} reveal={reveal} delay={160} verified={isVerified(l.owner.email, 0.55)} /><CopyLine text={l.owner.mail} muted reveal={reveal} delay={320} verified={isVerified(l.owner.mail, 0.8)} />
-                  {cAcc !== "unlimited" && <CreditLine text={`Contact unlocked · ${ent.left("contacts")} of ${PRICING.allowance.contacts} left this month${ent.s.credits.contacts ? ` · ${ent.s.credits.contacts} extra` : ""}`} used />}
+                  {cAcc !== "unlimited" && <CreditLine text={ent.s.free?.includes(`contacts:${ownerKey}`) ? "Contact unlocked · Free, no contact used" : `Contact unlocked · ${ent.left("contacts")} of ${PRICING.allowance.contacts} left this month${ent.s.credits.contacts ? ` · ${ent.s.credits.contacts} extra` : ""}`} used />}
                 </div>
               // Locked (18 Nov comment): the owner's details are only fetched on Contact owner
               // (each lookup is paid), so nothing real shows before: what unlocks is named, and

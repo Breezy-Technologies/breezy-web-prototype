@@ -28,7 +28,7 @@ import type { DealUpdate } from "./assumptions";
 import type { Parcel } from "./parcel";
 import { UpsideTab } from "./UpsideTab";
 import { V2_SCENARIOS, initialV2Scenario, saveV2Scenario, v2ScenarioById } from "./scenarios";
-import { compsCase, dealKey, saveDeal, savedDeal, showRecords, takeSalePriceAsk } from "./compsCase";
+import { compsCase, dealKey, dealOn, saveDeal, savedDeal, showRecords, takeSalePriceAsk } from "./compsCase";
 import "../upside.css";
 import "../upside-scenarios.css";
 import "./v2.css";
@@ -115,11 +115,8 @@ export function UpsideReportV2({ l, write, onComps, onGuidelines, over }: {
   const cc = useMemo(() => compsCase(l, def, def.params?.Aq), [l, def]);
   const buyBasis = def.state === "no-build" ? undefined : cc.buyBasis;
   const roi = def.state;
-  const bought = typeof buyBasis === "object" ? { ...parcel, Aq: buyBasis.price } : parcel;
-  const priced = roi === "no-capacity" ? { ...bought, Smax: bought.Ex } : bought;
-  const o = outcome(priced, deal, {
-    unpriced: [...(def.noCompsFor ? [def.noCompsFor] : []), ...(roi === "no-capacity" ? ["adu" as const] : [])],
-  });
+  const { p: priced, opts } = dealOn(parcel, def, buyBasis);
+  const o = outcome(priced, deal, opts);
   const level: ConfidenceLevel = deal.C_RB !== undefined ? "yours" : reading.level;
   const noComps = roi === "no-build" || reading.level === "none";
   const noPurchase = buyBasis === "none" && deal.Aq === undefined;

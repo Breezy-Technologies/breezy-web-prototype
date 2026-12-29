@@ -98,6 +98,8 @@ function FeedCard({ l, seen, dense, onOpen, onHover }: { l: Listing; seen: boole
 export type SeenView = "all" | "unread";
 const MON = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const foundDaysAgo = (l: Listing) => hashStr("found:" + (l.apn || l.id)) % 4;
+/** The feed's order on screen: newest first, by day found (Home's tour starts on the first card). */
+export const feedOrder = (items: Listing[]) => [...items].sort((a, b) => foundDaysAgo(a) - foundDaysAgo(b));
 function dayLabel(d: number) {
   const t = new Date(); t.setDate(t.getDate() - d);
   const date = `${MON[t.getMonth()]} ${t.getDate()}`;

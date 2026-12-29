@@ -45,6 +45,9 @@ export type BillingState = {
   hadPlan?: boolean;
   /** Bought reports without a plan (pay as you go): lets a new user in, in exploration mode. */
   paygo?: boolean;
+  /** The Home tour's free property (29 Dec sprint planning): its `owned` entries, never counted
+   *  against an allowance and kept when the trial or plan starts. */
+  free?: string[];
   /** State version: 3 = one report allowance for Build potential and ROI (29 Dec). */
   v?: number;
 };
@@ -120,8 +123,14 @@ export const billing = {
     for (const [k, n] of Object.entries(s.adds) as [Metered, number][]) c[k] += n;
     set({ credits: c });
   },
-  startPlan() { set({ status: "active", hadPlan: true, used: { ...ZERO }, owned: [], log: [], cancelled: false }); },
-  startTrial() { set({ status: "trial", hadPlan: true, trialDay: 1, used: { ...ZERO }, owned: [], log: [], cancelled: false }); },
+  startPlan() { set({ status: "active", hadPlan: true, used: { ...ZERO }, owned: [...(state.free || [])], log: [], cancelled: false }); },
+  startTrial() { set({ status: "trial", hadPlan: true, trialDay: 1, used: { ...ZERO }, owned: [...(state.free || [])], log: [], cancelled: false }); },
+  /** One property on us (the Home tour): Build potential, ROI and the owner's contact, without
+   *  using a report or a contact. One per person: a new one replaces the last. */
+  giveProperty(l: { apn?: string; addr: string; lng: number; lat: number }) {
+    const free = [`reports:${reportKey(l)}`, `contacts:${l.apn || l.addr}`];
+    set({ free, owned: [...state.owned.filter(k => !state.free?.includes(k)), ...free] });
+  },
   /** Reports bought without a plan (the entry paywall's "Buy reports"). */
   buyReports(id: string) { billing.buy(id); set({ paygo: true }); },
   /** Cancelling keeps access until the period ends; Re-subscribe takes it back. */

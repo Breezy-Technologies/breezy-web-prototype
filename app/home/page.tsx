@@ -48,7 +48,7 @@ import { ContinueFromPhone, HandoffTip, WelcomeWeb, type Tip, type Welcome } fro
 import { JOURNEYS, PHONE_MAP, landing as handoffLanding, phoneContinue, phoneSession, type Landing } from "@/lib/handoff/journeys";
 import { Checklist, Coach, CoachStep, EarnedToast } from "@/components/home/GetStarted";
 import { RadarAlerts } from "@/components/home/RadarAlerts";
-import { HomeTour } from "@/components/home/HomeTour";
+import { HomeTour, type TourStart } from "@/components/home/HomeTour";
 import { PRICING } from "@/lib/pricing.config";
 import { journeyAt, readJourney, takeJourneyParam } from "@/lib/protoJourneys";
 import { FirstSearchCelebration, claimFirstSearch } from "@/components/home/FirstSearch";
@@ -799,6 +799,12 @@ export default function HomeWeb() {
   // paywall; bz-signup "tour"), then the paywall.
   const [radarAsk, setRadarAsk] = useState<{ area: string; n: number } | null>(null);
   const [homeTour, setHomeTour] = useState(false);
+  // The tour's free property (29 Dec sprint planning): its page opens unlocked, and closes with the step.
+  const tourFree = useRef(false);
+  const tourProperty = (l: Listing | null) => {
+    if (l) { tourFree.current = true; billing.giveProperty(l); openListing(l.id); }
+    else if (tourFree.current) { tourFree.current = false; closeDetail(); }
+  };
   const signupInfo = () => { let info = { area: place.name, n: 1 }; try { info = { ...info, ...JSON.parse(sessionStorage.getItem("bz-radar") || "{}") }; } catch {} return info; };
   const signupPaywall = (delay = 700) => setTimeout(() => paywall.open({ kind: "offer", gate: "new", then: () => {
     try { sessionStorage.setItem("bz-signup", "alerts"); } catch {}
@@ -817,12 +823,12 @@ export default function HomeWeb() {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // On the Free trial plan (Journeys panel) the sign-up is already trialing: no paywall, straight to the alerts.
   const homeTourDone = () => {
-    setHomeTour(false);
+    setHomeTour(false); tourProperty(null);
     let trial = false; try { trial = !!sessionStorage.getItem("bz-signup-trial"); } catch {}
     if (trial) { try { sessionStorage.setItem("bz-signup", "alerts"); } catch {} setTimeout(() => setRadarAsk(signupInfo()), 500); return; }
     try { sessionStorage.setItem("bz-signup", "paywall"); } catch {} signupPaywall(400);
   };
-  const [tourAt, setTourAt] = useState(0);
+  const [tourAt, setTourAt] = useState<TourStart>("cards");
   // Trial ended or churned (16 Dec sync, Jimsy): the entry paywall below (gate "lapsed") comes up on
   // each session's first visit, with its × into exploration mode. The Journeys panel's locked
   // returning user opens it directly.
@@ -1045,7 +1051,7 @@ export default function HomeWeb() {
   // ---- the Journeys panel (components/JourneyPanel): jump to any Home screen of a journey ----
   const journeyGo = (k: string) => {
     const feed = forYou.length ? forYou : listings, nth = (i: number) => feed[i % Math.max(1, feed.length)];
-    const reset = () => { setHomeTour(false); setRadarAsk(null); paywall.close(); getStarted.end(); getStarted.show(false); setSearchStart(false); setBuyerWiz(false); if (rp.open) rp.close(); closeDetail(); setView("home"); setSearching(false); };
+    const reset = () => { setHomeTour(false); tourFree.current = false; setRadarAsk(null); paywall.close(); getStarted.end(); getStarted.show(false); setSearchStart(false); setBuyerWiz(false); if (rp.open) rp.close(); closeDetail(); setView("home"); setSearching(false); };
     const signup = (st: string | null) => { try { if (st) sessionStorage.setItem("bz-signup", st); else sessionStorage.removeItem("bz-signup"); } catch {} };
     const onPlan = () => { if (!ent.planOn) billing.preset("trial"); };
     const open = (l: Listing | undefined, then?: (l: Listing) => void) => { if (!l) return; openListing(l.id); if (then) setTimeout(() => then(l), 1100); };
@@ -1056,11 +1062,11 @@ export default function HomeWeb() {
     const A = PRICING.allowance;
     switch (k) {
       // Onboarding, new user: what happens on Home after the sign-up
-      case "tour": case "tour-heat": {
+      case "tour": case "tour-free": case "tour-heat": {
         const trial = readJourney().plan === "trial";
         billing.set(trial ? { status: "trial", segment: "new2", trialDay: 1 } : { status: "none", segment: "new2", trialDay: 0 });
         try { if (trial) sessionStorage.setItem("bz-signup-trial", "1"); else sessionStorage.removeItem("bz-signup-trial"); } catch {}
-        signup("tour"); setTourAt(k === "tour" ? 0 : 3); setTimeout(() => setHomeTour(true), 300); break;
+        signup("tour"); setTourAt(k === "tour" ? "cards" : k === "tour-free" ? "free" : "heat"); setTimeout(() => setHomeTour(true), 300); break;
       }
       case "paywall": billing.set({ status: "none", segment: "new2", trialDay: 0 }); signup("paywall"); signupPaywall(300); break;
       case "alerts": billing.set({ status: "trial", segment: "new2", trialDay: 1 }); signup("alerts"); setRadarAsk(signupInfo()); break;
@@ -1294,7 +1300,7 @@ export default function HomeWeb() {
       <Coach steps={coachSteps} task={tour?.task} paused={coachPaused} onExit={getStarted.end} />
       <Checklist left={navW + 12} onStart={startTask} />
       {tip && <HandoffTip tip={tip} onTour={tip.onTour} onClose={() => setTip(null)} />}
-      {homeTour && view === "home" && !sel && <HomeTour key={tourAt} startAt={tourAt} items={forYou} onHover={setHoverId} onDone={homeTourDone} mapLeft={GAP + COL + GAP} />}
+      {homeTour && view === "home" && (!sel || tourFree.current) && <HomeTour key={tourAt} startAt={tourAt} items={forYou} onHover={setHoverId} onDone={homeTourDone} onFree={tourProperty} />}
       {radarAsk && <RadarAlerts email={user.email} area={radarAsk.area} n={radarAsk.n} onDone={radarDone} />}
       {welcome && <WelcomeWeb {...welcome} onContinue={() => { setWelcome(null); welcome.after?.(); }} onTour={() => { setWelcome(null); showAround(); }} />}
       <EarnedToast onNext={startTask} hold={!!firstSearch} />

@@ -31,8 +31,10 @@ const median = (xs: number[]) => {
 };
 
 const cache = new Map<string, Renovation>();
-export function renovationOf(l: Listing): Renovation {
-  const key = `${l.id}|${l.addr}`, hit = cache.get(key);
+/** `at`: the after-build price per ft² and size the person set on the Upside analysis: the
+ *  post-renovation comps are matched to those instead of the model's (no report used). */
+export function renovationOf(l: Listing, at?: { psf: number; size: number }): Renovation {
+  const key = `${l.id}|${l.addr}${at ? `|${Math.round(at.psf)}|${Math.round(at.size)}` : ""}`, hit = cache.get(key);
   if (hit) return hit;
   const { p, sc } = upsideOf(l);
   const pre = compsFor(l).sold;
@@ -40,20 +42,21 @@ export function renovationOf(l: Listing): Renovation {
   const vacant = !(l.sqft > 0);
   const prePpsf = vacant ? median(pre.map(c => (c.lot ? c.price / c.lot : 0)).filter(Boolean)) : median(pre.map(c => c.ppsf));
   const preSize = vacant ? lotFt : l.sqft;
-  const size = Math.max(sc.rec.S, vacant ? 1200 : l.sqft);
+  const psf = at?.psf ?? p.C_RB;
+  const size = at ? Math.round(at.size) : Math.max(sc.rec.S, vacant ? 1200 : l.sqft);
   // post-renovation: renovated sales within 1.5 mi, ranked by size (close to the target),
-  // distance and how near their $/ft² sits to the model's sale price (p.C_RB)
-  const at: [number, number] = [l.lng, l.lat];
+  // distance and how near their $/ft² sits to the sale price (the model's p.C_RB, or the person's)
+  const here: [number, number] = [l.lng, l.lat];
   const cands: RenoComp[] = [];
   LOTS.forEach((lt, i) => {
     if (lt.st !== "S" || lt.apn === l.apn || !(lt.sqft > 0)) return;
-    const mi = milesBetween(at, lt.c);
+    const mi = milesBetween(here, lt.c);
     if (mi > 1.5 || mi < 0.003) return;
     const h = hashStr("reno:" + lt.apn) >>> 0;
     const remodel = lt.year < 2000 && h % 100 < 30;
     if (lt.year < 2000 && !remodel) return;
     const sz = 1 - Math.min(1, Math.abs(lt.sqft - size) / size);
-    const pr = 1 - Math.min(1, Math.abs(lt.ppsf - p.C_RB) / Math.max(1, p.C_RB));
+    const pr = 1 - Math.min(1, Math.abs(lt.ppsf - psf) / Math.max(1, psf));
     const near = 1 - mi / 1.5;
     const score = Math.round(100 * (0.4 * sz + 0.3 * near + 0.3 * pr));
     cands.push({

@@ -46,6 +46,7 @@ export function screens(j: JourneyId, user: User): Screen[] {
     { key: "code", label: "Check your email", route: "onboarding" },
     { key: "name", label: "Your name", route: "onboarding" },
     { key: "tour", label: "Freebie tour", route: "home", section: "On Home" },
+    { key: "tour-free", label: "One property on us", route: "home" },
     { key: "tour-heat", label: "Heat map", route: "home" },
     { key: "paywall", label: "Free trial paywall", route: "home" },
     { key: "alerts", label: "Market Radar email alerts", route: "home" },

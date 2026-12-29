@@ -6,9 +6,14 @@
 // pans the map to its home and lights its pin and its preview card on the map too, with that
 // home's own figure, the same one its property panel shows. The last step rings the Layers
 // control with the ROI heat on.
+// Before the heat map, one property on us (29 Dec sprint planning, James / William): the page of
+// the first For you home opens with everything unlocked (estimate, Max build, Profit potential,
+// then the owner's contact details), without using a report or a contact. It's presented, not
+// chosen, and the walkthrough stays locked in.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Spotlight } from "@/components/comps/CompWhy";
 import { useMapCtx } from "@/components/map/MapProvider";
+import { feedOrder } from "./ForYouFeed";
 import { Listing, shortPrice } from "@/lib/fake";
 import { ledger, siteOf, upsideOf } from "@/lib/roi";
 
@@ -19,21 +24,40 @@ const CARDS = [
 ] as const;
 const HEAT = { title: "See where the upside is", body: "The heat map shades ROI and build potential block by block, so you know where to look first. Switch layers here any time." };
 
-export function HomeTour({ items, onHover, onDone, mapLeft = 520, startAt = 0 }: { /** The step to start on (Journeys panel: 3 = the heat map). */ startAt?: number; items: Listing[]; onHover: (id: number | null) => void; onDone: () => void; /** Where the free map starts (px from the left), to centre the home in it. */ mapLeft?: number }) {
+const FREE = [
+  { k: "value", title: "This one’s on us", body: "Your first opportunity, fully unlocked: what it’s worth, how much more you could build, and the profit that could make." },
+  { k: "owner", title: "Talk to the owner", body: "Their phone, email and mailing address, ready to copy. This property stays unlocked for you." },
+] as const;
+export type TourStart = "cards" | "free" | "heat";
+
+export function HomeTour({ items, onHover, onDone, onFree, startAt = "cards" }: { /** The step to start on (Journeys panel). */ startAt?: TourStart; items: Listing[]; /** Open the free property's page (null: close it). */ onFree: (l: Listing | null) => void; onHover: (id: number | null) => void; onDone: () => void }) {
   const { map, setHeat } = useMapCtx();
-  const [i, setI] = useState(startAt);
-  // One card per step: any home for comps, then the feed's Underbuilt and High ROI homes
+  // One card per step: the feed's first home for comps (the one we then unlock), then the feed's Underbuilt and High ROI homes
   // (else the next cards), never the same card twice.
   const picks = useMemo(() => {
-    const out: Listing[] = [];
-    const take = (f: (l: Listing) => boolean) => { const l = items.find(x => f(x) && !out.includes(x)) || items.find(x => !out.includes(x)); if (l) out.push(l); };
+    const out: Listing[] = [], feed = feedOrder(items);
+    const take = (f: (l: Listing) => boolean) => { const l = feed.find(x => f(x) && !out.includes(x)) || feed.find(x => !out.includes(x)); if (l) out.push(l); };
     take(() => true); take(l => l.opp === "ub"); take(l => l.opp === "roi");
     return out;
   }, [items]);
-  const n = picks.length + 1; // + the heat map step
-  const heat = i === picks.length;
-  const l = heat ? null : picks[i];
+  const [i, setI] = useState(startAt === "cards" ? 0 : picks.length + (startAt === "heat" ? FREE.length : 0));
+  const n = picks.length + FREE.length + 1; // the cards, the free property, the heat map
+  const heat = i === n - 1;
+  const l = picks[i] ?? null;
+  const free = !l && !heat ? FREE[i - picks.length] : null, freeOn = !!free;
+  useEffect(() => { onFree(freeOn ? picks[0] ?? null : null); }, [freeOn]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Bring the step's part of the property page into view once the page has opened.
   useEffect(() => {
+    if (!free) return;
+    const t = setTimeout(() => {
+      const owner = free.k === "owner", el = document.querySelector<HTMLElement>(owner ? "[data-owner-section]" : "[data-qe-card]");
+      if (el && !owner) el.style.scrollMarginTop = "150px"; // clear of the sticky header and tabs
+      el?.scrollIntoView({ block: owner ? "center" : "start", behavior: "smooth" });
+    }, 350);
+    return () => clearTimeout(t);
+  }, [free]);
+  useEffect(() => {
+    if (free) { onHover(null); return; }
     if (!l) { onHover(null); setHeat("roi"); return; }
     onHover(l.id);
     document.querySelector<HTMLElement>(`[data-feed-id="${l.id}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" });
@@ -51,15 +75,19 @@ export function HomeTour({ items, onHover, onDone, mapLeft = 520, startAt = 0 }:
   }, [l?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => onHover(null), []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!picks.length && !items.length) onDone(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const target = useCallback(() => (l ? document.querySelector<HTMLElement>(`[data-feed-id="${l.id}"]`) : document.querySelector<HTMLElement>("[data-layers-card]")), [l]);
-  const also = useCallback(() => l ? [
+  const target = useCallback(() => free ? document.querySelector<HTMLElement>(free.k === "owner" ? "[data-owner-section]" : "[data-report-group]") : (l ? document.querySelector<HTMLElement>(`[data-feed-id="${l.id}"]`) : document.querySelector<HTMLElement>("[data-layers-card]")), [l, free]);
+  const also = useCallback(() => free?.k === "value" ? [document.querySelector<HTMLElement>("[data-qe-card]")] : l ? [
     document.querySelector<HTMLElement>(`[data-pin="${l.id}"]`)?.firstElementChild as HTMLElement | null,
     document.querySelector<HTMLElement>(`[data-hover-card="${l.id}"]`),
-  ] : [], [l]);
+  ] : [], [l, free]);
   const next = () => (i === n - 1 ? onDone() : setI(i + 1));
   if (heat) return (
     <Spotlight key="heat" target={target} radius={20} pad={6} kicker="Get to know Breezy" step={`${n} of ${n}`}
       title={HEAT.title} body={HEAT.body} cta="Continue" onDone={onDone} />
+  );
+  if (free) return (
+    <Spotlight key={free.k} target={target} also={also} lock radius={20} pad={free.k === "owner" ? -4 : 6} kicker="Get to know Breezy" step={`${i + 1} of ${n}`}
+      title={free.title} body={free.body} cta="Next" skip="Skip" onDone={next} onSkip={onDone} />
   );
   if (!l) return null;
   const S = CARDS[i];

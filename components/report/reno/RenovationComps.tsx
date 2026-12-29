@@ -8,6 +8,9 @@
 // States (Pedro, 7 Dec; his v2 "No comparable sales" scenarios, shared with the ROI tab's
 // switcher through compsCase.ts): no comps at all, no renovated sales, only 1–2 renovated
 // sales, a teardown no comps cover, and comps that failed to load (Try again).
+// Own sale price (29 Dec sprint planning, James / Penny, BREEZY-8604): a sale price typed on the
+// Upside analysis carries over: After the build is the same value as there, with what the comps
+// said struck through, and the comps are matched again to that price and size. Uses no report.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { fullPrice, type Listing } from "@/lib/fake";
 import { compDetail, shortDate } from "@/lib/comps";
@@ -17,7 +20,7 @@ import { Carousel, SPARK } from "../CompsReport";
 import { PropertyPanel } from "../upside/PropertyPanel";
 import { ScenarioBar } from "../upside/ScenarioBar";
 import { V2_SCENARIOS, initialV2Scenario, saveV2Scenario, v2ScenarioById } from "../roi2/scenarios";
-import { MIN_SOLD, compsCase, dealKey, savedDeal } from "../roi2/compsCase";
+import { MIN_SOLD, compsCase, dealKey, saveDeal, savedDeal, yourBuild } from "../roi2/compsCase";
 import { useAiWrite } from "../aiWrite";
 import "../upside.css";
 import "../upside-scenarios.css";
@@ -28,14 +31,14 @@ const median = (xs: number[]) => { if (!xs.length) return 0; const s = [...xs].s
 const RADIUS_MI = 1.5;
 
 /** No comps to show: Pedro's empty state, with the sale price to add (or edit). */
-function EmptyComps({ all, own, onPrice }: { all: boolean; own?: { psf: number }; onPrice: () => void }) {
+function EmptyComps({ all, own, onPrice }: { all: boolean; own?: { entered: number }; onPrice: () => void }) {
   return (
     <div className="rc-emptycomps">
       <img src="/report/no-comps.png" width={120} height={85} alt="" />
       <h3>{all ? "No similar homes have sold nearby" : "No renovated homes have sold nearby"}</h3>
       <p>
         We looked within {RADIUS_MI} miles, over the last 12 months.{" "}
-        {own ? <>Your report uses the sale price you entered, ${f(own.psf)}/ft².</> : "Add the price you expect to sell for, and the report works out your return from it."}
+        {own ? <>Your report uses the sale price you entered, ${f(own.entered)}/ft².</> : "Add the price you expect to sell for, and the report works out your return from it."}
       </p>
       <button type="button" onClick={onPrice}>{own ? "Edit sale price" : "Add a sale price"}</button>
     </div>
@@ -69,11 +72,15 @@ export function RenovationComps({ l, onComps, onPrice, write }: {
 
   const choose = (id: string) => { setScenId(id); saveV2Scenario(id); scroller.current?.scrollTo({ top: 0 }); };
 
-  // the sale price typed on the ROI tab, for this property and scenario
-  const myPsf = savedDeal(dealKey(l, scenId))?.C_RB;
-  const post = cc.post, none = post.length === 0, preN = cc.pre;
-  const own = myPsf !== undefined ? { psf: myPsf, value: myPsf * r.post.size } : undefined;
-  const postPpsf = median(post.map(c => c.ppsf));
+  // the sale price typed on the ROI tab, for this property and scenario: the build it leads to
+  const [cleared, setCleared] = useState(0);
+  const own = useMemo(() => { const b = yourBuild(l, def, savedDeal(dealKey(l, scenId)) ?? def.deal); return b && { ...b, at: { psf: b.psf, size: b.size } }; }, [l, def, scenId, cleared]);
+  const dropPrice = () => { const k = dealKey(l, scenId), { C_RB: _, ...rest } = savedDeal(k) ?? def.deal ?? {}; saveDeal(k, rest); setCleared(n => n + 1); };
+  const post = useMemo(() => own ? compsCase(l, def, undefined, own.at).post : cc.post, [l, def, cc, own]);
+  const none = post.length === 0, preN = cc.pre;
+  // what the comps say without it
+  const postPpsf = median(cc.post.map(c => c.ppsf)), compsValue = Math.round(postPpsf * r.post.size);
+  const over = own ? post.filter(c => c.ppsf >= own.psf).length : 0;
   const empty = <EmptyComps all={!preN} own={own} onPrice={onPrice} />;
 
   return (
@@ -119,7 +126,14 @@ export function RenovationComps({ l, onComps, onPrice, write }: {
                       {none
                         ? <>
                           <p className="big up">{own ? fullPrice(Math.round(own.value / 1000) * 1000) : "—"}</p>
-                          <p className="sm">{own ? `Your sale price: $${f(own.psf)}/ft²` : "No post-renovation comps nearby"}</p>
+                          <p className="sm">{own ? `Your sale price: $${f(own.psf)}/ft² × ${f(own.size)} ft²` : "No post-renovation comps nearby"}</p>
+                        </>
+                        : own ? <>
+                          <p className="big up" data-own-value="">{fullPrice(Math.round(own.value / 1000) * 1000)}</p>
+                          <p className="sm"><b>Your sale price</b> · ${f(own.psf)}/ft² × {f(own.size)} ft²</p>
+                          <p className="sm"><s>{fullPrice(compsValue)}</s> from the comps · ${f(postPpsf)}/ft² × {f(r.post.size)} ft²</p>
+                          {Math.round(own.psf) !== Math.round(own.entered) && <p className="sm mute">You set ${f(own.entered)}/ft². {own.adu ? "It prices the new ADU; the house itself stays at its purchase price." : "That’s at today’s size: bigger homes sell for less per ft²."}</p>}
+                          <span className="acts"><button type="button" className="lnk" onClick={onPrice}>Edit sale price</button><button type="button" className="lnk" onClick={dropPrice}>Use the comps’ price</button></span>
                         </>
                         : <>
                           <p className="big up">{fullPrice(Math.round(postPpsf * r.post.size))}</p>
@@ -133,7 +147,9 @@ export function RenovationComps({ l, onComps, onPrice, write }: {
                     <div className="hd">
                       <div>
                         <h3>Post-renovation comps</h3>
-                        {!none && <p>Renovated homes close to {f(r.post.size)} ft² that set the after-build value.</p>}
+                        {!none && (own
+                          ? <p>Matched again to your price. {over} of {post.length} sold for ${f(own.psf)}/ft² or more.</p>
+                          : <p>Renovated homes close to {f(r.post.size)} ft² that set the after-build value.</p>)}
                       </div>
                       {!none && <span>{post.length} sold</span>}
                     </div>
