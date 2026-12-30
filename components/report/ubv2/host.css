@@ -1,0 +1,11 @@
+/* Pedro's report inside our Build guidelines tab: his page shell is ours here. */
+.ubr.bz-ubr { flex: 1; min-width: 0; min-height: 0; display: flex; background: #fdfcfc; color: #121212 }
+.ubr.bz-ubr .rcard { position: relative; inset: auto; flex: 1; min-width: 0; border-radius: 0; box-shadow: none; z-index: auto }
+.ubr.bz-ubr .rc-body { container-type: inline-size }
+.ubr.bz-ubr .rc-body > main { box-sizing: border-box; min-width: 0; width: 100%; margin: 0 auto; padding: 40px 56px 120px; display: flex; flex-direction: column; gap: 72px }
+.ubr.bz-ubr .bz-sample { align-self: flex-start; margin: 0 0 -48px; padding: 4px 12px; border-radius: 999px; background: #f5f0ee; color: #605b57; font-size: 13px; line-height: 20px }
+.ubr.bz-ubr-over { background: none; position: static }
+.ubr .bm-bands.compact { width: 176px; padding: 6px 10px }
+.ubr .bm-bands.compact .bm-bands-t { font-size: 11px; line-height: 14px }
+.ubr .bm-bands .bm-bands-bar { margin-top: 4px }
+@container (max-width: 760px) { .ubr.bz-ubr .rc-body > main { padding: 28px 28px 110px } }

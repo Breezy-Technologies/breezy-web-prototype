@@ -18,7 +18,7 @@ import { css } from "@/lib/css";
 import { CompsReview } from "../home/CompsFlow";
 import { ChoiceOptions } from "../comps/CompsChoice";
 import { CompsReport } from "./CompsReport";
-import { BuildGuidelines } from "./build/BuildGuidelines";
+import dynamic from "next/dynamic";
 import { RenovationComps } from "./reno/RenovationComps";
 import { compsFor } from "@/lib/comps";
 import { UpsideReportV2 } from "./roi2/UpsideReportV2";
@@ -27,6 +27,9 @@ import { upsideOf } from "@/lib/roi";
 import { reportKey, unlockReport, useEntitlements } from "@/lib/billing";
 import { allowanceOf, PRICING } from "@/lib/pricing.config";
 import { LockVeil } from "../billing/Paywall";
+
+// Pedro's v2 report is large: loaded when Build guidelines opens.
+const UnderbuiltReport = dynamic(() => import("./ubv2/UnderbuiltReport"), { ssr: false });
 
 export type FlowKind = "comps" | "ub" | "roi" | "reno";
 
@@ -219,7 +222,7 @@ export function ReportFlow({ l, kind: kind0, navW, cached, back = "Back to map",
   const body = (
     <div style={{ position: "relative", flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
       {kind === "comps" && <CompsReport l={l} reveal={reveal} />}
-      {kind === "ub" && <BuildGuidelines l={l} write={write} onComps={toComps} onToast={onToast} />}
+      {kind === "ub" && <UnderbuiltReport l={l} write={write} onComps={toComps} />}
       {kind === "reno" && <RenovationComps l={l} write={write} onComps={toComps} onPrice={() => pickAsk("roi", askSalePrice)} />}
       {kind === "roi" && <UpsideReportV2 l={l} write={write} onComps={() => pick("reno")} onGuidelines={() => pickAsk("ub")}
         over={dock ? { left: navW + 12, top: dock.top, width: dock.left - 24, bottom: 12 } : null} />}

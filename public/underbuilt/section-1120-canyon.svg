@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 860" font-family="Inter, Helvetica, Arial, sans-serif">
+<defs>
+<pattern id="pad" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="7" stroke="#c9b9a3" stroke-width=".8"/></pattern>
+<pattern id="earth" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="9" stroke="#b9ab99" stroke-width=".8"/></pattern>
+<marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#2b2420"/></marker>
+<filter id="sh" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3"/></filter>
+</defs>
+<rect width="960" height="860" fill="#fbf9f6"/>
+<text x="40.0" y="36.0" font-size="13" font-weight="700" fill="#2b2420" text-anchor="start" letter-spacing="1.2">PLAN · SITE TOPOGRAPHY</text>
+<rect x="93.6" y="40.4" width="51.800000000000004" height="429.20000000000005" fill="#e4dfd9"/>
+<line x1="119.5" x2="119.5" y1="40.4" y2="469.6" stroke="#fbf9f6" stroke-width="1.5" stroke-dasharray="16 10"/>
+<rect x="145.4" y="40.4" width="29.6" height="429.20000000000005" fill="#efebe5"/><line x1="145.4" x2="145.4" y1="40.4" y2="469.6" stroke="#2b2420" stroke-width="1"/>
+<text x="115.5" y="255.0" font-size="10.5" font-weight="600" fill="#8a7f78" text-anchor="middle" transform="rotate(-90 115.5 255.0)" letter-spacing="1.5">LARCHMERE CANYON DRIVE</text>
+<rect x="175.0" y="70.0" width="555.0" height="370.0" fill="#f1f2ea"/>
+<rect x="175.0" y="70.0" width="388.5" height="370.0" fill="#efe6da"/><rect x="175.0" y="70.0" width="388.5" height="370.0" fill="url(#pad)" opacity=".55"/>
+<polyline points="599.3,70.0 599.0,88.5 598.7,107.0 598.4,125.5 598.1,144.0 597.7,162.5 597.2,181.0 596.6,199.5 595.9,218.0 595.0,236.5 594.0,255.0 593.0,273.5 591.9,292.0 590.9,310.5 590.0,329.0 589.3,347.5 588.8,366.0 588.6,384.5 588.8,403.0 589.4,421.5 590.5,440.0" fill="none" stroke="#8a7f78" stroke-width="0.6"/>
+<polyline points="605.7,70.0 605.2,88.5 605.1,107.0 605.2,125.5 605.5,144.0 605.9,162.5 606.3,181.0 606.8,199.5 607.1,218.0 607.4,236.5 607.5,255.0 607.5,273.5 607.4,292.0 607.2,310.5 606.9,329.0 606.5,347.5 606.2,366.0 605.9,384.5 605.8,403.0 605.9,421.5 606.3,440.0" fill="none" stroke="#8a7f78" stroke-width="0.6"/>
+<polyline points="613.9,70.0 612.7,88.5 611.9,107.0 611.7,125.5 611.8,144.0 612.2,162.5 613.0,181.0 613.9,199.5 614.9,218.0 616.1,236.5 617.2,255.0 618.3,273.5 619.3,292.0 620.2,310.5 621.0,329.0 621.6,347.5 622.1,366.0 622.6,384.5 622.9,403.0 623.3,421.5 623.7,440.0" fill="none" stroke="#8a7f78" stroke-width="0.6"/>
+<polyline points="622.7,70.0 620.4,88.5 618.6,107.0 617.3,125.5 616.6,144.0 616.3,162.5 616.6,181.0 617.2,199.5 618.3,218.0 619.6,236.5 621.1,255.0 622.9,273.5 624.7,292.0 626.5,310.5 628.3,329.0 630.1,347.5 631.8,366.0 633.3,384.5 634.7,403.0 636.0,421.5 637.1,440.0" fill="none" stroke="#8a7f78" stroke-width="0.6"/>
+<polyline points="634.8,70.0 631.5,88.5 628.6,107.0 626.3,125.5 624.4,144.0 623.1,162.5 622.3,181.0 622.0,199.5 622.3,218.0 623.0,236.5 624.2,255.0 625.8,273.5 627.7,292.0 629.9,310.5 632.2,329.0 634.7,347.5 637.3,366.0 639.8,384.5 642.3,403.0 644.7,421.5 647.0,440.0" fill="none" stroke="#2b2420" stroke-width="1.1"/>
+<text x="637.2" y="99.6" font-size="9.5" font-weight="600" fill="#2b2420" text-anchor="start" paint-order="stroke" stroke="#f1f2ea" stroke-width="3">95′</text>
+<polyline points="649.2,70.0 645.6,88.5 642.2,107.0 639.1,125.5 636.3,144.0 634.0,162.5 632.1,181.0 630.7,199.5 629.8,218.0 629.5,236.5 629.7,255.0 630.5,273.5 631.7,292.0 633.4,310.5 635.6,329.0 638.0,347.5 640.8,366.0 643.8,384.5 647.0,403.0 650.2,421.5 653.4,440.0" fill="none" stroke="#8a7f78" stroke-width="0.6"/>
+<polyline points="663.6,70.0 660.5,88.5 657.3,107.0 654.3,125.5 651.3,144.0 648.5,162.5 646.0,181.0 643.7,199.5 641.9,218.0 640.5,236.5 639.6,255.0 639.2,273.5 639.4,292.0 640.1,310.5 641.3,329.0 643.1,347.5 645.3,366.0 647.9,384.5 651.0,403.0 654.3,421.5 658.0,440.0" fill="none" stroke="#8a7f78" stroke-width="0.6"/>
+<polyline points="675.9,70.0 673.8,88.5 671.5,107.0 669.2,125.5 666.8,144.0 664.3,162.5 661.9,181.0 659.6,199.5 657.4,218.0 655.5,236.5 653.8,255.0 652.5,273.5 651.6,292.0 651.2,310.5 651.3,329.0 651.9,347.5 653.1,366.0 654.8,384.5 657.0,403.0 659.8,421.5 663.0,440.0" fill="none" stroke="#8a7f78" stroke-width="0.6"/>
+<polyline points="684.7,70.0 683.7,88.5 682.6,107.0 681.4,125.5 680.0,144.0 678.5,162.5 676.9,181.0 675.2,199.5 673.5,218.0 671.7,236.5 670.1,255.0 668.5,273.5 667.2,292.0 666.1,310.5 665.4,329.0 665.0,347.5 665.1,366.0 665.7,384.5 666.8,403.0 668.4,421.5 670.6,440.0" fill="none" stroke="#8a7f78" stroke-width="0.6"/>
+<polyline points="698.4,70.0 698.0,88.5 697.7,107.0 697.5,125.5 697.2,144.0 696.8,162.5 696.4,181.0 695.8,199.5 695.0,218.0 694.2,236.5 693.2,255.0 692.2,273.5 691.2,292.0 690.2,310.5 689.3,329.0 688.6,347.5 688.1,366.0 687.9,384.5 688.0,403.0 688.6,421.5 689.7,440.0" fill="none" stroke="#2b2420" stroke-width="1.1"/>
+<text x="695.3" y="99.6" font-size="9.5" font-weight="600" fill="#2b2420" text-anchor="start" paint-order="stroke" stroke="#f1f2ea" stroke-width="3">90′</text>
+<polyline points="732.1,70.0 731.6,88.5 731.5,107.0 731.6,125.5 731.9,144.0 732.3,162.5 732.8,181.0 733.2,199.5 733.6,218.0 733.9,236.5 734.1,255.0 734.1,273.5 734.0,292.0 733.8,310.5 733.5,329.0 733.2,347.5 732.8,366.0 732.6,384.5 732.5,403.0 732.6,421.5 733.0,440.0" fill="none" stroke="#8a7f78" stroke-width="0.6"/>
+<text x="367.4" y="417.8" font-size="11" font-weight="700" fill="#2b2420" text-anchor="middle" letter-spacing=".6" paint-order="stroke" stroke="#efe6da" stroke-width="4">LEVEL PAD · 10,500 ft² (70%) · ELEV. 100′</text>
+<text x="648.6" y="417.8" font-size="11" font-weight="700" fill="#2b2420" text-anchor="middle" letter-spacing=".6" paint-order="stroke" stroke="#f1f2ea" stroke-width="4">SLOPE · 4,500 ft²</text>
+<text x="648.6" y="431.8" font-size="10" font-weight="400" fill="#8a7f78" text-anchor="middle" paint-order="stroke" stroke="#f1f2ea" stroke-width="4">avg 22% · max 45%</text>
+<line x1="589.4000000000001" x2="700.4" y1="292.0" y2="292.0" stroke="#2b2420" stroke-width="1.2" marker-end="url(#arr)"/>
+<text x="644.9" y="285.0" font-size="9.5" font-weight="700" fill="#2b2420" text-anchor="middle" letter-spacing="1" paint-order="stroke" stroke="#f1f2ea" stroke-width="3">DOWNHILL</text>
+<rect x="267.5" y="114.4" width="379.25" height="281.2" fill="none" stroke="#8a7f78" stroke-dasharray="6 4"/>
+<text x="641.2" y="127.4" font-size="9.5" font-weight="600" fill="#8a7f78" text-anchor="end" letter-spacing=".6">BUILDABLE AREA</text>
+<rect x="145.4" y="284.6" width="122.10000000000001" height="44.400000000000006" fill="#e9e4dd" stroke="#c9c0b6" stroke-width=".7"/>
+<rect x="272.5" y="187.0" width="133.20000000000002" height="148.0" fill="rgba(43,36,32,.22)" filter="url(#sh)"/>
+<polygon points="267.5,181.0 267.5,329.0 334.1,262.4 334.1,247.6" fill="#e7e0d7" stroke="#2b2420" stroke-width=".6"/>
+<polygon points="267.5,181.0 400.7,181.0 334.1,247.6" fill="#f6f2ec" stroke="#2b2420" stroke-width=".6"/>
+<polygon points="267.5,329.0 400.7,329.0 334.1,262.4" fill="#c8bcae" stroke="#2b2420" stroke-width=".6"/>
+<polygon points="400.7,181.0 400.7,329.0 334.1,262.4 334.1,247.6" fill="#d7cdc2" stroke="#2b2420" stroke-width=".6"/>
+<rect x="267.5" y="181.0" width="133.20000000000002" height="148.0" fill="none" stroke="#2b2420" stroke-width="1.3"/>
+<rect x="405.70000000000005" y="201.8" width="88.80000000000001" height="118.4" fill="rgba(43,36,32,.22)" filter="url(#sh)"/>
+<rect x="400.70000000000005" y="195.8" width="88.80000000000001" height="118.4" fill="#d1e2d7" stroke="#2b2420" stroke-width="1.3"/><rect x="406.25" y="201.35" width="77.7" height="107.30000000000001" fill="#e6f0e9" stroke="#2b2420" stroke-width=".5"/>
+<text x="334.1" y="259.0" font-size="11" font-weight="700" fill="#2b2420" text-anchor="middle" paint-order="stroke" stroke="rgba(251,249,246,.85)" stroke-width="3">HOUSE</text>
+<text x="445.1" y="253.0" font-size="9.5" font-weight="700" fill="#2b2420" text-anchor="middle" >FLAT-ROOF</text>
+<text x="445.1" y="265.0" font-size="9.5" font-weight="700" fill="#2b2420" text-anchor="middle" >ADDITION</text>
+<rect x="175.0" y="70.0" width="555.0" height="370.0" fill="none" stroke="#2b2420" stroke-width="1.6"/>
+<line x1="175.0" x2="730.0" y1="52.0" y2="52.0" stroke="#2b2420" stroke-width=".8"/>
+<line x1="171.0" x2="179.0" y1="56.0" y2="48.0" stroke="#2b2420" stroke-width="1.2"/>
+<line x1="726.0" x2="734.0" y1="56.0" y2="48.0" stroke="#2b2420" stroke-width="1.2"/>
+<text x="452.5" y="46.0" font-size="11" font-weight="400" fill="#2b2420" text-anchor="middle" >150′-0″</text>
+<line x1="175.0" x2="563.5" y1="460.0" y2="460.0" stroke="#2b2420" stroke-width=".8"/>
+<line x1="171.0" x2="179.0" y1="464.0" y2="456.0" stroke="#2b2420" stroke-width="1.2"/>
+<line x1="559.5" x2="567.5" y1="464.0" y2="456.0" stroke="#2b2420" stroke-width="1.2"/>
+<text x="369.2" y="454.0" font-size="11" font-weight="400" fill="#2b2420" text-anchor="middle" >LEVEL PAD 105′</text>
+<line x1="563.5" x2="730.0" y1="460.0" y2="460.0" stroke="#2b2420" stroke-width=".8"/>
+<line x1="559.5" x2="567.5" y1="464.0" y2="456.0" stroke="#2b2420" stroke-width="1.2"/>
+<line x1="726.0" x2="734.0" y1="464.0" y2="456.0" stroke="#2b2420" stroke-width="1.2"/>
+<text x="646.8" y="454.0" font-size="11" font-weight="400" fill="#2b2420" text-anchor="middle" >SLOPE 45′</text>
+<line x1="748.0" x2="748.0" y1="70.0" y2="440.0" stroke="#2b2420" stroke-width=".8"/>
+<line x1="744.0" x2="752.0" y1="74.0" y2="66.0" stroke="#2b2420" stroke-width="1.2"/>
+<line x1="744.0" x2="752.0" y1="444.0" y2="436.0" stroke="#2b2420" stroke-width="1.2"/>
+<text x="760.0" y="255.0" font-size="11" font-weight="400" fill="#2b2420" text-anchor="middle" transform="rotate(90 760.0 255.0)">100′-0″</text>
+<line x1="160.2" x2="744.8000000000001" y1="358.6" y2="358.6" stroke="#3f5a66" stroke-width="1" stroke-dasharray="18 4 4 4"/>
+<circle cx="160.2" cy="358.6" r="9" fill="#fbf9f6" stroke="#3f5a66" stroke-width="1.2"/>
+<text x="160.2" y="362.6" font-size="10" font-weight="700" fill="#3f5a66" text-anchor="middle" >A</text>
+<circle cx="744.8000000000001" cy="358.6" r="9" fill="#fbf9f6" stroke="#3f5a66" stroke-width="1.2"/>
+<text x="744.8" y="362.6" font-size="10" font-weight="700" fill="#3f5a66" text-anchor="middle" >A</text>
+<g transform="translate(914 40)"><circle r="14" fill="#fbf9f6" stroke="#2b2420" stroke-width=".8"/><path d="M0 -12 L6 9 L0 5 L-6 9 Z" fill="#2b2420"/><text y="-19" text-anchor="middle" font-size="10" font-weight="700" fill="#2b2420">N</text></g>
+<text x="40.0" y="534.2" font-size="13" font-weight="700" fill="#2b2420" text-anchor="start" letter-spacing="1.2">SECTION A–A · ELEVATION PROFILE</text>
+<polygon points="93.6,708.2 175.0,708.2 563.5,708.2 585.7,711.2 611.6,719.3 641.2,731.9 670.8,742.2 700.4,747.4 730.0,748.9 789.2,749.6 789.2,800 93.6,800" fill="#e7dccd"/><polygon points="93.6,708.2 175.0,708.2 563.5,708.2 585.7,711.2 611.6,719.3 641.2,731.9 670.8,742.2 700.4,747.4 730.0,748.9 789.2,749.6 789.2,800 93.6,800" fill="url(#earth)" opacity=".8"/>
+<polyline points="93.6,708.2 175.0,708.2 563.5,708.2 585.7,711.2 611.6,719.3 641.2,731.9 670.8,742.2 700.4,747.4 730.0,748.9 789.2,749.6" fill="none" stroke="#2b2420" stroke-width="1.8"/>
+<text x="101.0" y="700.2" font-size="10.5" font-weight="600" fill="#8a7f78" text-anchor="start" letter-spacing="1">STREET</text>
+<line x1="175.0" x2="175.0" y1="718.2" y2="560.2" stroke="#2b2420" stroke-dasharray="14 3 3 3"/>
+<text x="175.0" y="554.2" font-size="10.5" font-weight="700" fill="#2b2420" text-anchor="middle" >PL</text>
+<line x1="730.0" x2="730.0" y1="758.9" y2="560.2" stroke="#2b2420" stroke-dasharray="14 3 3 3"/>
+<text x="730.0" y="554.2" font-size="10.5" font-weight="700" fill="#2b2420" text-anchor="middle" >PL</text>
+<line x1="267.5" x2="267.5" y1="708.2" y2="575.0" stroke="#8a7f78" stroke-dasharray="5 4"/>
+<text x="267.5" y="569.0" font-size="9.5" font-weight="600" fill="#8a7f78" text-anchor="middle" letter-spacing=".5">FRONT SETBACK 25′</text>
+<line x1="646.75" x2="646.75" y1="733.8225" y2="575.0" stroke="#8a7f78" stroke-dasharray="5 4"/>
+<text x="646.8" y="569.0" font-size="9.5" font-weight="600" fill="#8a7f78" text-anchor="middle" letter-spacing=".5">REAR SETBACK 22.5′</text>
+<rect x="267.5" y="634.2" width="133.2" height="74.0" fill="#ece6df"/>
+<rect x="400.7" y="634.2" width="88.8" height="74.0" fill="#e5efe8"/>
+<polygon points="270.8,634.2 334.1,604.6 334.1,604.6 397.4,634.2" fill="#ece6df"/>
+<polygon points="260.1,637.9 334.1,600.9 334.1,600.9 408.1,637.9 408.1,642.0 334.1,605.0 334.1,605.0 260.1,642.0" fill="#2b2420"/>
+<circle cx="300.8" cy="619.4" r="3" fill="#7a5410" stroke="#fbf9f6" stroke-width="1"/>
+<rect x="398.9" y="630.1" width="92.5" height="4.1" fill="#2b2420"/>
+<rect x="488.0" y="623.1" width="3.3" height="7.0" fill="#2b2420"/>
+<rect x="267.5" y="708.2" width="133.2" height="2.6" fill="#2b2420"/>
+<rect x="267.5" y="671.2" width="133.2" height="3.3" fill="#2b2420"/>
+<rect x="267.5" y="634.2" width="3.3" height="74.0" fill="#2b2420"/>
+<rect x="397.4" y="634.2" width="3.3" height="74.0" fill="#2b2420"/>
+<rect x="286.0" y="680.5" width="12.950000000000001" height="16.650000000000002" fill="rgba(255,255,255,.75)" stroke="#8a7f78" stroke-width=".6"/>
+<rect x="286.0" y="643.5" width="12.950000000000001" height="16.650000000000002" fill="rgba(255,255,255,.75)" stroke="#8a7f78" stroke-width=".6"/>
+<rect x="330.4" y="680.5" width="12.950000000000001" height="16.650000000000002" fill="rgba(255,255,255,.75)" stroke="#8a7f78" stroke-width=".6"/>
+<rect x="330.4" y="643.5" width="12.950000000000001" height="16.650000000000002" fill="rgba(255,255,255,.75)" stroke="#8a7f78" stroke-width=".6"/>
+<rect x="374.8" y="680.5" width="12.950000000000001" height="16.650000000000002" fill="rgba(255,255,255,.75)" stroke="#8a7f78" stroke-width=".6"/>
+<rect x="374.8" y="643.5" width="12.950000000000001" height="16.650000000000002" fill="rgba(255,255,255,.75)" stroke="#8a7f78" stroke-width=".6"/>
+<rect x="400.7" y="708.2" width="88.8" height="2.6" fill="#2b2420"/>
+<rect x="400.7" y="671.2" width="88.8" height="3.3" fill="#2b2420"/>
+<rect x="400.7" y="634.2" width="3.3" height="74.0" fill="#2b2420"/>
+<rect x="486.2" y="634.2" width="3.3" height="74.0" fill="#2b2420"/>
+<rect x="419.2" y="680.5" width="12.950000000000001" height="16.650000000000002" fill="rgba(255,255,255,.75)" stroke="#8a7f78" stroke-width=".6"/>
+<rect x="419.2" y="643.5" width="12.950000000000001" height="16.650000000000002" fill="rgba(255,255,255,.75)" stroke="#8a7f78" stroke-width=".6"/>
+<rect x="463.6" y="680.5" width="12.950000000000001" height="16.650000000000002" fill="rgba(255,255,255,.75)" stroke="#8a7f78" stroke-width=".6"/>
+<rect x="463.6" y="643.5" width="12.950000000000001" height="16.650000000000002" fill="rgba(255,255,255,.75)" stroke="#8a7f78" stroke-width=".6"/>
+<text x="334.1" y="691.2" font-size="10.5" font-weight="700" fill="#2b2420" text-anchor="middle" letter-spacing=".6" paint-order="stroke" stroke="#ece6df" stroke-width="3">HOUSE</text>
+<text x="445.1" y="691.2" font-size="10.5" font-weight="700" fill="#2b2420" text-anchor="middle" letter-spacing=".6" paint-order="stroke" stroke="#e5efe8" stroke-width="3">ADDITION</text>
+<line x1="267.5" x2="646.75" y1="586.1" y2="586.1" stroke="#7a5410" stroke-width="1.2" stroke-dasharray="8 4"/>
+<text x="641.2" y="580.1" font-size="10" font-weight="700" fill="#7a5410" text-anchor="end" letter-spacing=".4" paint-order="stroke" stroke="#fbf9f6" stroke-width="3">SLOPED ROOF (25%+ PITCH) MAX 33′</text>
+<line x1="267.5" x2="646.75" y1="604.6" y2="604.6" stroke="#3f5a66" stroke-width="1.2" stroke-dasharray="8 4"/>
+<text x="641.2" y="598.6" font-size="10" font-weight="700" fill="#3f5a66" text-anchor="end" letter-spacing=".4" paint-order="stroke" stroke="#fbf9f6" stroke-width="3">FLAT ROOF MAX 28′</text>
+<line x1="93.6" x2="115.8" y1="708.2" y2="708.2" stroke="#2b2420" stroke-width=".8"/>
+<text x="89.9" y="712.2" font-size="9.5" font-weight="400" fill="#2b2420" text-anchor="end" >ELEV. 100.0′</text>
+<line x1="93.6" x2="115.8" y1="726.7" y2="726.7" stroke="#2b2420" stroke-width=".8"/>
+<text x="89.9" y="730.7" font-size="9.5" font-weight="400" fill="#2b2420" text-anchor="end" >ELEV. 95.0′</text>
+<line x1="93.6" x2="115.8" y1="745.2" y2="745.2" stroke="#2b2420" stroke-width=".8"/>
+<text x="89.9" y="749.2" font-size="9.5" font-weight="400" fill="#2b2420" text-anchor="end" >ELEV. 90.0′</text>
+<line x1="756.0" x2="756.0" y1="708.2" y2="748.9" stroke="#2b2420" stroke-width=".8"/>
+<line x1="752.0" x2="760.0" y1="712.2" y2="704.2" stroke="#2b2420" stroke-width="1.2"/>
+<line x1="752.0" x2="760.0" y1="752.9" y2="744.9" stroke="#2b2420" stroke-width="1.2"/>
+<text x="766.0" y="732.5" font-size="10" font-weight="700" fill="#2b2420" text-anchor="start" >11′ DROP</text>
+<text x="644.9" y="767.2" font-size="10.5" font-weight="700" fill="#2b2420" text-anchor="middle" paint-order="stroke" stroke="#e7dccd" stroke-width="3">SLOPE 22% AVG</text>
+<text x="367.4" y="738.2" font-size="10.5" font-weight="700" fill="#2b2420" text-anchor="middle" paint-order="stroke" stroke="#e7dccd" stroke-width="3">LEVEL PAD 10,500 ft²</text>
+<circle cx="46" cy="846" r="3" fill="#7a5410"/>
+<text x="54.0" y="850.0" font-size="10" font-weight="400" fill="#8a7f78" text-anchor="start" >= roof midpoint, where height is measured · the addition stays on the level pad · not a survey</text>
+</svg>

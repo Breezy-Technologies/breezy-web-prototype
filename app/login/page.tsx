@@ -522,7 +522,7 @@ function CodeForm({ onBack, onOk }: { onBack: () => void; onOk: (by: string) => 
     <div style={panel}>
       <Back onClick={onBack} />
       <Title>Enter your code</Title>
-      <Body>In Breezy on your iPhone, open <b style={{ color: INK }}>Profile → Log in on a computer → Use a code</b>, then type the 6 digits here.</Body>
+      <Body>In Breezy on your iPhone, open <b style={{ color: INK }}>Profile → Breezy on desktop → Use a 6-digit code instead</b>, then type the 6 digits here.</Body>
       <div role="group" aria-label="6-digit code" style={{ display: "flex", gap: 8 }} onPaste={e => { e.preventDefault(); put(0, e.clipboardData.getData("text")); }}>
         {d.map((v, i) => (
           <input key={i} ref={el => { refs.current[i] = el; }} autoFocus={i === 0} inputMode="numeric" autoComplete={i === 0 ? "one-time-code" : "off"} maxLength={6} value={v} aria-label={`Digit ${i + 1}`} disabled={busy}

@@ -14,7 +14,6 @@ import { CompsEstimate } from "../comps/CompsEstimate";
 import type { CompsSession } from "../comps/useComps";
 import { accessNow, billing, paywall, reportKey, useEntitlements } from "@/lib/billing";
 import { PRICING, money, sku } from "@/lib/pricing.config";
-import { preloadUBReport } from "../report/UBReport";
 import { StatusTag } from "../StatusBadge";
 import { statusColor } from "@/lib/status";
 import { isReel } from "@/lib/reel";
@@ -126,7 +125,7 @@ export function DetailPanel({ l, onClose, onGetComps, onFlow, alertN = 0, onBell
     }));
   };
   // The Build guidelines report is a 700 KB recording: fetch it while the panel is open (19 Nov: "too slow").
-  useEffect(() => { const t = setTimeout(preloadUBReport, 600); return () => clearTimeout(t); }, []);
+  useEffect(() => { const t = setTimeout(() => { import("../report/ubv2/UnderbuiltReport").catch(() => {}); }, 600); return () => clearTimeout(t); }, []);
   useEffect(() => {
     if (reveal !== "play") return;
     const t = setTimeout(() => setReveal("done"), 1700);
