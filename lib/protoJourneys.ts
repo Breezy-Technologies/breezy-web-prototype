@@ -33,8 +33,8 @@ export function userNote(user: User, plan: Plan) {
 
 export function screens(j: JourneyId, user: User): Screen[] {
   if (j === "onboarding" && user === "new") return [
-    { key: "landing-others", label: "What others see", route: "onboarding", section: "Onboarding" },
-    { key: "landing", label: "What Breezy sees", route: "onboarding" },
+    { key: "landing", label: "First screen (plays by itself)", route: "onboarding", section: "Onboarding" },
+    { key: "market-ask", label: "Location prompt", route: "onboarding" },
     { key: "market", label: "Enter your market", route: "onboarding" },
     { key: "market-err", label: "Market outside coverage", route: "onboarding" },
     { key: "live", label: "Email: Breezy is live in Austin", route: "market-email" },
@@ -49,7 +49,7 @@ export function screens(j: JourneyId, user: User): Screen[] {
     { key: "tour-free", label: "One property on us", route: "home" },
     { key: "tour-heat", label: "Heat map", route: "home" },
     { key: "paywall", label: "Free trial paywall", route: "home" },
-    { key: "alerts", label: "Market Radar email alerts", route: "home" },
+    { key: "alerts", label: "Market Radar is on (email alerts)", route: "home" },
     { key: "checklist", label: "Home, Make Breezy yours", route: "home" },
   ];
   if (j === "onboarding") return [

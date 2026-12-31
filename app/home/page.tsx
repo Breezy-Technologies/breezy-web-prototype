@@ -48,6 +48,7 @@ import { ContinueFromPhone, HandoffTip, WelcomeWeb, type Tip, type Welcome } fro
 import { JOURNEYS, PHONE_MAP, landing as handoffLanding, phoneContinue, phoneSession, type Landing } from "@/lib/handoff/journeys";
 import { Checklist, Coach, CoachStep, EarnedToast } from "@/components/home/GetStarted";
 import { RadarAlerts } from "@/components/home/RadarAlerts";
+import { PIN_ICONS, TILE_ICONS, preload } from "@/lib/preload";
 import { HomeTour, type TourStart } from "@/components/home/HomeTour";
 import { PRICING } from "@/lib/pricing.config";
 import { journeyAt, readJourney, takeJourneyParam } from "@/lib/protoJourneys";
@@ -793,12 +794,13 @@ export default function HomeWeb() {
   // reset or Restart onboarding); not on review deep links (?report=).
   // A new web sign-up (18 Dec, the web onboarding after mobile): the paywall opens as Home
   // lands and can't be dismissed (Jimsy: new users get in only with the free trial; the map
-  // stays visible behind it). Once the trial starts, "Your Market Radar is set up" turns on
-  // the email alerts, then Make Breezy yours opens. bz-signup: "paywall" → "alerts" → gone.
+  // stays visible behind it). Once the trial starts, "Your Market Radar is on" says
+  // the email alerts are on, then Make Breezy yours opens. bz-signup: "paywall" → "alerts" → gone.
   // First the freebie tour on the For you cards (18 Dec toolbar comments: on Home, before the
   // paywall; bz-signup "tour"), then the paywall.
   const [radarAsk, setRadarAsk] = useState<{ area: string; n: number } | null>(null);
   const [homeTour, setHomeTour] = useState(false);
+  useEffect(() => { preload([...PIN_ICONS, ...TILE_ICONS]); }, []); // the pins' and property tiles' icons, before the tour opens them
   // The tour's free property (29 Dec sprint planning): its page opens unlocked, and closes with the step.
   const tourFree = useRef(false);
   const tourProperty = (l: Listing | null) => {
@@ -833,11 +835,10 @@ export default function HomeWeb() {
   // each session's first visit, with its × into exploration mode. The Journeys panel's locked
   // returning user opens it directly.
   const lapsedPaywall = (delay = 900) => setTimeout(() => paywall.open({ kind: "offer", gate: "lapsed" }), delay);
-  const radarDone = (on: boolean) => {
+  const radarDone = () => {
     setRadarAsk(null);
     try { sessionStorage.removeItem("bz-signup"); sessionStorage.setItem(NUDGE_KEY, "1"); } catch {}
-    if (on) showToast(`Email alerts on · We'll write to ${user.email}`, "positive");
-    setTimeout(() => { if (!paywall.isOpen()) getStarted.show(true); }, on ? 1400 : 400);
+    setTimeout(() => { if (!paywall.isOpen()) getStarted.show(true); }, 400);
   };
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("report")) return;

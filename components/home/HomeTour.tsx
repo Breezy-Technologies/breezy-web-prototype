@@ -7,7 +7,7 @@
 // home's own figure, the same one its property panel shows. The last step rings the Layers
 // control with the ROI heat on.
 // Before the heat map, one property on us (29 Dec sprint planning, James / William): the page of
-// the first For you home opens with everything unlocked (estimate, Max build, Profit potential,
+// the first For you home worth unlocking opens with everything unlocked (estimate, Max build, Profit potential,
 // then the owner's contact details), without using a report or a contact. It's presented, not
 // chosen, and the walkthrough stays locked in.
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -32,12 +32,15 @@ export type TourStart = "cards" | "free" | "heat";
 
 export function HomeTour({ items, onHover, onDone, onFree, startAt = "cards" }: { /** The step to start on (Journeys panel). */ startAt?: TourStart; items: Listing[]; /** Open the free property's page (null: close it). */ onFree: (l: Listing | null) => void; onHover: (id: number | null) => void; onDone: () => void }) {
   const { map, setHeat } = useMapCtx();
-  // One card per step: the feed's first home for comps (the one we then unlock), then the feed's Underbuilt and High ROI homes
+  // One card per step: the feed's first home with room to build and a profit for comps (the one we then unlock), then the feed's Underbuilt and High ROI homes
   // (else the next cards), never the same card twice.
   const picks = useMemo(() => {
     const out: Listing[] = [], feed = feedOrder(items);
     const take = (f: (l: Listing) => boolean) => { const l = feed.find(x => f(x) && !out.includes(x)) || feed.find(x => !out.includes(x)); if (l) out.push(l); };
-    take(() => true); take(l => l.opp === "ub"); take(l => l.opp === "roi");
+    // The home we give away has something to unlock: room to build and a profit worth showing
+    // (31 Dec: the feed's first home could read "Max build 0%" on "This one's on us").
+    const worth = (l: Listing) => { if (siteOf(l).ub < 30) return false; const { p, sc } = upsideOf(l); return ledger(p, sc.rec, {}).profit >= 100000; };
+    take(worth); take(l => l.opp === "ub"); take(l => l.opp === "roi");
     return out;
   }, [items]);
   const [i, setI] = useState(startAt === "cards" ? 0 : picks.length + (startAt === "heat" ? FREE.length : 0));

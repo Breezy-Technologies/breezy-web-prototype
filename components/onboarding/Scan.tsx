@@ -6,13 +6,18 @@ import { Place, GAZETTEER, searchPlaces } from "@/lib/places";
 import { OPP, OPP_TYPES, OppType } from "@/lib/fake";
 import { SignalDot } from "@/components/PinPalette";
 import { isReel } from "@/lib/reel";
+import type { AskState } from "./useAskLocation";
 
-export function Where({ onPick, style, title = "Where do you mainly work?", body = "We'll scan the area you sell in for deals other agents miss, not just where you are right now.", logo = true, titleSize = 38, center }: { center?: boolean; onPick: (p: Place) => void; style: React.CSSProperties; title?: string; body?: string; logo?: boolean; titleSize?: number }) {
+export function Where({ onPick, style, title = "Where do you mainly work?", body = "We'll scan the area you sell in for deals other agents miss, not just where you are right now.", logo = true, titleSize = 38, center, ask }: { /** The browser's location question (useAskLocation): while it waits, the step says so; once allowed it moves on by itself. */ ask?: { state: AskState; run: () => void }; center?: boolean; onPick: (p: Place) => void; style: React.CSSProperties; title?: string; body?: string; logo?: boolean; titleSize?: number }) {
   const [q, setQ] = useState("");
   const [res, setRes] = useState<Place[]>([]);
   const [busy, setBusy] = useState(false);
   const t = useRef<any>(null);
   useEffect(() => { clearTimeout(t.current); if (!q.trim()) { setRes([]); return; } t.current = setTimeout(() => searchPlaces(q).then(setRes), 180); }, [q]);
+  const st = ask?.state ?? "idle", wait = st === "asking" || st === "found";
+  const field = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (st === "off") field.current?.focus(); }, [st]);
+  const or = <div style={{ display: "flex", alignItems: "center", gap: 12 }}><span style={{ flex: 1, height: 1, background: "rgba(13,12,12,.1)" }} /><span style={{ font: "400 13px/16px var(--font-sans)", color: "rgb(98,90,89)" }}>or</span><span style={{ flex: 1, height: 1, background: "rgba(13,12,12,.1)" }} /></div>;
   // The demo is anchored on Silver Lake (review): Pedro's real lots and the heat circle are there.
   const chips = ["sl", "ep"].map(id => GAZETTEER.find(p => p.id === id)!);
   return (
@@ -22,9 +27,23 @@ export function Where({ onPick, style, title = "Where do you mainly work?", body
       </span>}
       <span style={{ font: `300 ${titleSize}px/1.16 var(--font-sans)`, letterSpacing: "-.02em", textAlign: center ? "center" : undefined }}>{title}</span>
       <span style={{ font: "400 16px/23px var(--font-sans)", color: "var(--fg-2)", textAlign: center ? "center" : undefined }}>{body}</span>
+      {wait && <>
+        <div role="status" style={{ display: "flex", alignItems: "center", gap: 14, padding: "14px 16px", borderRadius: 20, background: st === "found" ? "rgb(232,243,237)" : "rgb(247,241,238)", transition: "background .3s" }}>
+          <span style={{ position: "relative", flex: "none", width: 40, height: 40, borderRadius: 9999, background: st === "found" ? "rgb(49,140,96)" : "var(--ink)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", transition: "background .3s" }}>
+            {st === "asking" && <span aria-hidden style={{ position: "absolute", inset: 0, borderRadius: 9999, background: "rgba(147,89,75,.45)", animation: "bzAskPulse 1.8s ease-out infinite" }} />}
+            <i className={`ph-bold ph-${st === "found" ? "check" : "navigation-arrow"}`} style={{ position: "relative", fontSize: 19 }} />
+          </span>
+          <span style={{ flex: 1, display: "flex", flexDirection: "column", gap: 1 }}>
+            <span style={{ font: "700 15px/20px var(--font-sans)" }}>{st === "found" ? "Found you" : "Allow location in your browser"}</span>
+            <span style={{ font: "400 14px/19px var(--font-sans)", color: "var(--fg-2)" }}>{st === "found" ? `Starting your scan around ${chips[0].name}…` : "Your scan starts as soon as you do."}</span>
+          </span>
+          <style>{`@keyframes bzAskPulse { from { transform: scale(1); opacity: .8 } to { transform: scale(1.9); opacity: 0 } }`}</style>
+        </div>
+        {or}
+      </>}
       <div style={{ display: "flex", alignItems: "center", gap: 10, height: 56, padding: "0 16px", borderRadius: 9999, boxShadow: "inset 0 0 0 1.5px var(--ink)" }}>
         <i className="ph-bold ph-magnifying-glass" style={{ fontSize: 20, color: "var(--fg-2)" }} />
-        <input autoFocus value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && res[0]) onPick(res[0]); }} placeholder="Enter a ZIP code or city" style={{ flex: 1, border: "none", outline: "none", background: "none", font: "400 16px/22px var(--font-sans)" }} />
+        <input ref={field} autoFocus={!wait} aria-label="ZIP code or city" value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && res[0]) onPick(res[0]); }} placeholder="Enter a ZIP code or city" style={{ flex: 1, border: "none", outline: "none", background: "none", font: "400 16px/22px var(--font-sans)" }} />
       </div>
       {res.length > 0 && (
         <div style={{ display: "flex", flexDirection: "column", padding: 6, borderRadius: 20, boxShadow: "inset 0 0 0 1px rgba(13,12,12,.08)", marginTop: -10 }}>
@@ -38,11 +57,14 @@ export function Where({ onPick, style, title = "Where do you mainly work?", body
         </div>
       )}
       {!q && <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: center ? "center" : undefined }}>{chips.map(c => <button key={c.id} onClick={() => onPick(c)} style={{ height: 36, padding: "0 14px", border: "none", borderRadius: 9999, background: "rgba(18,18,18,.06)", font: "400 14px/18px var(--font-sans)", cursor: "pointer" }}>{c.label}</button>)}</div>}
-      <div style={{ display: "flex", alignItems: "center", gap: 12 }}><span style={{ flex: 1, height: 1, background: "rgba(13,12,12,.1)" }} /><span style={{ font: "400 13px/16px var(--font-sans)", color: "rgb(98,90,89)" }}>or</span><span style={{ flex: 1, height: 1, background: "rgba(13,12,12,.1)" }} /></div>
-      <button className="btn-dark" onClick={() => { setBusy(true); setTimeout(() => onPick(chips[0]), 900); }}>
-        {busy ? <span style={{ width: 16, height: 16, borderRadius: 9999, border: "2px solid rgba(255,255,255,.3)", borderTopColor: "#fff", animation: "spin .8s linear infinite" }} /> : <i className="ph-bold ph-navigation-arrow" />}
-        {busy ? "Finding you…" : "Use my current location"}
-      </button>
+      {!wait && <>
+        {or}
+        <button className="btn-dark" onClick={() => { if (ask) { ask.run(); return; } setBusy(true); setTimeout(() => onPick(chips[0]), 900); }}>
+          {busy ? <span style={{ width: 16, height: 16, borderRadius: 9999, border: "2px solid rgba(255,255,255,.3)", borderTopColor: "#fff", animation: "spin .8s linear infinite" }} /> : <i className="ph-bold ph-navigation-arrow" />}
+          {busy ? "Finding you…" : "Use my current location"}
+        </button>
+        {st === "off" && <span role="status" style={{ font: "400 13px/18px var(--font-sans)", color: "var(--fg-2)", textAlign: "center" }}>Location is off, so enter your market above. If your browser blocked it, turn it on from the address bar.</span>}
+      </>}
     </div>
   );
 }

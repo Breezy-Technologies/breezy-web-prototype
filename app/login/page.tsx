@@ -12,7 +12,7 @@ import { handoff } from "@/lib/auth/handoff";
 import { useApp } from "@/components/AppState";
 import { Mark } from "@/components/handoff/BreezyEmail";
 import { useMapCtx } from "@/components/map/MapProvider";
-import { Place } from "@/lib/places";
+import { GAZETTEER, Place } from "@/lib/places";
 import { Listing, OppType } from "@/lib/fake";
 import { ringBBox } from "@/lib/geo";
 import { Where, RadarSummary } from "@/components/onboarding/Scan";
@@ -154,7 +154,7 @@ export default function LoginPage() {
                 <button onClick={() => setMode("code")} className="btn-soft" style={{ flex: 1, height: 44, fontSize: 14 }}><i className="ph-bold ph-password" />Use a 6-digit code</button>
               </div>
             </>}
-            <span style={{ font: "400 14px/20px var(--font-sans)", color: MUTED }}>New to Breezy? <b style={{ color: INK }}>Get the iPhone app</b></span>
+            <span style={{ font: "400 14px/20px var(--font-sans)", color: MUTED }}>New to Breezy? <a href="/onboarding" style={{ color: INK, fontWeight: 700, textDecoration: "none" }}>Sign up</a></span>
           </footer>
         )}
       </section>
@@ -269,6 +269,7 @@ function useScan(live: boolean) {
   const app = useApp();
   const { map, setAreaRings } = useMapCtx();
   const [phase, setPhase] = useState<"ask" | "scan">("ask");
+  const auto = useRef(true); // off once the visitor picks or asks to change the area
   const [n, setN] = useState(0);
   const [hover, setHover] = useState<OppType | null>(null);
   const [sweep, setSweep] = useState<{ x: number; y: number; r: number; k: number } | null>(null);
@@ -280,7 +281,11 @@ function useScan(live: boolean) {
   }, [phase, app.listings, app.place]);
   const opps = useMemo(() => ranked.map(x => x.l), [ranked]);
 
-  const pick = useCallback(async (p: Place) => { await app.choosePlace(p); setN(0); setPhase("scan"); }, [app]);
+  const pick = useCallback(async (p: Place) => { auto.current = false; await app.choosePlace(p); setN(0); setPhase("scan"); }, [app]);
+  // The scan starts by itself (31 Dec, Jimsy: the log in / sign up start should feel alive on arrival)
+  // on the demo market, in the product the agent's own; Change area asks where.
+  const pickRef = useRef(pick); pickRef.current = pick;
+  useEffect(() => { const t = setTimeout(() => { if (auto.current) pickRef.current(GAZETTEER.find(p => p.id === "sl")!); }, 1000); return () => clearTimeout(t); }, []);
   const reset = useCallback(() => { setPhase("ask"); setN(0); setSweep(null); setHover(null); setAreaRings(null); }, [setAreaRings]);
 
   useEffect(() => {
@@ -327,6 +332,8 @@ function RadarOnce({ x, y, r, k }: { x: number; y: number; r: number; k: number 
   );
 }
 
+// Built once: a new object on every render (the QR countdown) would write the pins again and restart their entrance.
+const PIN_HTML = PINS.map((p, k) => ({ __html: pinHtml(p.f, p.t, 0.5 + k * 0.3) }));
 function Backdrop({ done, live }: { done: boolean; live: boolean }) {
   if (live) return null;
   return (
@@ -334,7 +341,7 @@ function Backdrop({ done, live }: { done: boolean; live: boolean }) {
       <div style={{ position: "absolute", inset: "-4%", background: "url(/map/silverlake.jpg) center/cover", filter: "saturate(.6)", transform: done ? "scale(1.12)" : undefined, transition: "transform 1.6s cubic-bezier(.2,.8,.2,1)" }} />
       <div className="bz-pins">
         {PINS.map((p, k) => (
-          <span key={p.t} style={{ position: "absolute", left: `${p.x}%`, top: `${p.y}%`, transform: "translate(-50%,-100%)" }} dangerouslySetInnerHTML={{ __html: pinHtml(p.f, p.t, 0.5 + k * 0.3) }} />
+          <span key={p.t} style={{ position: "absolute", left: `${p.x}%`, top: `${p.y}%`, transform: "translate(-50%,-100%)" }} dangerouslySetInnerHTML={PIN_HTML[k]} />
         ))}
       </div>
     </div>

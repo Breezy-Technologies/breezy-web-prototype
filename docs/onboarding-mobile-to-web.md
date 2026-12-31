@@ -47,6 +47,13 @@ Branch `claude/zen-bardeen-7bwxtz`, kept off `main` until reviewed.
 - **Alerts:** email (William).
 - **Market step:** "near me" uses the demo location; Enter my market opens the search. Jimsy kept location / enter address as it is ("this is fine").
 
+## Changed (31 Dec, #ws-web, Jimsy's feedback)
+
+- **Landing:** plays by itself, from what others see to what Breezy sees. No "See what Breezy sees" press; one button.
+- **Market:** the browser's own location prompt comes up at once (replaces "no fake OS dialog" / "near me uses the demo location" above); allowed → the scan starts with no further press. The prototype still opens Silver Lake.
+- **Alerts:** on by default, "Your Market Radar is on", Got it. No setup.
+- **The property on us:** always one with room to build and a profit, fully unlocked.
+
 ## Built
 
 See the Onboarding section of `CLAUDE.md`: `app/onboarding/page.tsx`, `components/home/RadarAlerts.tsx`, the `required` paywall in `components/billing/Paywall.tsx`, the hand-off in `app/home/page.tsx`.

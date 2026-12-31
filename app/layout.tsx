@@ -14,6 +14,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       <head>
+        {/* The icon fonts up front, so icons don't appear after the text around them (31 Dec, Jimsy). */}
+        <link rel="preload" href="/vendor/phosphor/regular/Phosphor.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+        <link rel="preload" href="/vendor/phosphor/bold/Phosphor-Bold.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+        <link rel="preload" href="/vendor/phosphor/fill/Phosphor-Fill.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
         <link rel="stylesheet" href="/vendor/phosphor/regular/style.css" />
         <link rel="stylesheet" href="/vendor/phosphor/bold/style.css" />
         <link rel="stylesheet" href="/vendor/phosphor/fill/style.css" />
