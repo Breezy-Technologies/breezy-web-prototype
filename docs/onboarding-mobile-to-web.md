@@ -49,7 +49,7 @@ Branch `claude/zen-bardeen-7bwxtz`, kept off `main` until reviewed.
 
 ## Changed (31 Dec, #ws-web, Jimsy's feedback)
 
-- **Landing:** plays by itself, from what others see to what Breezy sees. No "See what Breezy sees" press; one button.
+- **Landing:** opens on a welcome (the isometric house: overlooked → room to build → real profit, landing in the map), then plays by itself, from what others see to what Breezy sees. No "See what Breezy sees" press; one button.
 - **Market:** the browser's own location prompt comes up at once (replaces "no fake OS dialog" / "near me uses the demo location" above); allowed → the scan starts with no further press. The prototype still opens Silver Lake.
 - **Alerts:** on by default, "Your Market Radar is on", Got it. No setup.
 - **The property on us:** always one with room to build and a profit, fully unlocked.

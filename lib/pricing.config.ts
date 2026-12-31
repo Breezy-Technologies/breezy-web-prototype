@@ -56,10 +56,10 @@ export const PRICING = {
   /** Extras once the allowance runs out: one-time purchases that never expire. */
   skus: [
     // **Report prices are a placeholder**: mobile's ROI prices, until the team sets one for the
-    // report that unlocks both. Contacts: Figma 9108 ($50); the 29 Dec meeting said $5 for 10, to confirm.
+    // report that unlocks both. Contacts: 10 for $5 (William, 31 Dec; the Figma, 9108, still says $50).
     { id: "rep-1", label: "1 report", adds: { reports: 1 }, price: usd(79.9) },
     { id: "rep-5", label: "5 reports", adds: { reports: 5 }, price: usd(319.5), each: usd(63.9), vs: "rep-1" },
-    { id: "ct-10", label: "10 contacts", adds: { contacts: 10 }, price: usd(50), each: usd(5) },
+    { id: "ct-10", label: "10 contacts", adds: { contacts: 10 }, price: usd(5), each: usd(0.5) },
   ] as Sku[],
   /** Which SKUs the upsell sheet offers for each metered feature: [single, pack] pairs. */
   upsell: {

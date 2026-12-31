@@ -17,6 +17,7 @@ import { useMapCtx, useMapTick } from "@/components/map/MapProvider";
 import { useApp } from "@/components/AppState";
 import { OppPins } from "@/components/onboarding/OppPins";
 import { Where } from "@/components/onboarding/Scan";
+import { Welcome, WelcomeWords, useWelcome } from "@/components/onboarding/Welcome";
 import { useAskLocation } from "@/components/onboarding/useAskLocation";
 import { PIN_ICONS, TILE_ICONS, preload } from "@/lib/preload";
 import { SignalDot } from "@/components/PinPalette";
@@ -286,6 +287,8 @@ export default function Onboarding() {
 const STEP_MS = 5000;
 function Landing({ opps, seen, onSeen, onStart }: { opps: Listing[]; /** What Breezy sees is on. */ seen: boolean; onSeen: () => void; onStart: () => void }) {
   const { map } = useMapCtx();
+  // The welcome first (components/onboarding/Welcome): the house lands, then the pins come out of it.
+  const wel = useWelcome(!seen), welcome = wel.phase < 5;
   // Every pin shown takes part, so any of them can be picked (18 Dec toolbar comment). The round
   // starts on the home with the most to show.
   const cycle = useMemo(() => {
@@ -297,7 +300,7 @@ function Landing({ opps, seen, onSeen, onStart }: { opps: Listing[]; /** What Br
   const some = cycle.length > 0;
   const seenCb = useRef(onSeen); seenCb.current = onSeen;
   // Long enough to read the plain prices, longer when recording (/reel, take 01).
-  useEffect(() => { if (seen || !some) return; const t = setTimeout(() => seenCb.current(), isReel() ? 3200 : 1700); return () => clearTimeout(t); }, [seen, some]);
+  useEffect(() => { if (seen || !some || welcome) return; const t = setTimeout(() => seenCb.current(), isReel() ? 3200 : 1700); return () => clearTimeout(t); }, [seen, some, welcome]);
   // One home every STEP_MS; picking a pin shows that home and starts its timer from there.
   useEffect(() => {
     if (!seen || !some) return;
@@ -327,7 +330,8 @@ function Landing({ opps, seen, onSeen, onStart }: { opps: Listing[]; /** What Br
   return <>
     {/* Short windows: the line gives way to Max build and Profit potential. */}
     <style>{`@media (max-height: 740px) { .bz-land-sub { display: none } }`}</style>
-    <LandingPins items={cycle} breezy={seen} selId={sel?.id} onPick={pick} />
+    {!welcome && <LandingPins items={cycle} breezy={seen} selId={sel?.id} onPick={pick} />}
+    <Welcome phase={wel.phase} ready={wel.ready} left={PAD + PANEL + 40} onSkip={wel.skip} />
     {/* One panel (18 Dec toolbar comments): a light version of the property panel, then the copy and the way on. */}
     <div style={{ ...panelS(), padding: 0, gap: 0, overflow: "hidden" }}>
       <div style={{ flex: "none", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "20px 24px 12px" }}>
@@ -335,7 +339,7 @@ function Landing({ opps, seen, onSeen, onStart }: { opps: Listing[]; /** What Br
         <a href="/login" className="btn-soft" style={{ height: 34, padding: "0 14px", fontSize: 14, textDecoration: "none" }}>Log in</a>
       </div>
       <div className="no-scrollbar" style={{ flex: "1 1 0", minHeight: 0, overflowY: "auto", padding: "0 16px" }}>
-        {sel && <LiteProperty key={`${sel.id}-${round}`} l={sel} i={ci % cycle.length} n={cycle.length} ms={STEP_MS} seen={seen} />}
+        {welcome ? <WelcomeWords phase={wel.phase} /> : sel && <LiteProperty key={`${sel.id}-${round}`} l={sel} i={ci % cycle.length} n={cycle.length} ms={STEP_MS} seen={seen} />}
       </div>
       <div style={{ flex: "none", display: "flex", flexDirection: "column", gap: 8, padding: "16px 28px 24px", boxShadow: "inset 0 1px 0 rgba(13,12,12,.06)" }}>
         <span style={{ ...titleS, fontSize: 30, textAlign: "center" }}>Your next deal lives here</span>
